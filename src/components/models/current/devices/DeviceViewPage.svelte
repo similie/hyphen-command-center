@@ -139,7 +139,9 @@
       {/snippet}
       <div class="flex flex-wrap md:flex-nowrap space-x-4 space-y-4">
         <DeviceSensors {editable} {device} />
-        <DeviceForwarders {editable} {device} />
+        {#if editable}
+          <DeviceForwarders {editable} {device} />
+        {/if}
       </div>
     </AccordionItem>
   </Accordion>

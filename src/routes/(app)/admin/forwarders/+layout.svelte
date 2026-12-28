@@ -15,6 +15,12 @@
   let { children } = $props<{ children: Snippet }>();
   let openDrawer = $state(true);
   let activeUrl = $derived(page.url.pathname);
+  let canCreate = $derived(
+    ($siteUser?.role ?? UserRoles.BLOCKED) >=
+      (activeUrl.includes("forwarders/decoders")
+        ? UserRoles.ADMIN
+        : UserRoles.USER_MANAGER),
+  );
 </script>
 
 <BasicModelPage open={false} bind:openDrawer>
@@ -48,7 +54,7 @@
   {#snippet headerContent()}
     <Navbar title="Forwarders"
       >{#snippet createSection()}
-        {#if $siteUser && $siteUser.role >= UserRoles.USER_MANAGER}
+        {#if canCreate}
           <Button type="button" onclick={() => (openDrawer = !openDrawer)}
             ><PlusOutline />
             {#if activeUrl.includes("forwarders/decoders")}

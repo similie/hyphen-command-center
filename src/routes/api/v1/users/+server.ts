@@ -59,8 +59,8 @@ export const DELETE: RequestHandler = async (event) => {
 
     const body = (await event.request.json()) as Partial<UserModel>;
     const query = new UserQuery(sessionUser);
-    const users = await query.destroy(body);
-    return json(users);
+    const users = (await query.destroy(body)) ?? [];
+    return json(UserQuery.filterPasswords(users));
   } catch (e: any) {
     throw error(500, e.message);
   }

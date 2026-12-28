@@ -1,4 +1,4 @@
-import type { CartInvoice, SiteConfig } from "$lib/types";
+import { UserRoles, type CartInvoice, type SiteConfig } from "$lib/types";
 import {
   SystemEmail,
   type EmailTemplateContent,
@@ -107,26 +107,28 @@ export class JobsManager {
 
   private static async processedConfig(job: JobValue) {
     const data = job.data as IDeviceConfig;
-    await socketServer.broadcast({
-      topic: DeviceConfigModel.getConfigTopic(data),
-      data,
-    });
-    await socketServer.broadcast({
-      topic: DeviceConfigModel.getConfigTopicAction(data),
-      data,
-    });
+    const topics = [
+      DeviceConfigModel.getConfigTopic(data),
+      DeviceConfigModel.getConfigTopicAction(data),
+    ];
+    for (const topic of topics) {
+      await socketServer.broadcast({ topic, data }, UserRoles.MANAGER);
+    }
   }
 
   public static async processDeviceForwardArtifacts(job: JobValue) {
     const { ctx, fwd } = job.data as { ctx: any; fwd: IForwarders };
-    await socketServer.broadcast({
-      topic: `forwarder/${fwd.id}/artifacts`,
-      data: {
-        ...ctx.artifacts,
-        _uid: generateUniqueUUID(),
-        _date: new Date(),
+    await socketServer.broadcast(
+      {
+        topic: `forwarder/${fwd.id}/artifacts`,
+        data: {
+          ...ctx.artifacts,
+          _uid: generateUniqueUUID(),
+          _date: new Date(),
+        },
       },
-    });
+      UserRoles.MANAGER,
+    );
   }
 
   public get jobNames() {

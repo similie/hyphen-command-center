@@ -25,7 +25,7 @@ export const GET: RequestHandler = async (event) => {
       throw error(400, "Invalid User");
     }
 
-    return json(user);
+    return json(query.omitPassword(user));
   } catch (e: any) {
     console.error("Conversation Error", e);
     throw error(500, e.message);

@@ -10,6 +10,8 @@
     SourceRepository,
     _t,
     emitEvent,
+    isAdminUser,
+    siteUser,
     type ISourceRepository,
   } from "$lib";
   import { Button, Hr, Input, Label, Textarea } from "flowbite-svelte";
@@ -110,6 +112,9 @@
     <Textarea
       disabled={saving}
       class="w-full"
+      placeholder={savedRepository.id
+        ? $_t("Leave empty to keep the saved key")
+        : ""}
       bind:value={savedRepository.sshKey}
     />
   </InputFormItem>
@@ -121,19 +126,21 @@
       bind:value={savedRepository.meta}
     />
   </InputFormItem>
-  <Hr class="my-4" />
-  <InputItemsRow class="w-full">
-    {#if savedRepository.id}
-      <Button
-        type="button"
-        color="rose"
-        outline
-        disabled={saving}
-        onclick={() => (destroyValueBind = true)}><TrashBinOutline /></Button
+  {#if $siteUser && isAdminUser($siteUser)}
+    <Hr class="my-4" />
+    <InputItemsRow class="w-full">
+      {#if savedRepository.id}
+        <Button
+          type="button"
+          color="rose"
+          outline
+          disabled={saving}
+          onclick={() => (destroyValueBind = true)}><TrashBinOutline /></Button
+        >
+      {/if}
+      <Button class="w-full" type="submit" disabled={!valid || saving}
+        ><PlusOutline /> {$_t("Save")}</Button
       >
-    {/if}
-    <Button class="w-full" type="submit" disabled={!valid || saving}
-      ><PlusOutline /> {$_t("Save")}</Button
-    >
-  </InputItemsRow>
+    </InputItemsRow>
+  {/if}
 </form>

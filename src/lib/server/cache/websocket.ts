@@ -1,4 +1,8 @@
 import type { SocketMessage } from "$lib/types/api/socket";
+import { parse } from "cookie";
+import { AUTHENTICATION_TOKEN_COOKIE } from "../../api/base/session-cookie";
+import { UserRoles } from "../../types/models/user";
+import { readSession } from "../session-token";
 import { Server, type Socket } from "socket.io";
 import type { ViteDevServer } from "vite";
 import { createAdapter } from "@socket.io/redis-adapter";
@@ -40,12 +44,41 @@ export class SocketServer {
       createAdapter(this.pubClient, this.subClient, { key: `${nameSpace}#` }),
     );
 
+    this._io.use((ws, next) => {
+      try {
+        const cookies = parse(ws.handshake.headers.cookie ?? "");
+        const { user, exp } = readSession(
+          cookies[AUTHENTICATION_TOKEN_COOKIE] ?? "",
+        );
+        if (!exp || !(user?.role >= UserRoles.USER)) {
+          throw new Error("No access");
+        }
+        ws.data = { role: user.role, until: exp * 1000 };
+        next();
+      } catch {
+        next(new Error("Unauthorized"));
+      }
+    });
+
     this._io.on("connection", (ws: Socket) => {
-      ws.on("close", () => {});
+      for (let role = UserRoles.USER; role <= ws.data.role; role++) {
+        ws.join(SocketServer.roomFor(role));
+      }
+      // Closing the connection, rather than the socket, lets the browser come
+      // back by itself if its session was renewed in the meantime.
+      const end = setTimeout(
+        () => ws.conn.close(),
+        Math.max(0, ws.data.until - Date.now()),
+      );
+      ws.on("disconnect", () => clearTimeout(end));
       ws.onAny((topic: string, message: any) => {
         this.handleIncomingMessage(ws, topic, message);
       });
     });
+  }
+
+  private static roomFor(role: UserRoles) {
+    return `role:${role}`;
   }
 
   public async disconnect() {
@@ -141,7 +174,8 @@ export class SocketServer {
     );
   }
 
-  public async send(topic: string, data: any) {
+  /** Sends to everyone signed in with at least the role `from`. */
+  public async send(topic: string, data: any, from = UserRoles.USER) {
     if (!this._io) {
       console.log("THIS IS JACKED", globalThis.ServerInstance);
       await this.attemptReconnect();
@@ -153,7 +187,7 @@ export class SocketServer {
     if (!connected) {
       throw new Error("Failed to connect to the socket");
     }
-    this._io.emit(topic, data);
+    this._io.to(SocketServer.roomFor(from)).emit(topic, data);
   }
 
   public async sendToClient(
@@ -181,10 +215,13 @@ export class SocketServer {
     }
   }
 
-  public async broadcast(message: SocketMessage): Promise<void> {
+  public async broadcast(
+    message: SocketMessage,
+    from?: UserRoles,
+  ): Promise<void> {
     // const messageString = JSON.stringify(message);
     try {
-      return this.send(message.topic, message.data);
+      return await this.send(message.topic, message.data, from);
     } catch (error) {
       console.error("Error broadcasting message:", error);
     }

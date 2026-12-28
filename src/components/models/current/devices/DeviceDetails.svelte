@@ -5,6 +5,8 @@
     copyToClipboard,
     DeviceCertificate,
     DeviceModel,
+    isAdminUser,
+    siteUser,
     type IDevice,
   } from "$lib";
   import { A, Card, Heading, Input, Label, P, Textarea } from "flowbite-svelte";
@@ -146,9 +148,11 @@
     <InputFormItem>
       {#if editable}
         <div class="flex items-center w-full space-x-2 md:ml-auto">
-          <A disabled={rebuildingCertificates} onclick={download}
-            ><DownloadOutline /> {$_t("Download Device Certificates")}</A
-          >
+          {#if $siteUser && isAdminUser($siteUser)}
+            <A disabled={rebuildingCertificates} onclick={download}
+              ><DownloadOutline /> {$_t("Download Device Certificates")}</A
+            >
+          {/if}
 
           <A
             disabled={rebuildingCertificates}

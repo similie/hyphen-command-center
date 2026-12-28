@@ -13,7 +13,8 @@ import bcrypt from "bcryptjs";
 import { eq, and, lte, or, ilike, is } from "drizzle-orm";
 import { UserTable, RegistrationTable } from "../schema";
 import { ModelQuery } from "./model-query";
-import jwt from "jsonwebtoken";
+import type jwt from "jsonwebtoken";
+import { readSession, signSession } from "$lib/server/session-token";
 import { serialize, type SerializeOptions } from "cookie";
 import { validate } from "uuid";
 import {
@@ -451,20 +452,11 @@ ORDER BY
   }
 
   public decode(token: string) {
-    const decoded: jwt.JwtPayload & { user: UserModel } = jwt.verify(
-      token,
-      process.env.JWT_CLIENT_SECRET || "your-session-secret",
-    ) as jwt.JwtPayload & { user: UserModel };
-    return decoded;
+    return readSession(token);
   }
 
   public sign(user: UserModel) {
-    const sessionToken = jwt.sign(
-      { uid: user.uid, user: user },
-      process.env.JWT_CLIENT_SECRET || "your-session-secret",
-      { expiresIn: "1h", algorithm: "HS256" },
-    );
-    return sessionToken;
+    return signSession(user);
   }
 
   private hash(password: string) {

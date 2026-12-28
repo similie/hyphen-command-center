@@ -16,6 +16,12 @@
 
   let openDrawer = $state(true);
   let activeUrl = $derived(page.url.pathname);
+  let canCreate = $derived(
+    ($siteUser?.role ?? UserRoles.BLOCKED) >=
+      (activeUrl.includes("devices/firmware")
+        ? UserRoles.ADMIN
+        : UserRoles.USER_MANAGER),
+  );
 </script>
 
 <BasicModelPage open={false} bind:openDrawer>
@@ -44,7 +50,7 @@
   {#snippet headerContent()}
     <Navbar title="Devices"
       >{#snippet createSection()}
-        {#if $siteUser && $siteUser.role >= UserRoles.USER_MANAGER}
+        {#if canCreate}
           <Button type="button" onclick={() => (openDrawer = !openDrawer)}
             ><PlusOutline />
             {#if activeUrl.includes("devices/firmware")}

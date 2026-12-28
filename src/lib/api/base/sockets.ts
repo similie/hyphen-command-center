@@ -74,6 +74,10 @@ export class WebSocketClient {
   }
 
   public listen(topic: string, callback: SocketMessageCallback): void {
+    if (!this.socket.active) {
+      // It was turned away when an earlier session ended.
+      this.connect();
+    }
     this.socket.on(topic, callback);
   }
 

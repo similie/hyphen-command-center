@@ -1,3 +1,4 @@
+import { AUTHENTICATION_TOKEN_COOKIE } from "./session-cookie";
 import fetch from "isomorphic-fetch";
 import { HttpMethod } from "$lib/types/api";
 export class HttpConnection {
@@ -217,4 +218,4 @@ export const pullCookieValueInBrowser = (key: string) => {
   return null;
 };
 
-export const AUTHENTICATION_TOKEN_COOKIE = "e_ses_val";
+export { AUTHENTICATION_TOKEN_COOKIE };

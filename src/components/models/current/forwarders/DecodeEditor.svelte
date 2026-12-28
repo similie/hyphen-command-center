@@ -5,7 +5,15 @@
   import RequiredLabel from "$components/input/RequiredLabel.svelte";
   import DestroyModelModal from "$components/models/destroy/DestroyModelModal.svelte";
   import { Toast } from "$components/toasts";
-  import { _t, Debounce, DecoderModel, emitEvent, type IDecoder } from "$lib";
+  import {
+    _t,
+    Debounce,
+    DecoderModel,
+    emitEvent,
+    isAdminUser,
+    siteUser,
+    type IDecoder,
+  } from "$lib";
   import {
     Button,
     Card,
@@ -34,6 +42,8 @@
   let results = $state<any>(null);
   let loading = $state(false);
   let creating = $state(false);
+  // A decoder is code that runs on the server.
+  let canEdit = $derived(!!$siteUser && isAdminUser($siteUser));
   const api = new DecoderModel();
   const debounce = new Debounce();
 
@@ -194,7 +204,11 @@
       <Label>{$_t("Test Payload")}</Label>
       <Card class="p-2 w-full max-w-full">
         <Button
-          disabled={loading || !topic || !payload || !localDecoder.codec}
+          disabled={!canEdit ||
+            loading ||
+            !topic ||
+            !payload ||
+            !localDecoder.codec}
           onclick={runTest}
           outline>{$_t("Test Decoder")}</Button
         >
@@ -224,22 +238,24 @@
     content={`\`\`\`javascript\nreturn JSON.parse(payload.toString());\n\`\`\``}
   />
 
-  <div class="flex items-center space-x-2 w-full mt-4">
-    {#if localDecoder.id}
-      <Button color="rose" outline onclick={() => (showDestroyModal = true)}
-        ><TrashBinOutline /></Button
-      >
-    {/if}
+  {#if canEdit}
+    <div class="flex items-center space-x-2 w-full mt-4">
+      {#if localDecoder.id}
+        <Button color="rose" outline onclick={() => (showDestroyModal = true)}
+          ><TrashBinOutline /></Button
+        >
+      {/if}
 
-    <Button
-      disabled={nameError ||
-        !localDecoder.name ||
-        !localDecoder.codec ||
-        creating ||
-        !validForm}
-      class="w-full"
-      onclick={createDecoder}
-      ><FloppyDiskOutline /> {$_t("Save Decoder")}</Button
-    >
-  </div>
+      <Button
+        disabled={nameError ||
+          !localDecoder.name ||
+          !localDecoder.codec ||
+          creating ||
+          !validForm}
+        class="w-full"
+        onclick={createDecoder}
+        ><FloppyDiskOutline /> {$_t("Save Decoder")}</Button
+      >
+    </div>
+  {/if}
 </div>

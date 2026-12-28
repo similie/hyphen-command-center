@@ -51,7 +51,7 @@ test("the username check used while signing up answers for usernames and emails 
 
 test("the setting that opens the site can't be chosen by the visitor", async () => {
   await setConfig({ public_site: false });
-  await sql`insert into config ${sql({ key: "Open", site_name: "Open", site_description: "", public_site: true })}`;
+  await sql`insert into config ${sql({ id: 901, key: "Open", site_name: "Open", site_description: "", public_site: true })}`;
   try {
     assert.equal((await search({ email: "nobody@example.test" }, { cookies: { sitename: "Open" } })).status, 403);
     assert.equal((await get("/signin", { cookies: { sitename: "Nowhere" } })).status, 200);
