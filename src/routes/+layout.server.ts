@@ -27,7 +27,6 @@ const unrestrictedPaths: RegExp[] = [
   /^\/api\/v1\/payments\/cancel/,
   /^\/api\/v1\/payments\/webhook/,
   /^\/api\/v1\/forms\/applications/,
-  /^\/email-previews/,
   /^\/account/,
   /^\/documentation/,
   /^\/public/,
@@ -72,7 +71,8 @@ export const load = async (event: RequestEvent) => {
   const routing = APPLICATION_ROUTING();
 
   if (!config) {
-    return { config: null, session: null };
+    // Nothing on any page works without them, so say so instead.
+    throw new Error("The site settings could not be read");
   }
   if (path === routing.USERS.tap) {
     return { config, session: null };
@@ -90,11 +90,11 @@ export const load = async (event: RequestEvent) => {
   }
 
   const lq = new LicenseAgreementQuery();
-  const licenseAgreement = await lq.mostRecent(config!);
+  const licenseAgreement = await lq.mostRecent(config);
   UserQuery.applyHyphenApiBase(event, config);
   // Check if the user is allowed to access the requested path
   if ((roleFor(path) ?? UserRoles.UNRESTRICTED) > session.user.role) {
-    throw redirect(303, routing.ERRORS[401]);
+    throw redirect(303, `${routing.ERRORS[403]}?for=${path}`);
   }
 
   const dProfile = new DeviceProfile();

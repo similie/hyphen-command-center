@@ -7,3 +7,5 @@ export * from "./products";
 export * from "./applications";
 export * from "./persistent";
 export * from "./clock";
+export * from "./connection";
+export * from "./fleet";

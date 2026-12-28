@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Something broke on our side · Hyphen</title>
+    <!-- For when not even the page around an error can be made. -->
+    <style>
+      :root {
+        color-scheme: light dark;
+        --back: light-dark(#f5f7f7, #0b1014);
+        --ink: light-dark(#12303c, #f7fafb);
+        --muted: light-dark(#526b76, #c3d0d6);
+        --brand: light-dark(#003245, #5fd0e6);
+        --on-brand: light-dark(#ffffff, #06212b);
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: grid;
+        align-content: center;
+        padding: 20px max(20px, 8vw);
+        background: var(--back);
+        color: var(--ink);
+        font: 400 16px/25px ui-sans-serif, system-ui, sans-serif;
+      }
+      main {
+        max-width: 560px;
+      }
+      h1 {
+        margin: 0 0 16px;
+        font-size: clamp(30px, 4vw, 44px);
+        font-weight: 500;
+        line-height: 1.05;
+        letter-spacing: -0.035em;
+      }
+      code {
+        color: var(--muted);
+      }
+      a {
+        display: inline-block;
+        margin-top: 12px;
+        padding: 10px 16px;
+        border-radius: 8px;
+        background: var(--brand);
+        color: var(--on-brand);
+        font-weight: 500;
+        text-decoration: none;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Something broke on our side</h1>
+      <p>
+        Your devices are still recording. Try again, and if it keeps happening,
+        send us the reference.
+      </p>
+      <p><code>%sveltekit.error.message%</code></p>
+      <a href="">Try again</a>
+    </main>
+  </body>
+</html>

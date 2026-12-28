@@ -52,7 +52,10 @@ export class JobsManager {
     return jobs;
   }
 
-  public static sendEmail(to: string, template: EmailTemplateContent) {
+  public static sendEmail(
+    to: string,
+    template: { templateName: string; data: Record<string, any> },
+  ) {
     if (!JobsManager._instance) {
       throw new Error("Job manager not started");
     }

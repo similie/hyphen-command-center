@@ -10,7 +10,7 @@ const signIn = (user, { password = PASSWORD, ...options } = {}) => post("/api/v1
 const enter = (code, cookies, headers) => post("/api/v1/users/account/otp/verify", { code }, { cookies, headers });
 const codesFor = async (user, count = 1) => {
   for (let i = 0; i < 50; i++) {
-    const codes = (await mailTo(user.email)).filter((m) => /One-Time/.test(m.subject)).map((m) => m.body.match(/\b\d{5}\b/)[0]);
+    const codes = (await mailTo(user.email)).filter((m) => /sign-in code/.test(m.subject)).map((m) => m.body.match(/\b\d{5}\b/)[0]);
     if (codes.length >= count) return codes;
     await new Promise((r) => setTimeout(r, 50));
   }

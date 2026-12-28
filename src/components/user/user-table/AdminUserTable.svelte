@@ -1,16 +1,12 @@
 <script lang="ts">
   import {
-    isAdminUser,
     type UserModel,
     _t,
     Debounce,
     UserApi,
     UserRoles,
   } from "$lib";
-  import { onMount } from "svelte";
-  import { page } from "$app/state";
   import { Toast, PaginationControls, UserRoleSelect } from "$components";
-  import { goto } from "$app/navigation";
   import {
     Search,
     Spinner,
@@ -67,16 +63,6 @@
     elementTxt = "";
   };
 
-  onMount(() => {
-    const { user } = page.data.session;
-    if (!user || !isAdminUser(user)) {
-      goto("/");
-      return Toast.error(
-        "Unauthorized access. You must be an admin to view this page.",
-      );
-    }
-    // console.log("AdminUserTable Loaded", users, count, page.data.session);
-  });
   const onremove = (user: UserModel) => {
     users = users.filter((u: UserModel) => u.uid !== user.uid);
     localUsers = users;

@@ -31,6 +31,9 @@ export const isEmail = (value: string) => {
   return emailRegex.test(value);
 };
 
+/** A new install's admin has this address until they fill in their own. */
+export const FIRST_ADMIN_EMAIL = "not-an-email@similie.org";
+
 export const MIN_PASSWORD_LENGTH = 8;
 
 export const isPassword = (value: unknown): value is string =>

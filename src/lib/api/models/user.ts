@@ -1,8 +1,6 @@
 import { ApiModel } from "../base";
 import {
   isUUID,
-  siteUser,
-  siteUserInstance,
   type CartItem,
   type InvitedUser,
   type PasswordLinkResponse,
@@ -12,13 +10,19 @@ import {
   type UserModel,
   type UserValidityCheck,
   type UUID,
-  type ValidOTP,
 } from "$lib";
-import { goto } from "$app/navigation";
+
+/** A request that was answered with something other than what it asked for. */
+export class RequestError extends Error {
+  public constructor(
+    public readonly status: number,
+    message = "",
+  ) {
+    super(message || `Status ${status}`);
+  }
+}
 
 export class UserApi extends ApiModel<UserModel> {
-  private readonly loginCheckIntervalSeconds = 60;
-  private static _interval: ReturnType<typeof setInterval> | null = null;
   public constructor() {
     super("users");
   }
@@ -72,9 +76,12 @@ export class UserApi extends ApiModel<UserModel> {
 
   /** The answer, or an error with the reason when it was refused. */
   private async answer<R>(response: Response): Promise<R> {
-    const body = await response.json();
+    const body = await response.json().catch(() => null);
     if (!response.ok) {
-      throw new Error(body?.message || response.statusText);
+      throw new RequestError(
+        response.status,
+        body?.message || response.statusText,
+      );
     }
     return body;
   }
@@ -129,8 +136,8 @@ export class UserApi extends ApiModel<UserModel> {
       this.urlSet(`account/password/change`),
       this.parseBody({ password, token }),
     );
-    if (results.status !== 200) {
-      throw new Error("Password Reset Attempt Failed");
+    if (!results.ok) {
+      throw new RequestError(results.status);
     }
     return results.json();
   }
@@ -165,14 +172,6 @@ export class UserApi extends ApiModel<UserModel> {
     return results.json() as Promise<{ valid: boolean }>;
   }
 
-  async validEmail(email: string) {
-    const results = await this.post(this.urlSet("search"), {
-      ...this.parseBody({ email }),
-    });
-    const validity = await results.json();
-    return !!validity.valid;
-  }
-
   async valid(valid: UserValidityCheck, token?: string) {
     const headers: { token?: string } = {};
     if (token) {
@@ -194,37 +193,18 @@ export class UserApi extends ApiModel<UserModel> {
         "Content-Type": "application/json",
       },
     });
-    try {
-      // 403 is a right password for an account that has to wait, 429 is too
-      // many tries.
-      if (results.ok || [403, 429].includes(results.status)) {
-        return await results.json();
-      } else {
-        throw new Error(`Login failed: ${results.statusText}`);
-      }
-    } catch (e) {
-      console.error("ERROR LOGGING IN", e);
+    // 401 is a wrong name or password, 403 a right one for an account that has
+    // to wait, and 429 too many tries.
+    if (results.status === 401) {
+      return null;
     }
-    return null;
+    if (results.ok || [403, 429].includes(results.status)) {
+      return results.json();
+    }
+    throw new RequestError(results.status);
   }
   async logout(): Promise<Response> {
     return this.post(this.urlSet("logout"));
-  }
-
-  public removeLoginCheck() {
-    UserApi._interval && clearInterval(UserApi._interval);
-  }
-
-  public async resendVerificationEmail(
-    token: string,
-  ): Promise<{ ok: boolean; message?: string; resend?: string }> {
-    const results = await this.post(this.urlSet("account/invite/resend"), {
-      ...this.parseBody({ token }),
-      headers: {
-        "Content-Type": "application/json",
-      },
-    });
-    return results.json();
   }
 
   async startAccount(
@@ -241,14 +221,14 @@ export class UserApi extends ApiModel<UserModel> {
 
   async accountCreate(
     registration: Partial<UserModel & Registration>,
-  ): Promise<LoginResponse | null> {
+  ) {
     const results = await this.post(this.urlSet("account/complete"), {
       ...this.parseBody(registration),
       headers: {
         "Content-Type": "application/json",
       },
     });
-    return results.json();
+    return this.answer<LoginResponse>(results);
   }
 
   async maintainSession(): Promise<{ ok: boolean }> {
@@ -257,49 +237,30 @@ export class UserApi extends ApiModel<UserModel> {
     return results.json();
   }
 
-  async runLoginCheck() {
-    this.removeLoginCheck();
-    UserApi._interval = setInterval(async () => {
-      try {
-        const thisUser = await siteUserInstance();
-        if (!thisUser) {
-          return this.removeLoginCheck();
-        }
-
-        const results = await this.get(this.urlSet("tap"));
-        if (results.status !== 200) {
-          return;
-        }
-        const json = await results.json();
-        if (json.ok) {
-          return;
-        }
-        siteUser.set(undefined);
-        goto("/signin");
-        this.removeLoginCheck();
-      } catch (e) {
-        console.error("ERROR RUNNING LOGIN CHECK", e);
-      }
-    }, 1000 * this.loginCheckIntervalSeconds);
-  }
-
+  /** Asks for another code. Gives back the status of the answer. */
   async resendOtp() {
     const results = await this.post(this.urlSet("account/otp/resend"), {});
-    return results.json();
+    return results.status;
   }
 
-  async validateOtp(code: string): Promise<ValidOTP> {
+  /** Signs in with the emailed code. Gives back the status of the answer. */
+  async validateOtp(code: string) {
     const results = await this.post(this.urlSet("account/otp/verify"), {
       ...this.parseBody({ code }),
       headers: {
         "Content-Type": "application/json",
       },
     });
-    if (results.status === 401) {
-      // The password step was too long ago.
-      await goto("/signin");
-    }
-    return this.answer<ValidOTP>(results);
+    return results.status;
+  }
+
+  /** From the "password changed" email. Signs everyone out and starts a reset. */
+  async undoPasswordChange(token: string) {
+    const results = await this.post(
+      this.urlSet("account/password/not-me"),
+      this.parseBody({ token }),
+    );
+    return this.answer<{ sent: boolean }>(results);
   }
 
   async setPasswordReset(
@@ -311,8 +272,8 @@ export class UserApi extends ApiModel<UserModel> {
         "Content-Type": "application/json",
       },
     });
-    if (results.status !== 200) {
-      throw new Error("Password Reset Attempt Failed");
+    if (!results.ok) {
+      throw new RequestError(results.status);
     }
     return results.json();
   }

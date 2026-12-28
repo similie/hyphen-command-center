@@ -2,6 +2,7 @@ import { UserTable, ConfigTable, LicenseAgreementTable } from "./schema";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import { randomBytes } from "node:crypto";
 import { toHash } from "../utils/security";
+import { FIRST_ADMIN_EMAIL } from "$lib/utils/security";
 
 const FIRST_ADMIN = "hyphenadmin";
 /** Every install used to start with this one, which is public. */
@@ -43,7 +44,7 @@ export async function seed(db: PostgresJsDatabase<Record<string, never>>) {
     {
       uid: "301e149b-a10d-41b8-a6f6-a47a7317ab95",
       name: "Hyphen Admin",
-      email: "not-an-email@similie.org", // Change to your desired admin email
+      email: FIRST_ADMIN_EMAIL,
       phone: null,
       username: FIRST_ADMIN,
       password: await toHash(password),

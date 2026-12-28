@@ -3,6 +3,7 @@ import {
   init,
   getLocaleFromNavigator,
   unwrapFunctionStore,
+  waitLocale,
   format,
 } from "svelte-i18n";
 export const AvailableLanguages = [{ key: "en-US", name: "English US" }];
@@ -16,6 +17,22 @@ export const loadI18n = async () => {
     fallbackLocale: "en-US",
     initialLocale: getLocaleFromNavigator(),
   });
+};
+
+let onServer: Promise<unknown> | undefined;
+/** For the words in emails. They are in the default language for now. */
+export const loadServerI18n = () => {
+  if (!onServer) {
+    const [{ key }] = AvailableLanguages;
+    register(key, () => import("./locales/en-US.json"));
+    init({
+      fallbackLocale: key,
+      initialLocale: key,
+      warnOnMissingMessages: false,
+    });
+    onServer = waitLocale(key);
+  }
+  return onServer;
 };
 
 export { _ as _t } from "svelte-i18n";

@@ -81,12 +81,13 @@ export const setConfig = async (values) => {
   await redis.del("siteConfig:Similie");
 };
 
-export const mailTo = async (address, { wait = 5000 } = {}) => {
+/** Waits until there are `count` emails, or for `wait` ms, and gives what came. */
+export const mailTo = async (address, { wait = 5000, count = 1 } = {}) => {
   const end = Date.now() + wait;
   for (;;) {
     const all = await fetch(stack.mailbox).then((r) => r.json());
     const mine = all.filter((m) => m.to?.includes(address));
-    if (mine.length || Date.now() > end) return mine;
+    if (mine.length >= count || Date.now() > end) return mine;
     await new Promise((r) => setTimeout(r, 100));
   }
 };

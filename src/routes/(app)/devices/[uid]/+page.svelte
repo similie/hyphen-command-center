@@ -1,15 +1,11 @@
 <script lang="ts">
-  import { goto } from "$app/navigation";
   import { page } from "$app/state";
   import { DeviceFlashTools } from "$components";
   import DeviceViewPage from "$components/models/current/devices/DeviceViewPage.svelte";
   import { Button, Drawer } from "$components/ui";
   import { Page } from "$layouts";
   import { _t, siteUser, UserRoles } from "$lib";
-  if (!page.data.device) {
-    goto("/devices");
-  }
-  let flashing = $state(false);
+  let flashing = $state(page.url.searchParams.get("open") === "flash");
   let device = $state(page.data.device);
   // "Find a device" goes from one device straight to another.
   $effect.pre(() => {
@@ -18,7 +14,7 @@
 </script>
 
 <Page
-  title={device?.name || $_t("Device")}
+  title={device.name || $_t("Device")}
   back={{ href: "/devices", label: $_t("Devices") }}
 >
   {#snippet actions()}
@@ -28,11 +24,11 @@
       >
     {/if}
   {/snippet}
-  {#key device?.id}
-    {#if device}<DeviceViewPage {device} />{/if}
+  {#key device.id}
+    <DeviceViewPage {device} />
   {/key}
 </Page>
 
 <Drawer bind:open={flashing} wide title={$_t("Flash utilities")}>
-  {#if device}<DeviceFlashTools {device} />{/if}
+  <DeviceFlashTools {device} />
 </Drawer>

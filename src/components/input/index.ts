@@ -12,7 +12,6 @@ export { default as ModelEditor } from "./ModelEditor.svelte";
 export { default as TabbedModelsEditor } from "./TabbedModelsEditor.svelte";
 export { default as FullScreenFileUpload } from "./FullScreenFileUpload.svelte";
 export { default as ImageCrop } from "./ImageCrop.svelte";
-export { default as InputCode } from "./InputCode.svelte";
 export { default as PageEditor } from "./PageEditor.svelte";
 export { default as StyleWriter } from "./StyleWriter.svelte";
 export { default as RequiredLabel } from "./RequiredLabel.svelte";

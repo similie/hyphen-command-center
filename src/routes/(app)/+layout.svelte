@@ -1,14 +1,15 @@
 <script lang="ts">
+  import { beforeNavigate } from "$app/navigation";
   import { page } from "$app/state";
-  import { Toasts } from "$components";
+  import { Toast, Toasts } from "$components";
+  import { SessionEnded } from "$components/account";
   import { Primary } from "$layouts";
-  import { siteUser, userConfig, UserApi } from "$lib";
+  import { outage, siteUser, t, userConfig, watchConnection } from "$lib";
   import { flowbite } from "$lib/flowbite";
   import { DeviceProfileStore } from "$lib/stores/deviceProfiles";
   import { ThemeProvider } from "flowbite-svelte";
-  import { onDestroy, onMount } from "svelte";
+  import { onMount } from "svelte";
   let { children } = $props();
-  const userApi = new UserApi();
   $effect(() => {
     const data = page.data;
     siteUser.set(data?.session?.user);
@@ -20,11 +21,16 @@
     }
   });
 
-  onMount(() => {
-    userApi.runLoginCheck();
+  onMount(watchConnection);
+  // The browser would show its own page, and what is here would be gone.
+  beforeNavigate(({ cancel, willUnload }) => {
+    if (!$outage || willUnload) return;
+    cancel();
+    Toast.warning(
+      t("That page needs a connection. Try again when it is back."),
+      5000,
+    );
   });
-
-  onDestroy(() => userApi.removeLoginCheck());
 </script>
 
 <Toasts />
@@ -32,4 +38,5 @@
   <Primary>
     {@render children()}
   </Primary>
+  <SessionEnded />
 </ThemeProvider>

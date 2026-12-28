@@ -1,27 +1,78 @@
 <script lang="ts">
-  import { _t, clock, DeviceModel, type DeviceStatistics } from "$lib";
+  import {
+    _t,
+    clock,
+    DeviceModel,
+    fleetQuiet,
+    outage,
+    quietSince,
+    returned,
+    type DeviceStatistics,
+  } from "$lib";
+  import { profileExpireTime } from "$lib/stores/deviceProfiles";
   /** How many devices are online, from the same numbers as the fleet page. */
+  const MINUTE = 60_000;
+  const NEWEST = 50;
+  const api = new DeviceModel();
   let numbers = $state<DeviceStatistics>();
   let asked = 0;
 
-  $effect(() => {
-    // Every five minutes is enough: a device counts as online for fifteen.
-    if ($clock - asked < 5 * 60_000 || document.hidden) return;
-    asked = $clock;
-    new DeviceModel()
+  const findSilence = async () => {
+    const devices = await api
+      .find()
+      .sort({ lastTouched: { direction: "DESC", nulls: "LAST" } })
+      .limit(NEWEST)
+      .fetch();
+    const heard = await Promise.all(
+      devices.map(async (device) => ({
+        lastTouched: device.lastTouched,
+        limit: await profileExpireTime(device),
+      })),
+    );
+    fleetQuiet.set(quietSince(heard));
+  };
+
+  const look = () => {
+    asked = Date.now();
+    api
       .pullStatistics()
       .then((result) => (numbers = result))
       .catch(() => (numbers = undefined));
+    findSilence().catch(() => fleetQuiet.set(null));
+  };
+
+  let times = $returned;
+  let hidden = $state(document.hidden);
+  $effect(() => {
+    const back = $returned !== times;
+    times = $returned;
+    if ($outage || hidden) return;
+    // Every five minutes is enough: a device counts as online for fifteen.
+    const often = $fleetQuiet ? MINUTE : 5 * MINUTE;
+    if (back || $clock - asked >= often) look();
   });
 </script>
+
+<svelte:document onvisibilitychange={() => (hidden = document.hidden)} />
 
 {#if numbers?.totalDevices}
   <span
     class="hidden items-center gap-2 text-sm font-medium whitespace-nowrap text-muted sm:inline-flex"
   >
-    <span aria-hidden="true" class="size-[7px] rounded-full bg-on"></span>
-    {$_t("{online} of {total} online", {
-      values: { online: numbers.onlineDevices, total: numbers.totalDevices },
-    })}
+    <span
+      aria-hidden="true"
+      class="size-[7px] rounded-full {$outage || $fleetQuiet
+        ? 'border border-border-strong'
+        : 'bg-on'}"
+    ></span>
+    {#if $outage}
+      {$_t("Not live")}
+    {:else if $fleetQuiet}
+      {$_t("No messages")}
+    {:else}
+      {$_t("{online} of {total} online", {
+        values: { online: numbers.onlineDevices, total: numbers.totalDevices },
+      })}
+    {/if}
   </span>
 {/if}

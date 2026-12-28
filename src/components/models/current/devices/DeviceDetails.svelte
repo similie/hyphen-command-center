@@ -21,6 +21,7 @@
   import DateFormat from "$components/content/DateFormat.svelte";
   import DeviceQRCode from "./DeviceQRCode.svelte";
   import DestroyModelModal from "$components/models/destroy/DestroyModelModal.svelte";
+  import SaveDevice, { type DeviceChanges } from "./SaveDevice.svelte";
 
   const api = new DeviceModel();
   const cApi = new DeviceCertificate();
@@ -35,64 +36,58 @@
   let hideDeviceProfile = $state(true);
   let destroyModalOpen = $state(false);
   let rebuildingCertificates = $state(false);
-  const editName = async () => {
+  let profile = $state(device.profile);
+  let saver = $state<SaveDevice>();
+
+  /** Closes the field only when it was saved, so nothing typed gets lost. */
+  const save = async (changes: DeviceChanges, close: () => void) => {
+    const [[field, value]] = Object.entries(changes);
+    try {
+      if (value === device[field] || (await saver?.save(changes))) close();
+    } catch (e) {
+      console.error("Error saving device", e);
+      Toast.error("Not saved. Try again in a moment.");
+    }
+  };
+
+  const editName = () => {
     if (!name) {
       return;
     }
-    editProps.deviceName = false;
-    if (name === device.name) {
-      return;
-    }
-    try {
-      await api.update({ id: device.id }, { name });
-      device.name = name;
-    } catch (e) {
-      console.error("Error saving device name", e);
-    }
+    return save({ name }, () => {
+      editProps.deviceName = false;
+      name = device.name;
+    });
   };
 
-  const editProfile = async () => {
-    if (!device.profile) {
+  const editProfile = () => {
+    if (!profile) {
       return;
     }
-    try {
-      await api.update({ id: device.id }, { profile: device.profile });
+    return save({ profile }, () => {
       hideDeviceProfile = true;
-    } catch (e) {
-      console.error("Error saving device profile", e);
-    }
+      profile = device.profile;
+    });
   };
 
-  const editTimezone = async () => {
+  const editTimezone = () => {
     if (tz === null || tz === undefined) {
       return;
     }
-    editProps.timezone = false;
-    if (tz === device.tzOffsetHours) {
-      return;
-    }
-    try {
-      await api.setTimezone(device, tz);
-      device.tzOffsetHours = tz;
-    } catch (e) {
-      console.error("Error saving device timezone", e);
-    }
+    return save({ tzOffsetHours: tz }, () => {
+      editProps.timezone = false;
+      tz = device.tzOffsetHours;
+    });
   };
 
-  const editNotes = async () => {
+  const editNotes = () => {
     if (!notes) {
       return;
     }
-    editProps.deviceNotes = false;
-    if (notes === device.notes) {
-      return;
-    }
-    try {
-      await api.update({ id: device.id }, { notes });
-      device.notes = notes;
-    } catch (e) {
-      console.error("Error saving device notes", e);
-    }
+    return save({ notes }, () => {
+      editProps.deviceNotes = false;
+      notes = device.notes;
+    });
   };
 
   const download = () => {
@@ -135,6 +130,8 @@
     body="Are you sure you want to rebuild the certificates for this device? This action will disconnect the device from the network and cannot not be restored without flashing the device with the new certificates. Only perform this action if the device has been stolen or it is physically in your possession."
   />
 {/if}
+
+<SaveDevice bind:this={saver} {device} />
 
 <Card
   class="w-full flex flex-col p-6 max-w-full overflow-hidden  space-y-4"
@@ -203,15 +200,15 @@
       <Label>{$_t("Device Profile")}</Label>
       <InputItemsRow>
         <SelectDeviceType
-          bind:value={device.profile}
+          bind:value={profile}
           viewOnly={hideDeviceProfile}
         />
         {#if editable}
           {#if hideDeviceProfile}
             <A onclick={() => (hideDeviceProfile = false)}><EditOutline /></A>
           {:else}
-            <A disabled={!device.profile} onclick={editProfile}>
-              {#if !device.profile}
+            <A disabled={!profile} onclick={editProfile}>
+              {#if !profile}
                 <BanOutline />
               {:else}
                 <FloppyDiskOutline />

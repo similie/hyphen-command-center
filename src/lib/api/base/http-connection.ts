@@ -1,6 +1,7 @@
 import { AUTHENTICATION_TOKEN_COOKIE } from "./session-cookie";
 import fetch from "isomorphic-fetch";
 import { HttpMethod } from "$lib/types/api";
+import { sendWatched } from "$lib/stores/connection";
 export class HttpConnection {
   public readonly CorsHeader: Partial<RequestInit> = {
     mode: "cors",
@@ -114,7 +115,7 @@ export class HttpConnection {
    */
   public send(input: RequestInfo | URL, init: RequestInit = {}) {
     const config = this.appendCorsToConfig(init);
-    return fetch(input, config);
+    return sendWatched(input, () => fetch(input, config));
   }
   /**
    * @public

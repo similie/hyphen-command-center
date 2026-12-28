@@ -105,7 +105,8 @@ test("when the email can't be sent, an admin gets the link to pass on", async ()
   assert.equal(res.json.invited, false);
   assert.deepEqual((await choose(linkIn(res.json.link))).json, { ok: true });
   assert.equal((await signIn(person.username, CHOSEN)).status, 200);
-  const [row] = await sql`select * from email where email = ${person.email}`;
+  // Signing in may have sent a code to the same address.
+  const [row] = await sql`select * from email where email = ${person.email} and template_props->>'templateName' = 'account'`;
   assert.equal(row.sent, false);
   assert.ok(row.error);
 

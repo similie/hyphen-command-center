@@ -1,5 +1,5 @@
 import { isPassword } from "$lib";
-import { SendJsonError, SendJson } from "$lib/server";
+import { SendJsonError, SendJson, siteUrl } from "$lib/server";
 import { UserQuery } from "$lib/server/db/query";
 import { type RequestHandler } from "@sveltejs/kit";
 
@@ -16,6 +16,11 @@ export const POST: RequestHandler = async (event) => {
   if (link.expired) {
     return SendJson({ ok: false, message: "Request Token expired" });
   }
-  await new UserQuery().updatePassword(password, link.userId);
+  const user = await new UserQuery().updatePassword(password, link.userId);
+  const config = await event.locals.config();
+  if (config && !link.first) {
+    // The answer doesn't wait for the email.
+    void UserQuery.tellPasswordChanged(user, config, siteUrl(event, config));
+  }
   return SendJson({ ok: true });
 };

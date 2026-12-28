@@ -5,6 +5,7 @@
     type FireHoseEvent,
     type IDevice,
     LocalSocket,
+    returned,
     type SocketMessage,
     _t,
   } from "$lib";
@@ -16,7 +17,7 @@
     Message,
     Panel,
   } from "$components/ui";
-  import { onDestroy, onMount } from "svelte";
+  import { onDestroy, onMount, untrack } from "svelte";
   import DevicesTableRow from "./DevicesTableRow.svelte";
 
   let {
@@ -97,6 +98,12 @@
     load();
     LocalSocket.instance.listen("devices", devicesUpdated);
   });
+  let times = $returned;
+  $effect(() => {
+    if ($returned === times) return;
+    times = $returned;
+    untrack(load);
+  });
   onDestroy(() => LocalSocket.instance.forget("devices", devicesUpdated));
 
   const onRemove = (device: IDevice) => {
@@ -164,6 +171,7 @@
           caption={$_t("Devices")}
           {columns}
           loading={loading ? $_t("Loading devices") : ""}
+          retry={load}
         >
           {#each devices as device (device.id)}
             <DevicesTableRow {editable} {device} {onRemove} />

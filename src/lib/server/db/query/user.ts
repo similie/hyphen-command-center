@@ -68,6 +68,9 @@ const PASSWORD_LINK_MINUTES: Record<PasswordLink, number> = {
   [VerificationContext.INVITATION]: 7 * 24 * 60,
 };
 
+/** How long someone can say that they didn't change their password. */
+const NOT_ME_MINUTES = 7 * 24 * 60;
+
 /** For accounts whose owner still has to choose one. */
 const randomPassword = () => randomBytes(32).toString("base64url");
 
@@ -129,6 +132,14 @@ export class RegistrationQuery extends ModelQuery<Registration> {
     return this.findOne({ uid: uid as UUID, active: true, verified: true });
   }
 
+  /** A registration that isn't used yet. */
+  public async findActive(uid: unknown) {
+    if (typeof uid !== "string" || !validate(uid)) {
+      return undefined;
+    }
+    return this.findOne({ uid: uid as UUID, active: true });
+  }
+
   /**
    * Takes a registration out of use. Only one request can succeed, so it never
    * leads to a second account.
@@ -155,7 +166,7 @@ export class RegistrationQuery extends ModelQuery<Registration> {
     url: string,
   ) {
     const href = this.buildHref(register, config, url);
-    return { name: register.name, href, config };
+    return { href, config };
   }
 
   private sendEmail(register: Registration, config: SiteConfig, url: string) {
@@ -457,11 +468,6 @@ export class UserQuery extends ModelQuery<UserModel> {
       url,
       VerificationContext.RESET_PASSWORD,
     );
-  }
-
-  public static async findVerificationToken(token: string) {
-    const vt = new VerificationTokenQuery();
-    return vt.findOne({ token });
   }
 
   public async getCounts() {
@@ -911,17 +917,107 @@ ORDER BY
     config: SiteConfig,
     url: string,
     context: VerificationContext,
+    invitedBy?: string,
   ) {
     await UserQuery.invalidateBrowserSessions(user, context);
     const token = await UserQuery.buildUserToken(user, context);
     const link = this.buildPasswordChangeHref(token, url);
-    const { name, username } = user;
-    const sent = await SystemEmail.send(user.email, {
-      templateName:
-        context === VerificationContext.INVITATION ? "account" : "password",
-      data: { name, username, href: link, config },
-    });
+    const { username, role } = user;
+    const sent = await SystemEmail.send(
+      user.email,
+      context === VerificationContext.INVITATION
+        ? {
+            templateName: "account",
+            data: { href: link, config, username, role, invitedBy },
+          }
+        : { templateName: "password", data: { href: link, config } },
+    );
     return { sent: !!sent, link };
+  }
+
+  /** Tells someone that their password changed, in case it wasn't them. */
+  public static async tellPasswordChanged(
+    user: UserModel,
+    config: SiteConfig,
+    url: string,
+  ) {
+    try {
+      const token = await this.buildUserToken(user, VerificationContext.NOT_ME);
+      await SystemEmail.send(user.email, {
+        templateName: "changed",
+        data: {
+          config,
+          href: `${url.replace(/\/$/, "")}/account/not-me/${token}`,
+          at: new Date(),
+        },
+      });
+    } catch (e: any) {
+      console.error("Password change not reported", e.message);
+    }
+  }
+
+  /**
+   * For someone who didn't change their password. Signs everyone out, makes
+   * the new password useless, and emails them a link to choose another one.
+   */
+  public async undoPasswordChange(
+    token: string,
+    config: SiteConfig,
+    url: string,
+  ) {
+    const vt = new VerificationTokenQuery();
+    const [link] = await vt.update(
+      { valid: false },
+      { token, valid: true, context: VerificationContext.NOT_ME },
+    );
+    const user =
+      link &&
+      !minutesElapse(new Date(link.created_at), NOT_ME_MINUTES) &&
+      (await this.findOne({ uid: link.userId, active: true }));
+    if (!user) {
+      return null;
+    }
+    await UserQuery.invalidateBrowserSessions(user);
+    await UserQuery.invalidateBrowserSessions(
+      user,
+      VerificationContext.NOT_ME,
+    );
+    await this.updatePassword(randomPassword(), user.uid);
+    const { sent } = await this.sendPasswordLink(
+      user,
+      config,
+      url,
+      VerificationContext.RESET_PASSWORD,
+    );
+    return { sent };
+  }
+
+  /** A "wasn't me" link that still works, without using it. */
+  public static async findNotMeLink(token: string) {
+    const link = await new VerificationTokenQuery().findOne({
+      token,
+      valid: true,
+      context: VerificationContext.NOT_ME,
+    });
+    const works =
+      link && !minutesElapse(new Date(link.created_at), NOT_ME_MINUTES);
+    return works ? link : null;
+  }
+
+  /** A link to choose a password that still works, without using it. */
+  public static async findPasswordLink(token: string) {
+    const link = await new VerificationTokenQuery().findOne({
+      token,
+      valid: true,
+      context: Object.keys(PASSWORD_LINK_MINUTES),
+    });
+    const works =
+      link &&
+      !minutesElapse(
+        new Date(link.created_at),
+        PASSWORD_LINK_MINUTES[link.context as PasswordLink],
+      );
+    return works ? link : null;
   }
 
   /**
@@ -944,6 +1040,7 @@ ORDER BY
     }
     const minutes = PASSWORD_LINK_MINUTES[link.context as PasswordLink];
     const expired = minutesElapse(new Date(link.created_at), minutes);
-    return { userId: link.userId as UUID, expired };
+    const first = link.context === VerificationContext.INVITATION;
+    return { userId: link.userId as UUID, expired, first };
   }
 }

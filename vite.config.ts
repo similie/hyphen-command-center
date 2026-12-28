@@ -3,7 +3,6 @@ import { sveltekit } from "@sveltejs/kit/vite";
 import { defineConfig, type PreviewServer, type ViteDevServer } from "vite";
 
 import path from "path";
-import svelteEmailTailwind from "svelte-email-tailwind/vite";
 import { SocketServer } from "./src/lib/server/cache/websocket";
 import { checkSettings } from "./src/lib/server/settings";
 
@@ -37,51 +36,10 @@ const webSocketServer = {
   },
 };
 
-// A function that wraps the plugin to patch substituteHead behavior
-function patchedSvelteEmailTailwind(opts: any) {
-  const plugin = svelteEmailTailwind(opts);
-  // We expect plugin has a `transform` hook or similar; patch it
-  const originalTransform = plugin.transform;
-  plugin.transform = async function (code: string, id: string) {
-    if (
-      !id.includes(opts.pathToEmailFolder || "/src/lib/server/email/templates/")
-    ) {
-      if (originalTransform) {
-        return originalTransform.call(this, code, id);
-      } else {
-        return { code };
-      }
-    }
-
-    if (!originalTransform) {
-      return { code };
-    }
-
-    const result = await originalTransform.call(
-      this,
-      code.replaceAll("$renderer", "$payload"),
-      id,
-    );
-    if (result) {
-      result.code = result.code.replaceAll("$payload", "$renderer");
-    }
-    // console.log("WHAT NOW", result?.code);
-    return result;
-  };
-
-  return plugin;
-}
-
 export default defineConfig({
   plugins: [
     sveltekit(),
     webSocketServer,
-    patchedSvelteEmailTailwind({
-      // tailwindConfig: emailTwConfig,
-      pathToEmailFolder: "src/lib/server/email/templates",
-      //pathToEmailFolder: "/src/emails",
-    }),
-
     tailwindcss(),
   ],
   define: {

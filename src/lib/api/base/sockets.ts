@@ -1,5 +1,7 @@
 import type { SocketMessage, SocketMessageCallback } from "$lib/types";
+import { checkConnection, outage, sessionEnded } from "$lib/stores/connection";
 import { delay } from "$lib/utils";
+import { get } from "svelte/store";
 import { io, type Socket } from "socket.io-client";
 
 export class WebSocketClient {
@@ -19,15 +21,26 @@ export class WebSocketClient {
     this._socket.on("connect", () => {
       console.log("Connected to socket", url || "");
       this._connected = true;
+      if (get(outage)) checkConnection();
     });
 
     this._socket.on("disconnect", () => {
       this._connected = false;
       console.log("Disconnected from socket");
+      // Closed because the session ended, or because the connection did.
+      if (!get(sessionEnded)) checkConnection();
     });
 
     this._socket.on("connect_error", (error: any) => {
       console.error("Failed to connect to socket", url, error);
+      if (!get(outage)) checkConnection();
+    });
+
+    let ended = false;
+    sessionEnded.subscribe((times) => {
+      if (times && !ended) this._socket.disconnect();
+      if (!times && ended) this._socket.connect();
+      ended = !!times;
     });
   }
 

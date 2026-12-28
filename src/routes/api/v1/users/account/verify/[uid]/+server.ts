@@ -2,35 +2,17 @@ import { SendRedirect } from "$lib/server";
 import { APPLICATION_ROUTING } from "$lib";
 import { RegistrationQuery } from "$lib/server/db/query";
 import { type RequestHandler } from "@sveltejs/kit";
+
+/** The link from the email. The page it leads to says so when it was used. */
 export const GET: RequestHandler = async (event) => {
-  const { uid } = event.params;
   const routing = APPLICATION_ROUTING();
-
-  if (!uid) {
-    return SendRedirect(routing.ERRORS[400], { message: "Missing uid" });
-  }
-
   const rq = new RegistrationQuery();
-  const register = await rq.findOne({
-    uid: uid,
-  });
+  const register = await rq.findActive(event.params.uid);
   if (!register) {
-    return SendRedirect(routing.ERRORS[400], {
-      message: "Missing Registration",
-    });
+    return SendRedirect(routing.ACCOUNTS.signup);
   }
-
-  if (!register.active) {
-    return SendRedirect(routing.ERRORS[400], {
-      message: "This registration is not active",
-    });
-  }
-
   if (!register.verified) {
-    await rq.update({ verified: true }, { uid });
+    await rq.update({ verified: true }, { uid: register.uid });
   }
-
-  return SendRedirect(routing.ACCOUNTS.signup, {
-    uid,
-  });
+  return SendRedirect(routing.ACCOUNTS.signup, { uid: register.uid });
 };

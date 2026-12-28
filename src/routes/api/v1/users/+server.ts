@@ -65,6 +65,7 @@ export const POST: RequestHandler = async (event) => {
     config,
     siteUrl(event, config),
     VerificationContext.INVITATION,
+    sessionUser.name,
   );
   return json({
     ...user,

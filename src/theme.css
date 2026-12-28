@@ -21,6 +21,8 @@
   --color-warn: #8a5a12;
   --color-fill: #8fbcc7;
   --color-logo: #003245;
+  --color-sea: #dbe7eb;
+  --color-land: #ffffff;
 
   --color-gray-50: #f5f7f7;
   --color-gray-100: #e6f0f2;
@@ -163,6 +165,8 @@
   --color-warn: #ffcf70;
   --color-fill: #2f7485;
   --color-logo: #06c4de;
+  --color-sea: #0b1014;
+  --color-land: #232e35;
 
   --color-gray-50: #f7fafb;
   --color-gray-100: #f7fafb;
@@ -294,6 +298,10 @@
   }
   html.dark {
     color-scheme: dark;
+  }
+  /* The map behind the sign-in screens reaches the edge. */
+  html:has([data-earth]) {
+    scrollbar-gutter: auto;
   }
   body {
     background: var(--color-ground);

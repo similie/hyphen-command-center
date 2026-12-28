@@ -7,7 +7,8 @@ import { type RequestHandler } from "@sveltejs/kit";
 export const POST: RequestHandler = async (event) => {
   const step = await readSignInStep(event);
   const user = step && (await new UserQuery().findOne({ uid: step.uid }));
-  if (!user) {
+  const config = await event.locals.config();
+  if (!user || !config) {
     return SendJsonError(401, "Please sign in again");
   }
   const otpQuery = new OtpQuery();
@@ -21,6 +22,6 @@ export const POST: RequestHandler = async (event) => {
   if (await countTry(event, "send-code", user.uid)) {
     return SendJsonError(429, "Too many tries. Please wait an hour");
   }
-  await otpQuery.loginOtp(user);
+  await otpQuery.loginOtp(user, config);
   return SendJson({ otp: true });
 };

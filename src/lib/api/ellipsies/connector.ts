@@ -3,6 +3,7 @@ import { HTTPConnector } from "@similie/http-connector";
 import { AUTHENTICATION_TOKEN_COOKIE } from "../base";
 import { PUBLIC_API_URL } from "$env/static/public";
 import { browser } from "$app/environment";
+import { sendWatched } from "$lib/stores/connection";
 
 /**
  * Pages call the API through Command Center, which adds the session. They
@@ -22,6 +23,10 @@ export class EllipsiesConnector {
       true,
       AUTHENTICATION_TOKEN_COOKIE,
     );
+    const http = this.connector["httpConnection"];
+    const send = http.send.bind(http);
+    http.send = (input: RequestInfo | URL, init?: RequestInit) =>
+      sendWatched(input, () => send(input, init));
     GlobalConnection.startInstance(this.connector);
   }
 

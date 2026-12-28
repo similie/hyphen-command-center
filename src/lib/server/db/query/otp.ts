@@ -1,6 +1,7 @@
 import { isEmail, isPhone, otpValueGen } from "$lib/utils/security";
 import {
   type OTP,
+  type SiteConfig,
   type UserModel,
   type UUID,
   type VerificationToken,
@@ -54,18 +55,14 @@ export class OtpQuery extends ModelQuery<OTP> {
     this.uq = new UserQuery();
   }
 
-  private templateObject(passcode: string) {
-    return { passcode, expire: OPT_EXPIRE_IN_MINUTES };
-  }
-
   public isValueIdentity(value: string) {
     return isPhone(value) || isEmail(value);
   }
 
-  private sendEmail(email: string, otp: string) {
+  private sendEmail(email: string, passcode: string, config: SiteConfig) {
     return SystemEmail.send(email, {
       templateName: "otp",
-      data: this.templateObject(otp),
+      data: { passcode, expire: OPT_EXPIRE_IN_MINUTES, config },
     });
   }
 
@@ -128,7 +125,7 @@ export class OtpQuery extends ModelQuery<OTP> {
   }
 
   /** Emails a new code. Only its hash is stored, and earlier codes end. */
-  public async loginOtp(user: UserModel) {
+  public async loginOtp(user: UserModel, config: SiteConfig) {
     if (!user.email || !user.uid) {
       throw new Error("User is not valid");
     }
@@ -140,7 +137,7 @@ export class OtpQuery extends ModelQuery<OTP> {
       otp: await toHash(code),
     });
     // don't wait to send the email
-    this.sendEmail(user.email, code).catch((e) =>
+    this.sendEmail(user.email, code, config).catch((e) =>
       console.error("Code not sent", e.message),
     );
   }

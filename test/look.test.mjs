@@ -55,7 +55,7 @@ test("a page is only for the roles that see it in the navigation", async () => {
       const { status, location } = await get(page, { as: person });
       const opens = status === 200;
       assert.equal(opens, person.role >= role, `${page} for role ${person.role}: ${status}`);
-      if (!opens) assert.equal(location, "/error/401");
+      if (!opens) assert.equal(location, `/error/403?for=${page}`);
     }
 });
 

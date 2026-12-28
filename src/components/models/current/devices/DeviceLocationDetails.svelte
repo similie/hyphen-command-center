@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { siteConfig, type IDevice, _t, DeviceModel } from "$lib";
+  import { siteConfig, type IDevice, _t } from "$lib";
   import {
     Button,
     Card,
@@ -24,8 +24,9 @@
   import { EditOutline, FloppyDiskOutline } from "flowbite-svelte-icons";
   import { InputFormItem } from "$components/input";
   import RequiredLabel from "$components/input/RequiredLabel.svelte";
+  import { Toast } from "$components/toasts";
   import { SimilieMarker } from "./map";
-  let api = new DeviceModel();
+  import SaveDevice from "./SaveDevice.svelte";
   let mapRef = $state<Map | undefined>();
   let { device, editable = false } = $props<{
     device: IDevice;
@@ -59,15 +60,25 @@
     setBounds();
   });
 
+  let saver = $state<SaveDevice>();
+  // A copy, or the page would show a place that isn't saved.
+  let place = $state<{ lat?: number; lng?: number }>({});
+  const editPlace = (map: Map) => {
+    mapRef = map;
+    place = { lat: device.lat, lng: device.lng };
+    openLatLngModal = true;
+  };
+
   const saveValues = async () => {
     try {
-      await api.update({ id: device.id }, { lat: device.lat, lng: device.lng });
+      if (!(await saver?.save($state.snapshot(place)))) return;
       openLatLngModal = false;
       validForm = false;
       markers.splice(0, markers.length);
       setBounds();
     } catch (e) {
       console.error("Error saving device location", e);
+      Toast.error("Not saved. Try again in a moment.");
     }
   };
   const checkValidity = () => {
@@ -75,6 +86,8 @@
     validForm = formElement.checkValidity();
   };
 </script>
+
+<SaveDevice bind:this={saver} {device} />
 
 {#if editable}
   <Modal
@@ -90,7 +103,7 @@
           <RequiredLabel content="Latitude"></RequiredLabel>
           <Input
             type="number"
-            bind:value={device.lat}
+            bind:value={place.lat}
             placeholder="Latitude"
             step="any"
             required
@@ -101,7 +114,7 @@
           <RequiredLabel content="Longitude"></RequiredLabel>
           <Input
             type="number"
-            bind:value={device.lng}
+            bind:value={place.lng}
             placeholder="Longitude"
             step="any"
             required
@@ -148,10 +161,7 @@
               <Button
                 color="light"
                 class="mt-4"
-                onclick={() => {
-                  mapRef = map;
-                  openLatLngModal = true;
-                }}
+                onclick={() => editPlace(map)}
               >
                 {$_t("Set Location")}
               </Button>
@@ -169,10 +179,7 @@
           <Control class="flex flex-col gap-y-2">
             <ControlButton
               class="bg-white hover:bg-gray-300 p-2 text-center flex justify-center rounded-md text-gray-600 hover:text-gray-800"
-              onclick={() => {
-                mapRef = map;
-                openLatLngModal = true;
-              }}
+              onclick={() => editPlace(map)}
             >
               <EditOutline />
             </ControlButton>

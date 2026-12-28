@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { PageFooter, TopNav } from "$components/shell";
+  import { Notices, PageFooter, TopNav } from "$components/shell";
   import { ScrollTopValue } from "$lib";
   import type { Snippet } from "svelte";
   let { children } = $props<{ children: Snippet }>();
@@ -15,6 +15,7 @@
 
 <div class="flex min-h-dvh flex-col">
   <TopNav />
+  <Notices />
   <main
     id="main-body-content"
     tabindex="-1"

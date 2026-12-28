@@ -23,8 +23,11 @@ declare global {
       // user: UserModel | null;
     }
 
-    // interface Error {}
-    // interface Locals {}
+    interface Error {
+      message: string;
+      /** Also in the server's log, next to what went wrong. */
+      reference?: string;
+    }
     interface PageData {
       session: {
         uid: UUID;
@@ -34,7 +37,10 @@ declare global {
       userConfig: UserConfig;
       publicPaths?: SiteRoutingModel[];
     }
-    // interface PageState {}
+    interface PageState {
+      /** Where the sign-in code went, partly hidden. */
+      sentTo?: string;
+    }
     // interface Platform {}
   }
 }

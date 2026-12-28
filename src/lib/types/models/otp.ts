@@ -20,4 +20,6 @@ export enum VerificationContext {
   RESET_PASSWORD = "password",
   INVITATION = "invitation",
   AUTHENTICATION = "auth",
+  /** "It wasn't me", from the email about a changed password. */
+  NOT_ME = "not-me",
 }

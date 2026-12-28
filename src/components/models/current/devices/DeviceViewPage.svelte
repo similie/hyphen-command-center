@@ -10,6 +10,7 @@
     DeviceStream,
     decodeBufferJson,
   } from "$lib";
+  import { page } from "$app/state";
   import { onDestroy, onMount } from "svelte";
   import DeviceEventsViewer from "./DeviceEventsViewer.svelte";
   import DeviceDetails from "./DeviceDetails.svelte";
@@ -19,6 +20,8 @@
   import DeviceForwarders from "./DeviceForwarders.svelte";
   import DeviceSensors from "./DeviceSensors.svelte";
   let { device } = $props<{ device: IDevice }>();
+  // The steps for a first device lead straight to the part they are about.
+  const asked = page.url.searchParams.get("open");
   let events = $state<SocketMessage<FireHoseEvent>[]>([]);
   const eventName = $derived(`device/${device.identity}`);
   const api = new DeviceStream();
@@ -121,7 +124,7 @@
 
 <div class="w-full flex flex-col space-y-4">
   <Accordion flush={true} class="w-full">
-    <AccordionItem>
+    <AccordionItem open={asked === "details"}>
       {#snippet header()}
         <Heading tag="h5">{$_t("Device Details")}</Heading>
       {/snippet}
@@ -133,7 +136,7 @@
         <DeviceLocationDetails {editable} {device} />
       </div>
     </AccordionItem>
-    <AccordionItem>
+    <AccordionItem open={asked === "integrations"}>
       {#snippet header()}
         <Heading tag="h5">{$_t("Integrations")}</Heading>
       {/snippet}

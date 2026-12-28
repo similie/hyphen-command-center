@@ -26,10 +26,13 @@ export const POST: RequestHandler = async (event) => {
   const askCode = config?.twoFactorAuth ?? true;
   const trusted = await UserQuery.isTrustedBrowser(event, user.uid);
   if (askCode && !trusted) {
+    if (!config) {
+      throw error(500, "The site settings could not be read");
+    }
     if (await countTry(event, "send-code", user.uid)) {
       return answer({ limited: true }, 429);
     }
-    await new OtpQuery().loginOtp(user);
+    await new OtpQuery().loginOtp(user, config);
     await startSignInStep(event, { uid: user.uid, issued });
     return answer({ code: true });
   }

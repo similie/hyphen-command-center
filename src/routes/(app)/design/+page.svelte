@@ -16,6 +16,8 @@
   } from "$components/ui";
   import { Columns, Page } from "$layouts";
 
+  import { DESIGN } from "./tabs";
+
   // Only for developers, so these words are not translated.
   let dialog = $state(false);
   let drawer = $state(false);
@@ -32,7 +34,7 @@
   {#snippet actions()}<Button>Try again</Button>{/snippet}
 </Strip>
 
-<Page title="Components" back={{ href: "/", label: "Fleet" }}>
+<Page title="Components" back={{ href: "/", label: "Fleet" }} tabs={DESIGN}>
   {#snippet lead()}The shared parts, in the colours you have chosen now.{/snippet}
   {#snippet actions()}
     <Button onclick={() => (dialog = true)}>Open a dialog</Button>

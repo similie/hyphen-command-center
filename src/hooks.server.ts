@@ -12,7 +12,8 @@ import {
   SiteRoutingQuery,
   SITE_KEY,
 } from "$lib/server/db/query";
-import { json } from "@sveltejs/kit";
+import { json, type HandleServerError } from "@sveltejs/kit";
+import { randomBytes } from "node:crypto";
 import { RedisCache } from "$lib/server/cache";
 import { JobsManager } from "$lib/server/cache/jobs";
 import { bootstrap } from "$lib/server/db/bootstrap";
@@ -103,3 +104,28 @@ export async function handle({ event, resolve }) {
 
   return await resolve(event);
 }
+
+/**
+ * For errors nobody expected. The page shows a short reference, and the log
+ * has the same one next to what went wrong.
+ */
+export const handleError: HandleServerError = ({
+  error,
+  event,
+  status,
+  message,
+}) => {
+  if (status === 404) {
+    return { message };
+  }
+  const reference = randomBytes(4)
+    .toString("hex")
+    .toUpperCase()
+    .replace(/^.{4}/, "$&-");
+  // The route and not the address, which can have a link's secret in it.
+  const where = `${event.request.method} ${event.route.id ?? "no route"}`;
+  console.error(`Reference ${reference}, ${where}:`, error);
+  return event.route.id?.startsWith("/api/")
+    ? { message }
+    : { message: `Reference ${reference}`, reference };
+};

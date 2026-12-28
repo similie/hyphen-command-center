@@ -24,6 +24,12 @@ export const PATCH: RequestHandler = async (event) => {
   const user = await query.updatePassword(password, session.user.uid);
   // This ended every session, so this browser needs a new one.
   await query.renewSession(event, session, Date.now());
+  const config = await event.locals.config();
+  // Nobody needs to hear that they chose their first one.
+  if (config && !session.user.resetPassword) {
+    // The answer doesn't wait for the email.
+    void UserQuery.tellPasswordChanged(user, config, siteUrl(event, config));
+  }
   return json(user);
 };
 
