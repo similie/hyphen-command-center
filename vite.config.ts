@@ -5,11 +5,13 @@ import { defineConfig, type PreviewServer, type ViteDevServer } from "vite";
 import path from "path";
 import svelteEmailTailwind from "svelte-email-tailwind/vite";
 import { SocketServer } from "./src/lib/server/cache/websocket";
+import { checkSettings } from "./src/lib/server/settings";
 
 const runServer = async (server: ViteDevServer | PreviewServer) => {
   if (!server.httpServer) {
     return;
   }
+  checkSettings();
 
   if (globalThis.socketServer) {
     await globalThis.socketServer.disconnect();

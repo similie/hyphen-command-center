@@ -181,7 +181,12 @@ Copy .env.example to .env and modify as needed:
 ```bash
 PUBLIC_API_URL=http://localhost:1612/api/v2/
 SIBLING_API_URL=http://hyphen-command-center-api:1612/api/v2/
-JWT_CLIENT_SECRET=replace_with_strong_secret
+# The same value in both services, or nobody can sign in: openssl rand -hex 32
+JWT_CLIENT_SECRET=
+# Protects saved forwarder secrets, exactly 32 characters: openssl rand -hex 16
+ENV_SECRET_KEY=
+# Letters and numbers only: openssl rand -hex 24
+DB_PASSWORD=
 SECURE_HOST=true
 AWS_ACCESS_KEY_ID=your_key
 AWS_SECRET_ACCESS_KEY=your_secret
@@ -212,7 +217,7 @@ services:
     deploy:
       replicas: 4
     environment:
-      - DATABASE_URL=postgres://postgres:postgres@db:5432/hyphen
+      - DATABASE_URL=postgres://postgres:${DB_PASSWORD}@db:5432/hyphen
       - SIBLING_API_URL=http://hyphen-command-center-api:1612/api/v2/
       - REDIS_CONFIG_URL=redis://redis:6379/1
     networks:
@@ -244,8 +249,8 @@ services:
 
   db:
     image: timescale/timescaledb-ha:pg17
-    ports:
-      - "5435:5432"
+    environment:
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set it in .env}
     volumes:
       - pgconfigdata:/var/lib/postgres/data
       - pgconfiglogs:/var/log/postgresql

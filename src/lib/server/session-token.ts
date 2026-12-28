@@ -1,4 +1,5 @@
 import jwt from "jsonwebtoken";
+import { sessionSecret } from "./settings";
 import { UserRoles, type Session, type UserModel } from "../types/models/user";
 
 export const SESSION_SECONDS = 60 * 60;
@@ -8,9 +9,6 @@ export const SESSION_SECONDS = 60 * 60;
  * API service reads the same key, so keep the name and the value as they are.
  */
 export const validAfterKey = (uid: string) => `session-valid-after:${uid}`;
-
-const sessionSecret = () =>
-  process.env.JWT_CLIENT_SECRET || "your-session-secret";
 
 /**
  * `issued` is when the person's details were read, not when we got here.

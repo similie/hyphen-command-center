@@ -34,8 +34,8 @@ services:
     expose:
       - 4173
     environment:
-      - DATABASE_URL=postgres://postgres:postgres@db:5432/hyphen
-      - JWT_CLIENT_SECRET=${JWT_CLIENT_SECRET}
+      - DATABASE_URL=postgres://postgres:${DB_PASSWORD}@db:5432/hyphen
+      - JWT_CLIENT_SECRET=${JWT_CLIENT_SECRET:?Set it in .env}
       - SECURE_HOST=true
       - REDIS_CONFIG_URL=redis://redis:6379/1
       - TZ=Asia/Dili
@@ -79,10 +79,10 @@ services:
     environment:
       - DB_HOST=db
       - DB_USER=postgres
-      - DB_PASSWORD=postgres
+      - DB_PASSWORD=${DB_PASSWORD}
       - DB_PORT=5432
       - DB_DATABASE=hyphen_api
-      - JWT_CLIENT_SECRET=${JWT_CLIENT_SECRET}
+      - JWT_CLIENT_SECRET=${JWT_CLIENT_SECRET:?Set it in .env}
       - REDIS_CONFIG_URL=redis://redis:6379/1
       - MQTT_SUBSCRIPTIONS=Hy/#
       - MQTT_IOT_ENDPOINT=${MQTT_IOT_ENDPOINT}
@@ -125,7 +125,9 @@ services:
     networks:
       - db-net
     environment:
-      POSTGRES_PASSWORD: postgres
+      # Only used when the database is created. To change it later, change it in
+      # the database as well.
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set it in .env}
       POSTGRES_USER: postgres
     volumes:
       - pgconfigdata:/home/postgres/pgdata/data
