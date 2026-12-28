@@ -18,5 +18,6 @@ export type ValidOTP = { otp: boolean; user: UUID; token: string };
 
 export enum VerificationContext {
   RESET_PASSWORD = "password",
+  INVITATION = "invitation",
   AUTHENTICATION = "auth",
 }

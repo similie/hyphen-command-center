@@ -1,4 +1,4 @@
-import { isEmail } from "$lib";
+import { isEmail, VerificationContext } from "$lib";
 import { SendJsonError, SendJson, siteUrl } from "$lib/server";
 import { UserQuery } from "$lib/server/db/query";
 import { type RequestHandler } from "@sveltejs/kit";
@@ -36,7 +36,12 @@ export const POST: RequestHandler = async (event) => {
     if (!config) {
       return SendJson({ ok: true });
     }
-    await uq.resetPassword(user, config, siteUrl(event, config));
+    await uq.sendPasswordLink(
+      user,
+      config,
+      siteUrl(event, config),
+      VerificationContext.RESET_PASSWORD,
+    );
     return SendJson({ ok: true });
   } catch (e) {
     console.error("Error finding user", e);

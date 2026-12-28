@@ -11,8 +11,15 @@ import {
   type VerificationToken,
 } from "$lib/types";
 import bcrypt from "bcryptjs";
+import { randomBytes, randomUUID } from "node:crypto";
 import { eq, and, gt, lte, or, ilike } from "drizzle-orm";
-import { UserTable, RegistrationTable } from "../schema";
+import {
+  OtpTable,
+  RegistrationTable,
+  UserConfigTable,
+  UserTable,
+  VerificationTokenTable,
+} from "../schema";
 import { ModelQuery } from "./model-query";
 import jwt from "jsonwebtoken";
 import {
@@ -31,9 +38,10 @@ import {
   emailRegex,
   isUUID,
 } from "$lib";
-import type { RequestEvent } from "@sveltejs/kit";
+import { error, type RequestEvent } from "@sveltejs/kit";
 import { SystemEmail } from "$lib/server/email";
 import { SendJson } from "$lib/server/utils/http";
+import { personFields } from "$lib/server/utils/person-fields";
 import { VerificationTokenQuery } from "$lib/server/db/query";
 import {
   greaterThanEqualModelSearch,
@@ -42,7 +50,22 @@ import {
 import { RedisCache } from "$lib/server/cache";
 
 /** Compared with when there is nobody to compare with. Nothing matches it. */
-const noPassword = bcrypt.hashSync(crypto.randomUUID(), 10);
+const noPassword = bcrypt.hashSync(randomUUID(), 10);
+
+type PasswordLink =
+  | VerificationContext.RESET_PASSWORD
+  | VerificationContext.INVITATION;
+
+/** How long a link to choose a password works. */
+const PASSWORD_LINK_MINUTES: Record<PasswordLink, number> = {
+  [VerificationContext.RESET_PASSWORD]: 15,
+  [VerificationContext.INVITATION]: 7 * 24 * 60,
+};
+
+/** For accounts whose owner still has to choose one. */
+const randomPassword = () => randomBytes(32).toString("base64url");
+
+const FOREIGN_KEY_VIOLATION = "23503";
 
 export class RegistrationQuery extends ModelQuery<Registration> {
   private readonly verifyPath = "/users/account/verify";
@@ -220,26 +243,195 @@ export class UserQuery extends ModelQuery<UserModel> {
     values: Partial<UserModel>,
     where: Partial<Record<keyof UserModel, any>>,
   ) {
-    const access = ["role", "active"] as const;
-    const before = access.some((key) => key in values)
-      ? await this.find(where)
-      : [];
+    const before = await this.find(where);
     const updated = await super.update(values, where);
     for (const user of updated) {
       const old = before.find(({ uid }) => uid === user.uid);
-      if (values.password || (old && access.some((k) => old[k] !== user[k]))) {
-        await UserQuery.endSessions(user.uid);
-      }
+      await this.afterChange(user, old, !!values.password);
     }
     return updated;
   }
 
-  public override async destroy(values: Partial<UserModel>) {
-    const removed = await super.destroy(values);
-    for (const { uid } of removed ?? []) {
-      await UserQuery.endSessions(uid);
+  private async afterChange(
+    user: UserModel,
+    old: UserModel | undefined,
+    newPassword = false,
+  ) {
+    if (newPassword) {
+      // Other links to choose a password are of no use any more.
+      await new VerificationTokenQuery().update(
+        { valid: false },
+        { userId: user.uid, context: Object.keys(PASSWORD_LINK_MINUTES) },
+      );
     }
-    return removed;
+    const sameAccess =
+      old && old.role === user.role && old.active === user.active;
+    if (newPassword || !sameAccess) {
+      await UserQuery.endSessions(user.uid);
+    }
+  }
+
+  /** The person an editor wants to change, if the editor may change them. */
+  private async personFor(editor: UserModel, uid: unknown) {
+    if (typeof uid !== "string" || !validate(uid)) {
+      throw error(400, "Choose one person");
+    }
+    const self = editor.uid === uid;
+    if (!self && !UserQuery.isAdminUser(editor)) {
+      throw error(403, "You can only change your own account");
+    }
+    const person = await this.findOne({ uid });
+    if (!person) {
+      throw error(404, "User not found");
+    }
+    if (person.role >= UserRoles.ADMIN && editor.role < UserRoles.ADMIN) {
+      throw error(403, "Only an admin can change an admin");
+    }
+    return { person, self };
+  }
+
+  private async checkFree(values: Partial<UserModel>, uid?: UUID) {
+    for (const field of ["username", "email"] as const) {
+      if (!values[field]) {
+        continue;
+      }
+      const taken = await this.find({ [field]: values[field] });
+      if (taken.some((user) => user.uid !== uid)) {
+        throw error(409, `This ${field} is taken`);
+      }
+    }
+  }
+
+  /**
+   * Runs a change that may take away an admin. Two admins doing this to each
+   * other at the same moment wait for one another, so one always stays.
+   */
+  private keepAnAdmin<T>(
+    uid: UUID,
+    losesAdmin: boolean,
+    change: (tx: Parameters<Parameters<typeof this.db.transaction>[0]>[0]) => Promise<T>,
+  ) {
+    return this.db.transaction(async (tx) => {
+      if (losesAdmin) {
+        const admins = await tx
+          .select({ uid: UserTable.uid })
+          .from(UserTable)
+          .where(
+            and(eq(UserTable.role, UserRoles.ADMIN), eq(UserTable.active, true)),
+          )
+          .orderBy(UserTable.uid)
+          .for("update");
+        if (!admins.some((admin) => admin.uid !== uid)) {
+          throw error(409, "The last admin has to stay");
+        }
+      }
+      return change(tx);
+    });
+  }
+
+  /** Changes one person. Every rule about who may change what is here. */
+  public async changePerson(editor: UserModel, uid: unknown, body: unknown) {
+    const { person, self } = await this.personFor(editor, uid);
+    const values = personFields(body, UserQuery.isAdminUser(editor));
+    if (!Object.keys(values).length) {
+      throw error(400, "Nothing to change");
+    }
+    const { role = person.role, active = person.active } = values;
+    if (self && (role !== person.role || active !== person.active)) {
+      throw error(403, "Someone else has to change your role");
+    }
+    if (role !== person.role) {
+      this.checkRole(editor, role);
+    }
+    await this.checkFree(values, person.uid);
+
+    const isActiveAdmin = (r: UserRoles, a: boolean) =>
+      a && r === UserRoles.ADMIN;
+    const [updated] = await this.keepAnAdmin(
+      person.uid,
+      isActiveAdmin(person.role, person.active) && !isActiveAdmin(role, active),
+      (tx) =>
+        tx
+          .update(UserTable)
+          .set(values as Partial<typeof UserTable.$inferInsert>)
+          .where(eq(UserTable.uid, person.uid))
+          .returning(),
+    );
+    if (!updated) {
+      throw error(404, "User not found");
+    }
+    const user = updated as UserModel;
+    await this.afterChange(user, person);
+    return this.omitPassword(user);
+  }
+
+  private checkRole(editor: UserModel, role: UserRoles) {
+    if (role >= UserRoles.ADMIN && editor.role < UserRoles.ADMIN) {
+      throw error(403, "Only an admin can make an admin");
+    }
+  }
+
+  /** Adds a person, who then chooses a password from an emailed link. */
+  public async createPerson(
+    editor: UserModel,
+    body: unknown,
+    config: SiteConfig,
+  ) {
+    const values = personFields(body, true);
+    const { name, username, email } = values;
+    if (!name || !username || !email) {
+      throw error(400, "A name, username and email address are needed");
+    }
+    const role = values.role ?? UserQuery.signUpRole(config);
+    this.checkRole(editor, role);
+    await this.checkFree(values);
+    return this.createOne({ ...values, role, password: randomPassword() });
+  }
+
+  public async removePerson(editor: UserModel, uid: unknown) {
+    const { person, self } = await this.personFor(editor, uid);
+    if (self) {
+      throw error(403, "Someone else has to remove your account");
+    }
+    try {
+      await this.keepAnAdmin(
+        person.uid,
+        person.role === UserRoles.ADMIN && person.active,
+        async (tx) => {
+          for (const table of [
+            VerificationTokenTable,
+            OtpTable,
+            UserConfigTable,
+          ]) {
+            await tx.delete(table).where(eq(table.userId, person.uid));
+          }
+          await tx.delete(UserTable).where(eq(UserTable.uid, person.uid));
+        },
+      );
+    } catch (e: any) {
+      if ((e.cause ?? e).code === FOREIGN_KEY_VIOLATION) {
+        throw error(409, "Other records belong to this person. Block them instead");
+      }
+      throw e;
+    }
+    await UserQuery.endSessions(person.uid);
+    return this.omitPassword(person);
+  }
+
+  /** Emails a link to choose a new password. */
+  public async sendResetLink(
+    editor: UserModel,
+    uid: unknown,
+    config: SiteConfig,
+    url: string,
+  ) {
+    const { person } = await this.personFor(editor, uid);
+    return this.sendPasswordLink(
+      person,
+      config,
+      url,
+      VerificationContext.RESET_PASSWORD,
+    );
   }
 
   public static async findVerificationToken(token: string) {
@@ -543,78 +735,13 @@ ORDER BY
     return user;
   }
 
-  private async rebuildWithPassword(user: Partial<UserModel>) {
-    const { password, ...rest } = user;
-    if (!password) {
-      throw new Error("Password is required");
-    }
-    const hashedPassword = await this.hash(password);
-    return {
-      ...rest,
-      password: hashedPassword,
-    };
-  }
-
-  private stripPubliclyAlteredFields(
-    user: Partial<UserModel>,
-  ): Partial<UserModel> {
-    const keys: (keyof UserModel)[] = [
-      "registered",
-      "role",
-      "active",
-      "uid",
-      "email_verified",
-      "resetPassword",
-    ];
-    const rest = { ...user };
-    for (const key of keys) {
-      delete rest[key];
-    }
-    return rest as Partial<UserModel>;
-  }
-
-  public async updateUser(
-    values: Partial<UserModel>,
-    where: Partial<Record<keyof UserModel, any>>,
-  ) {
-    const sendUpdate = values.password
-      ? await this.rebuildWithPassword(values)
-      : values;
-
-    if (this.userModel && UserQuery.isAdminUser(this.userModel)) {
-      const updated = await this.update(sendUpdate, where);
-      return this.filterAllPasswords(updated as UserModel[]);
-    }
-    const users = await this.find(where);
-    for (const user of users) {
-      if (!this.userModel || this.userModel.uid !== user.uid) {
-        throw new Error("Unauthorized");
-      }
-    }
-    const updated = await this.update(
-      this.stripPubliclyAlteredFields(sendUpdate),
-      where,
+  public async validPassword(password: unknown, uid: UUID) {
+    const user = await this.findOne({ uid });
+    return (
+      typeof password === "string" &&
+      !!user?.password &&
+      (await this.compare(password, user.password))
     );
-    return this.filterAllPasswords(updated as UserModel[]);
-  }
-
-  public async insertUser(payload: Partial<UserModel>) {
-    const user = await this.rebuildWithPassword(payload);
-    const results = await this.insert(user);
-    return this.omitPassword(results.pop() as UserModel);
-  }
-
-  public async validPassword(password: string, userUid: UUID) {
-    const results = await this.select().where(eq(UserTable.uid, userUid));
-    const [user] = results;
-    if (!user) {
-      throw new Error("User not found");
-    }
-    const match = await this.compare(password, user.password);
-    if (!match) {
-      throw new Error("Password does not match");
-    }
-    return { valid: true };
   }
 
   public override async createOne(
@@ -725,16 +852,6 @@ ORDER BY
     return href;
   }
 
-  private sendPasswordResetEmail(
-    email: string,
-    data: { name: string; href: string; config: SiteConfig },
-  ) {
-    return SystemEmail.send(email, {
-      templateName: "password",
-      data,
-    });
-  }
-
   public async hasActivePasswordSession(user: UserModel) {
     const vt = new VerificationTokenQuery();
     const search = {
@@ -747,12 +864,48 @@ ORDER BY
     return !!token && token.valid;
   }
 
-  public async resetPassword(user: UserModel, config: SiteConfig, url: string) {
-    const sessionType = VerificationContext.RESET_PASSWORD;
-    await UserQuery.invalidateBrowserSessions(user, sessionType);
-    const token = await UserQuery.buildUserToken(user, sessionType);
-    const href = this.buildPasswordChangeHref(token, url);
-    const name = user.name;
-    return this.sendPasswordResetEmail(user.email, { href, name, config });
+  /**
+   * Sends someone a link to choose their password. Earlier links of the same
+   * kind stop working. The caller gets the link too, for when email fails.
+   */
+  public async sendPasswordLink(
+    user: UserModel,
+    config: SiteConfig,
+    url: string,
+    context: VerificationContext,
+  ) {
+    await UserQuery.invalidateBrowserSessions(user, context);
+    const token = await UserQuery.buildUserToken(user, context);
+    const link = this.buildPasswordChangeHref(token, url);
+    const { name, username } = user;
+    const sent = await SystemEmail.send(user.email, {
+      templateName:
+        context === VerificationContext.INVITATION ? "account" : "password",
+      data: { name, username, href: link, config },
+    });
+    return { sent: !!sent, link };
+  }
+
+  /**
+   * Without working email nobody could get in, so an admin may pass a link on
+   * by hand. Nobody else sees one.
+   */
+  public static linkFor(editor: UserModel, sent: boolean, link: string) {
+    return !sent && editor.role >= UserRoles.ADMIN ? { link } : {};
+  }
+
+  /** Whose password a link is for. A link works once, and only in time. */
+  public static async usePasswordLink(token: string) {
+    const vt = new VerificationTokenQuery();
+    const [link] = await vt.update(
+      { valid: false },
+      { token, valid: true, context: Object.keys(PASSWORD_LINK_MINUTES) },
+    );
+    if (!link) {
+      return null;
+    }
+    const minutes = PASSWORD_LINK_MINUTES[link.context as PasswordLink];
+    const expired = minutesElapse(new Date(link.created_at), minutes);
+    return { userId: link.userId as UUID, expired };
   }
 }

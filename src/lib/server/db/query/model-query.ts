@@ -129,6 +129,7 @@ export class ModelQuery<T extends BaseModel | BaseUIDModel> {
     values: Partial<T>,
     where: Partial<Record<keyof T, any>>,
   ): Promise<T[]> {
+    this.requireFilter(where);
     return this.db
       .update(this.table)
       .set(this.omitBase(values))
@@ -136,7 +137,15 @@ export class ModelQuery<T extends BaseModel | BaseUIDModel> {
       .returning() as unknown as Promise<T[]>;
   }
 
+  /** An empty filter would match every row. */
+  private requireFilter(where: Partial<Record<keyof T, any>>) {
+    if (!Object.keys(where ?? {}).length) {
+      throw new Error("Choose what to change");
+    }
+  }
+
   public destroy(values: Partial<T>) {
+    this.requireFilter(values);
     return this.db
       .delete(this.table)
       .where(this.where(values))

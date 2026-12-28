@@ -100,6 +100,15 @@ export type LoginResponse = {
   pending?: boolean;
 };
 
+/** Whether a link to choose a password was emailed. */
+export type PasswordLinkResponse = {
+  sent: boolean;
+  /** Only for an admin, and only when the email could not be sent. */
+  link?: string;
+};
+
+export type InvitedUser = UserModel & { invited: boolean; link?: string };
+
 export interface Registration extends BaseUIDModel {
   name: string;
   email: string;

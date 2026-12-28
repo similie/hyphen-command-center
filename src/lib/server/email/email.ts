@@ -79,11 +79,10 @@ export class SystemEmail {
     );
 
     const eq = new EmailQuery();
-    // console.log("Email content", content, template);
+    // Emails carry codes and links, so only what was sent to whom is kept.
     const email = await eq.createOne({
       email: to,
-      content: content.text,
-      templateProps: template.data,
+      templateProps: { templateName: template.templateName },
     });
 
     try {
@@ -91,7 +90,7 @@ export class SystemEmail {
       email && (await eq.update({ sent: true }, { uid: email?.uid }));
       return results;
     } catch (e: any) {
-      console.error("Email sending error", e);
+      console.error("Email sending error", e.message);
       email &&
         (await eq.update(
           { sent: false, error: e.message },

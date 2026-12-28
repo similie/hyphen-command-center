@@ -4,7 +4,7 @@
     UserRoleSelect,
     ModelCreateLoader,
     AvatarBuilder,
-    PasswordGen,
+    Toast,
     UsernameGen,
     DestroyModelModal,
   } from "$components";
@@ -20,6 +20,7 @@
   } from "$lib";
   import { Button, Modal, Label, Input } from "flowbite-svelte";
   import { tick } from "svelte";
+  import PasswordLink from "../PasswordLink.svelte";
 
   let {
     open = $bindable(false),
@@ -34,7 +35,7 @@
   let saveModel: UserModel | Partial<UserModel> = $state(model);
   let deleteModal = $state(false);
   let saving = $state(false);
-  let passwordUpdate = $state(false);
+  let link = $state<string | undefined>();
   let allRequired = $state(false);
   let emailValid = $state(true);
   const api = new UserApi();
@@ -51,7 +52,11 @@
     if (!model.uid) {
       return;
     }
-    await api.destroy({ uid: model.uid });
+    try {
+      await api.destroy({ uid: model.uid });
+    } catch (e: any) {
+      return Toast.error($_t(e.message));
+    }
     oninput && oninput(ModelActions.DELETE, model);
   };
 
@@ -61,13 +66,27 @@
 
   const clear = () => {
     dirty = false;
-    passwordUpdate = false;
+    link = undefined;
     saveModel = {
       ...model,
     };
 
     if (saveModel.uid) {
       return;
+    }
+  };
+
+  const sendLink = async () => {
+    try {
+      const result = await api.sendPasswordLink(model.uid);
+      link = result.link;
+      if (result.sent) {
+        Toast.success($_t("Password link sent"));
+      } else {
+        Toast.error($_t("The email could not be sent"));
+      }
+    } catch (e: any) {
+      Toast.error($_t(e.message));
     }
   };
 
@@ -84,6 +103,7 @@
       oninput && oninput(action, changeModel);
     } catch (e) {
       console.error("User Creation Error", e);
+      Toast.error($_t((e as Error).message));
     } finally {
       clear();
       await tick();
@@ -147,25 +167,13 @@
         </div>
       </div>
       <div class="mt-4">
-        {#if saveModel.uid && !passwordUpdate}
-          <Button
-            type="button"
-            onclick={() => {
-              saveModel.password = "";
-              passwordUpdate = true;
-            }}>{$_t("Change password")}</Button
+        {#if saveModel.uid}
+          <Button type="button" onclick={sendLink}
+            >{$_t("Send a link to change the password")}</Button
           >
-        {:else}
-          <Label for="password"
-            >{$_t("Password")}
-            <small class="text-gray-500"
-              >({$_t("Minimum eight characters")})</small
-            ></Label
-          >
-          <PasswordGen
-            onChange={checkValidity}
-            bind:model={saveModel.password}
-          />
+        {/if}
+        {#if link}
+          <div class="mt-4"><PasswordLink {link} /></div>
         {/if}
       </div>
     </form>

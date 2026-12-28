@@ -1,35 +1,41 @@
-import { UserRoles, type UUID } from "$lib";
+import { isPassword } from "$lib";
+import { siteUrl } from "$lib/server";
 import { UserQuery } from "$lib/server/db/query";
 import { error, type RequestHandler, json } from "@sveltejs/kit";
+
+/** Changes your own password. */
 export const PATCH: RequestHandler = async (event) => {
   const session = await event.locals.auth();
   if (!session) {
     throw error(401, "Unauthorized");
   }
-  const { uid } = event.params;
-  if (session.user.role < UserRoles.USER_MANAGER && session.user.uid !== uid) {
-    throw error(401, "Unauthorized");
+  if (session.user.uid !== event.params.uid) {
+    throw error(403, "Send them a link to choose a password instead");
+  }
+  const { password } = await event.request.json();
+  if (!isPassword(password)) {
+    throw error(400, "A password needs at least 8 characters");
   }
 
-  try {
-    const body = (await event.request.json()) as { password: string };
-    const query = new UserQuery(session.user);
-    const user = await query.updatePassword(body.password, uid as UUID);
-    // if this comes from a user manager, we don't want to return the password back as a session
-    if (
-      session.user.role >= UserRoles.USER_MANAGER &&
-      session.user.uid !== uid
-    ) {
-      return json(user);
-    }
-    /**
-     * We re-apply the JWT token to the user object to ensure that the user is still
-     * authenticated and has the correct permissions
-     */
-    await query.renewSession(event, user.uid);
-    return json(user);
-  } catch (e: any) {
-    console.error("Conversation Error", e);
-    throw error(500, e.message);
+  const query = new UserQuery(session.user);
+  const user = await query.updatePassword(password, session.user.uid);
+  // This ended every session, so this browser needs a new one.
+  await query.renewSession(event, user.uid);
+  return json(user);
+};
+
+/** Emails someone a link to choose a new password. */
+export const POST: RequestHandler = async (event) => {
+  const session = await event.locals.auth();
+  const config = await event.locals.config();
+  if (!session || !config) {
+    throw error(401, "Unauthorized");
   }
+  const { sent, link } = await new UserQuery(session.user).sendResetLink(
+    session.user,
+    event.params.uid,
+    config,
+    siteUrl(event, config),
+  );
+  return json({ sent, ...UserQuery.linkFor(session.user, sent, link) });
 };

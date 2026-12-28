@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { type SiteConfig, type UserModel } from "$lib";
+  import { type SiteConfig } from "$lib";
   import {
     Text,
     Button,
@@ -10,7 +10,8 @@
     Head,
   } from "svelte-email-tailwind";
   export let config: SiteConfig;
-  export let user: Partial<UserModel>;
+  export let name: string;
+  export let username: string;
   export let href: string = config?.applicationURL || "https://similie.org";
 </script>
 
@@ -19,7 +20,7 @@
   <Body>
     <Container>
       <Heading class="text-cyan-500 text-2xl"
-        >{user.name || "Similie User"},</Heading
+        >{name || "Similie User"},</Heading
       >
       <Text
         >{"Thank you for using" +
@@ -29,20 +30,16 @@
 
       <Text>
         You had a new account created for you on
-        {config?.siteName || "Similie Services"}. Click the link below to login
-        to your account.
+        {config?.siteName || "Similie Services"}. Click the link below to
+        choose your password. The link works once, for 7 days.
       </Text>
 
       <Text>
-        Username: {user.username}
-      </Text>
-
-      <Text>
-        Password: {user.password}
+        Username: {username}
       </Text>
 
       <Button class="bg-cyan-600 p-2 rounded-2xl text-[#fff]" {href}
-        >{"Visit Now"}</Button
+        >{"Choose your password"}</Button
       >
     </Container>
   </Body>

@@ -3,16 +3,16 @@
   import {
     AvatarBuilder,
     UsernameGen,
-    PasswordGen,
     Toast,
     UserRoleSelect,
     UserEmailInput,
   } from "$components";
   import { _t, siteUser, UserApi, Debounce, type UserModel } from "$lib";
-  import { Label, Input, Button, Hr } from "flowbite-svelte";
+  import { Label, Input, Button, Hr, P } from "flowbite-svelte";
   import { PlusOutline } from "flowbite-svelte-icons";
+  import PasswordLink from "./PasswordLink.svelte";
   const config = $page.data.config;
-  const defaultUser = { role: config.defaultRole, password: "" };
+  const defaultUser = { role: config.defaultRole };
   let {
     user = { ...defaultUser },
     oncomplete,
@@ -28,10 +28,11 @@
   let dirty = $state(false);
   let saving = $state(false);
   let allRequired = $state(false);
+  let link = $state<string | undefined>();
   let clear = $state<(() => void) | undefined>();
   const debounce = new Debounce();
   let reloadInputs = $state(false);
-  const requiredFields = ["name", "username", "email", "password", "role"];
+  const requiredFields = ["name", "username", "email", "role"];
   const onInput = debounce.bounce(() => {
     if (!model) {
       return (allRequired = true);
@@ -82,8 +83,8 @@
     userPartial.name = model.name;
     userPartial.avatar = model.avatar;
     userPartial.role = model.role;
-    userPartial.password = model.password;
     let result;
+    link = undefined;
     try {
       const uid = model.uid;
       if (uid) {
@@ -93,16 +94,18 @@
         }
         oncomplete(result);
       } else {
-        result = await api.create(model);
-        if (!result) {
-          return Toast.error("Account creation error");
+        const added = await api.create(userPartial);
+        link = added.link;
+        if (!added.invited) {
+          Toast.error($_t("The email could not be sent"));
         }
+        result = added;
       }
       dirty = false;
       allRequired = false;
     } catch (error) {
       console.error(error);
-      Toast.error("Profile update error");
+      Toast.error($_t((error as Error).message));
     } finally {
       saving = false;
     }
@@ -172,15 +175,12 @@
         />
       </div>
     {/if}
-    {#if !model.uid || model.uid === ($siteUser && $siteUser.uid)}
-      <div class="flex flex-col space-y-2">
-        <Label class="mb-2">{$_t("Password")}</Label>
-        <PasswordGen
-          disabled={saving}
-          bind:model={model.password}
-          onChange={checkValidity}
-        />
-      </div>
+    {#if link}
+      <PasswordLink {link} />
+    {:else if !model.uid}
+      <P size="sm"
+        >{$_t("They will get an email with a link to choose their password")}</P
+      >
     {/if}
   </div>
 

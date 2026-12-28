@@ -26,8 +26,16 @@ export const startMailbox = async () => {
     for await (const chunk of req) body += chunk;
     const form = new URLSearchParams(body);
     const raw = Buffer.from(form.get("RawMessage.Data") ?? "", "base64").toString();
+    const to = form.get("Destinations.member.1") ?? raw.match(/^To: (.*)$/m)?.[1]?.trim();
+    if (to?.startsWith("undeliverable")) {
+      res.statusCode = 400;
+      res.setHeader("content-type", "text/xml");
+      return res.end(
+        `<ErrorResponse xmlns="http://ses.amazonaws.com/doc/2010-12-01/"><Error><Type>Sender</Type><Code>MessageRejected</Code><Message>Not delivered</Message></Error></ErrorResponse>`,
+      );
+    }
     mail.push({
-      to: form.get("Destinations.member.1") ?? raw.match(/^To: (.*)$/m)?.[1]?.trim(),
+      to,
       subject: raw.match(/^Subject: (.*)$/m)?.[1]?.trim(),
       body: unwrap(raw).replaceAll("&amp;", "&"),
     });

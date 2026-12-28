@@ -4,6 +4,8 @@ import {
   siteUser,
   siteUserInstance,
   type CartItem,
+  type InvitedUser,
+  type PasswordLinkResponse,
   type LoginResponse,
   type ProductsModel,
   type Registration,
@@ -68,12 +70,47 @@ export class UserApi extends ApiModel<UserModel> {
     return required.every((r) => r);
   }
 
+  /** The answer, or an error with the reason when it was refused. */
+  private async answer<R>(response: Response): Promise<R> {
+    const body = await response.json();
+    if (!response.ok) {
+      throw new Error(body?.message || response.statusText);
+    }
+    return body;
+  }
+
+  public override async create(content: Partial<UserModel>) {
+    const results = await this.post(this.urlSet(""), this.parseBody(content));
+    return this.answer<InvitedUser>(results);
+  }
+
+  public override async update(values: Partial<UserModel>, where: any) {
+    const body = this.parseBody({ values, where });
+    const results = await this.put(this.urlSet(""), body);
+    const [user] = await this.answer<UserModel[]>(results);
+    return user;
+  }
+
+  public override async destroy(where: Partial<UserModel>) {
+    const results = await this.delete(this.urlSet(""), this.parseBody(where));
+    return this.answer<UserModel[]>(results);
+  }
+
   async profile(userUid: UUID, profile: Partial<UserModel>) {
     const results = await this.patch(
       this.urlSet(`${userUid}/profile`),
       this.parseBody(profile),
     );
-    return results.json();
+    return this.answer<UserModel>(results);
+  }
+
+  /** Emails someone a link to choose a new password. */
+  async sendPasswordLink(userUid: UUID) {
+    const results = await this.post(
+      this.urlSet(`${userUid}/reset-password`),
+      this.parseBody({}),
+    );
+    return this.answer<PasswordLinkResponse>(results);
   }
 
   async resetPassword(userUid: UUID, password: string): Promise<UserModel> {
@@ -81,7 +118,7 @@ export class UserApi extends ApiModel<UserModel> {
       this.urlSet(`${userUid}/reset-password`),
       this.parseBody({ password }),
     );
-    return results.json();
+    return this.answer<UserModel>(results);
   }
 
   async resetPublicUserPassword(
