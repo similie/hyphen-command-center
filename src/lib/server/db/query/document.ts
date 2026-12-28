@@ -109,6 +109,7 @@ export class AppDocsQuery extends ModelQuery<ApplicationDocumentModel> {
     return file[attr] as Buffer;
   }
 
+  /** A document opens for its owner, and for everyone with its role or more. */
   async validRole(user: UserModel | null, uid: UUID) {
     if (!isUUID(uid)) {
       return false;
@@ -155,7 +156,7 @@ export class AppDocsQuery extends ModelQuery<ApplicationDocumentModel> {
       headers: {
         "Content-Type": "application/octet-stream", // Adjust the MIME type as needed
         "Content-Disposition": `attachment; ${file.name}`, // Adjust for file download
-        "Cache-Control": "public, max-age=31536000, immutable",
+        "Cache-Control": "private, max-age=31536000, immutable",
         ETag: uid,
       },
     });

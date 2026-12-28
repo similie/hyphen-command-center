@@ -67,3 +67,23 @@ test("people still see their documents", async () => {
   const open = (await upload(me, { text: "for everyone", headers: { "Property-Role": "1" } })).doc;
   assert.equal((await get(`/api/v1/documents/app/${open.uid}?size=md`)).text, "for everyone");
 });
+
+test("a document opens for its owner, and for the roles it is meant for", async () => {
+  const owner = await createUser({ role: ROLE.MANAGER });
+  const people = Object.fromEntries(await Promise.all(["VISITOR", "MANAGER", "ADMIN"].map(async (r) => [r, await createUser({ role: ROLE[r] })])));
+  const [registration] = await sql`insert into registration ${sql({ name: "Someone new", email: `d-${randomUUID()}@example.test`, active: true, verified: true })} returning uid`;
+  const read = async (doc, options) => (await get(`/api/v1/documents/app/${doc.uid}`, options)).status;
+  const report = (await upload(owner, { headers: { "Property-Role": String(ROLE.MANAGER) } })).doc;
+  assert.deepEqual([await read(report, { as: owner }), await read(report, { as: people.MANAGER }), await read(report, { as: people.ADMIN })], [200, 200, 200]);
+  assert.equal(await read(report, { as: people.VISITOR }), 401, "a visitor who knows the id");
+  assert.equal(await read(report), 401, "a stranger");
+  for (const options of [{ headers: { token: registration.uid } }, { headers: { token: owner.uid }, as: people.VISITOR }]) assert.equal(await read(report, options), 401, "a sign-up in progress");
+  assert.equal(await read({ uid: `${report.uid}?token=${registration.uid}` }), 401);
+  assert.equal((await get(`/api/v1/documents/app/${randomUUID()}`, { as: owner })).status, 401, "it doesn't tell which ids exist");
+
+  // What the avatar form sends.
+  const avatar = (await upload(people.ADMIN, { headers: { "Property-Role": String(ROLE.GUEST) } })).doc;
+  for (const as of [undefined, ...Object.values(people)]) assert.equal(await read(avatar, { as }), 200, "avatars stay visible");
+  const res = await fetch(`${stack.app}/api/v1/documents/app/${report.uid}`, { headers: { cookie: `e_ses_val=${tokenFor(owner)}` } });
+  assert.match(res.headers.get("cache-control"), /private/, "a proxy may not keep a copy");
+});
