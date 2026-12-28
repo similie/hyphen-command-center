@@ -1,8 +1,10 @@
 import { UserRoles } from "$lib";
+import { readBody } from "$lib/server";
 import { UserQuery } from "$lib/server/db/query";
 import { error, type RequestHandler, json } from "@sveltejs/kit";
 
 export const PATCH: RequestHandler = async (event) => {
+  const body = await readBody(event);
   const session = await event.locals.auth();
   if (!session) {
     throw error(401, "Unauthorized");
@@ -14,7 +16,6 @@ export const PATCH: RequestHandler = async (event) => {
   }
 
   const query = new UserQuery(session.user);
-  const body = await event.request.json();
   const user = await query.changePerson(session.user, uid, body);
   /**
    * We renew your own session so that it carries the new details

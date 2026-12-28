@@ -79,3 +79,15 @@ test("the live feed stops when the session does", async () => {
   assert.ok(viewer.connected);
   assert.ok(await wait(() => !viewer.socket.connected, 4000), "it is still open");
 });
+
+test("a visitor doesn't see the commands that managers send to a device", async () => {
+  const [visitor, manager] = [await connect(await as(ROLE.VISITOR)), await connect(await as(ROLE.MANAGER))];
+  const identity = randomUUID();
+  const commands = [`Hy/Post/Function/${identity}/setWifi/1`, `Hy/Post/Function/Result/${identity}`, `Hy/Post/Variable/${identity}/pin/2`];
+  for (const topic of [...commands, `Hy/Post/Reading/${identity}`]) await fromApi("mqtt-message", { topic, message: "value", device: { identity } });
+  const seen = (who, event) => who.got.filter((m) => m.topic === event && m.data.device?.identity === identity).map((m) => m.data.topic).sort();
+  for (const event of ["firehose", "devices", `device/${identity}`]) {
+    assert.ok(await wait(() => seen(manager, event).length === 4 && seen(visitor, event).length), `${event} ${seen(manager, event)}`);
+    assert.deepEqual(seen(visitor, event), [`Hy/Post/Reading/${identity}`], event);
+  }
+});

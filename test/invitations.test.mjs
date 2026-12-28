@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { PASSWORD, ROLE, appLog, createUser, del, findUser, get, mailTo, post, setConfig, sql } from "./support/app.mjs";
+import { PASSWORD, ROLE, appLog, createUser, del, findUser, get, mailTo, post, put, setConfig, sql } from "./support/app.mjs";
 
 const CHOSEN = "a password they chose";
 const newPerson = (values = {}) => {
@@ -127,4 +127,20 @@ test("a new account needs a name, a free username and a free email address", asy
     [{ name: "" }, 400], [{ email: "nonsense" }, 400], [{ username: { like: "" } }, 400], [{ role: 6 }, 400], [{ role: -1 }, 400], [{ role: "5" }, 400],
     [{ username: person.username }, 409], [{ email: person.email }, 409],
   ]) assert.equal((await add(values)).res.status, status, JSON.stringify(values));
+});
+
+test("a link stops working when the email address is corrected", async () => {
+  const { person, res } = await add({ role: ROLE.USER_MANAGER });
+  const token = linkIn((await mailTo(person.email))[0].body);
+  const as = await createUser({ role: ROLE.ADMIN });
+  const uid = res.json.uid;
+  assert.equal((await put("/api/v1/users", { values: { name: "Other Name" }, where: { uid } }, { as })).status, 200);
+  assert.equal((await get(`/account/forgot-password/${token}`)).status, 200, "another change leaves it alone");
+  const email = `right-${person.email}`;
+  assert.equal((await put("/api/v1/users", { values: { email }, where: { uid } }, { as })).status, 200);
+  assert.equal((await choose(token)).status, 400);
+  assert.equal((await signIn(person.username, CHOSEN)).status, 401);
+
+  assert.equal((await post(`/api/v1/users/${uid}/reset-password`, {}, { as })).json.sent, true);
+  assert.deepEqual((await choose(linkIn((await mailTo(email))[0].body))).json, { ok: true });
 });

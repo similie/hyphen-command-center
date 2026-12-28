@@ -28,6 +28,18 @@ export const siteUrl = (event: RequestEvent, config: SiteConfig) => {
   return config.applicationURL;
 };
 
+/**
+ * The JSON in a request. Read it before looking at the session: a request can
+ * take a long time to arrive, and by then the session may have been ended.
+ */
+export const readBody = async (event: RequestEvent): Promise<any> => {
+  try {
+    return await event.request.json();
+  } catch {
+    return undefined;
+  }
+};
+
 export const SendJson = (data: any) => {
   return new Response(JSON.stringify(data), {
     headers: {

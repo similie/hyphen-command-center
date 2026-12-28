@@ -1,5 +1,5 @@
 import { VerificationContext } from "$lib";
-import { siteUrl } from "$lib/server";
+import { readBody, siteUrl } from "$lib/server";
 import { UserQuery } from "$lib/server/db/query";
 import { error, json, type RequestHandler } from "@sveltejs/kit";
 
@@ -24,12 +24,12 @@ export const GET: RequestHandler = async (event) => {
 };
 
 export const PUT: RequestHandler = async (event) => {
+  const body = await readBody(event);
   const session = await event.locals.auth();
   if (!session) {
     throw error(401, "Unauthorized");
   }
   const sessionUser = session.user;
-  const body = await event.request.json();
   const query = new UserQuery(sessionUser);
   const uid = onlyUid(body?.where);
   const user = await query.changePerson(sessionUser, uid, body?.values);
@@ -42,23 +42,23 @@ export const PUT: RequestHandler = async (event) => {
 };
 
 export const DELETE: RequestHandler = async (event) => {
+  const uid = onlyUid(await readBody(event));
   const sessionUser = await UserQuery.isAdmin(event);
   if (!sessionUser) {
     throw error(401, "Unauthorized");
   }
   const query = new UserQuery(sessionUser);
-  const uid = onlyUid(await event.request.json());
   return json([await query.removePerson(sessionUser, uid)]);
 };
 
 export const POST: RequestHandler = async (event) => {
+  const body = await readBody(event);
   const sessionUser = await UserQuery.isAdmin(event);
   const config = await event.locals.config();
   if (!sessionUser || !config) {
     throw error(401, "Unauthorized");
   }
   const query = new UserQuery(sessionUser);
-  const body = await event.request.json();
   const user = await query.createPerson(sessionUser, body, config);
   const { sent, link } = await query.sendPasswordLink(
     user,

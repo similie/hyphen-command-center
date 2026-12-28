@@ -147,11 +147,15 @@ export class OtpQuery extends ModelQuery<OTP> {
 
   /** Whether this is the person's code. It works once, for 5 wrong tries. */
   public async useCode(userId: UUID, code: unknown) {
-    const otp = await this.findOne({
+    const active = await this.find({
       userId,
       active: true,
       created_at: OtpQuery.createdAtSearch(),
     });
+    // Signing in twice at the same moment makes two. Only the last one counts.
+    const [otp] = active.sort(
+      (a, b) => +new Date(b.created_at) - +new Date(a.created_at),
+    );
     if (!otp || typeof code !== "string") {
       return false;
     }
@@ -160,7 +164,7 @@ export class OtpQuery extends ModelQuery<OTP> {
     const tries = await RedisCache.add(key, 1, OPT_EXPIRE_IN_MINUTES * 60);
     if (tries > CODE_TRIES || !(await compareHash(otp.otp, code))) {
       if (tries >= CODE_TRIES) {
-        await this.invalidateAllOtpByIdentity(otp.uid);
+        await this.invalidateAllOtpByUserIdentity(userId);
       }
       return false;
     }
@@ -168,6 +172,7 @@ export class OtpQuery extends ModelQuery<OTP> {
       { active: false },
       { uid: otp.uid, active: true },
     );
+    await this.invalidateAllOtpByUserIdentity(userId);
     return used.length === 1;
   }
 

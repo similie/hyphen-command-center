@@ -3,6 +3,7 @@ import {
   type PutQueryModel,
   type SiteConfig,
 } from "$lib";
+import { readBody } from "$lib/server";
 import { ConfigQuery, UserQuery } from "$lib/server/db/query";
 import { error, json, type RequestHandler } from "@sveltejs/kit";
 
@@ -25,12 +26,12 @@ const FIELDS = [
 ] as const satisfies (keyof SiteConfig)[];
 
 export const PUT: RequestHandler = async (event) => {
+  const body = (await readBody(event)) as PutQueryModel<SiteConfig> | undefined;
   // These decide who may sign up and where sessions are sent.
   const user = await UserQuery.sessionUser(event);
   if (!user || user.role < UserRoles.ADMIN) {
     throw error(401, "Unauthorized");
   }
-  const body = (await event.request.json()) as PutQueryModel<SiteConfig>;
   const current = await event.locals.config();
   if (!current || body?.where?.id !== current.id) {
     throw error(400, "Unknown settings");

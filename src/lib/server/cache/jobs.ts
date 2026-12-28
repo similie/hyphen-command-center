@@ -64,23 +64,28 @@ export class JobsManager {
     return queue.add(emailName, { to, template });
   }
 
+  /** Commands to a device, and their answers, can hold passwords. */
+  private static whoMaySee({ topic }: { topic?: unknown }) {
+    return /\/Post\/(Function|Variable)\//.test(String(topic))
+      ? UserRoles.MANAGER
+      : undefined;
+  }
+
   private static sendFirehose(data: any) {
-    return socketServer.broadcast({
-      topic: "firehose",
-      data,
-    });
+    return socketServer.broadcast(
+      { topic: "firehose", data },
+      this.whoMaySee(data),
+    );
   }
 
   private static async sendDevice(data: any, identity: string) {
-    const r1 = await socketServer.broadcast({
-      topic: `device/${identity}`,
-      data,
-    });
+    const from = this.whoMaySee(data);
+    const r1 = await socketServer.broadcast(
+      { topic: `device/${identity}`, data },
+      from,
+    );
 
-    const r2 = await socketServer.broadcast({
-      topic: `devices`,
-      data,
-    });
+    const r2 = await socketServer.broadcast({ topic: `devices`, data }, from);
     return [r1, r2];
   }
 

@@ -161,16 +161,48 @@ test("codes can't be predicted", () => {
 const fill = (action, kind, value, count) => redis.set(`tries:${action}:${kind}:${value}`, count, { EX: 60 });
 const from = (address) => ({ headers: { "x-forwarded-for": address } });
 
-test("guessing one account's password stops, for strangers only", async () => {
-  await setConfig({ two_factor_auth: true });
+for (const two_factor_auth of [true, false])
+  test(`guessing one account's password stops, for strangers only (two-factor ${two_factor_auth})`, async () => {
+    await setConfig({ two_factor_auth });
+    const [user, other] = [await createUser(), await createUser()];
+    const browser = async (who) => (two_factor_auth ? await withCode(who) : await signIn(who)).cookies;
+    const { e_ses_val, ...own } = await browser(user);
+    const { e_ses_val: _, ...others } = await browser(other);
+    for (const cookie of Object.keys(own)) assert.notEqual(own[cookie], e_ses_val);
+    await fill("sign-in", "account", user.username, 20);
+    const limited = await signIn(user);
+    assert.equal(limited.status, 429);
+    assert.deepEqual(limited.json, { success: false, limited: true });
+    assert.equal((await signIn(user, { cookies: others })).status, 429, "somebody else's browser");
+    for (const [name, value] of Object.entries(own)) for (const path of ["/about", "/users"]) assert.equal((await get(path, { cookies: { e_ses_val: value, [name]: value } })).location, "/signin", `${name} is not a session`);
+    assert.ok((await signIn(user, { cookies: own })).cookies.e_ses_val, "their own browser still gets in");
+    // It doesn't give a thief of that browser endless tries either.
+    await fill("sign-in", "account", user.username, 20);
+    const statuses = [];
+    for (let i = 0; i < 22; i++) statuses.push((await signIn(user, { password: "wrong", cookies: own })).status);
+    assert.deepEqual([statuses[0], statuses.at(-1)], [401, 429]);
+    assert.equal((await signIn(await createUser())).status, 200, "other people aren't affected");
+  });
+
+test("a browser that signed in before still has to enter the code", async () => {
+  await setConfig({ two_factor_auth: false });
   const user = await createUser();
-  const trusted = { [TRUSTED]: (await withCode(user)).cookies[TRUSTED] };
-  for (let i = 0; i < 20; i++) assert.equal((await signIn(user, { password: "wrong" })).status, 401);
-  const limited = await signIn(user);
-  assert.equal(limited.status, 429);
-  assert.deepEqual(limited.json, { success: false, limited: true });
-  assert.ok((await signIn(user, { cookies: trusted })).cookies.e_ses_val, "their own browser still gets in");
-  assert.equal((await signIn(await createUser())).status, 200, "other people aren't affected");
+  const { e_ses_val, ...own } = (await signIn(user)).cookies;
+  await setConfig({ two_factor_auth: true });
+  assert.deepEqual((await signIn(user, { cookies: own })).json, { success: false, code: true });
+});
+
+test("signing in twice at the same moment still lets the code work", async () => {
+  for (let round = 0; round < 3; round++) {
+    const user = await createUser();
+    const both = await Promise.all([signIn(user), signIn(user)]);
+    const codes = await codesFor(user, 2);
+    const step = both[0].cookies;
+    const answers = [];
+    for (const code of codes) answers.push((await enter(code, step)).status);
+    assert.ok(answers.includes(200) && !answers.includes(500), String(answers));
+    assert.equal((await enter(codes[0], both[1].cookies)).status + (await enter(codes[1], both[1].cookies)).status, 806, "no code works again");
+  }
 });
 
 test("signing in correctly never uses up tries", async () => {

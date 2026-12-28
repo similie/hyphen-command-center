@@ -1,5 +1,6 @@
 import { after, test } from "node:test";
 import assert from "node:assert/strict";
+import { request } from "node:http";
 import jwt from "jsonwebtoken";
 import { io } from "socket.io-client";
 import { PASSWORD, ROLE, createUser, del, findUser, get, patch, post, put, redis, setConfig, sql, stack, tokenFor } from "./support/app.mjs";
@@ -146,4 +147,70 @@ test("someone who signs up as a Guest waits for approval, then can sign in", asy
   assert.deepEqual(res.cookies, {});
   await change({ role: ROLE.VISITOR })(await findUser(uid), await createUser({ role: ROLE.ADMIN }));
   assert.ok(await signIn({ username }));
+});
+
+/** Sends a request except for its last byte, and gives a way to finish it. */
+const hold = async (method, path, body, token) => {
+  const text = JSON.stringify(body);
+  let answer;
+  const req = request(stack.app + path, { method, headers: { "content-type": "application/json", "content-length": Buffer.byteLength(text), cookie: `e_ses_val=${token}` } });
+  const done = new Promise((resolve, reject) => {
+    req.on("error", reject);
+    req.on("response", (res) => {
+      res.resume();
+      answer = { status: res.statusCode, cookie: res.headers["set-cookie"]?.join().match(/e_ses_val=([^;]+)/)?.[1] };
+      resolve(answer);
+    });
+  });
+  req.write(text.slice(0, -1));
+  await new Promise((r) => setTimeout(r, 250));
+  return () => (req.end(text.slice(-1)), done);
+};
+
+test("a request that was still arriving when the sessions ended changes nothing", async () => {
+  const admin = await createUser({ role: ROLE.ADMIN });
+  const { id } = (await sql`select id from config where key = 'Similie'`)[0];
+  const email = `held-${Date.now()}@example.test`;
+  for (const [method, path, body] of [
+    ["PUT", () => "/api/v1/users", (u) => ({ values: { name: "Held" }, where: { uid: u.uid } })],
+    ["PATCH", (u) => `/api/v1/users/${u.uid}/profile`, () => ({ name: "Held" })],
+    ["PATCH", (u) => `/api/v1/users/${u.uid}/reset-password`, () => ({ password: "the thief's own password" })],
+    ["POST", () => "/api/v1/users", () => ({ name: "Held", username: email, email, role: ROLE.ADMIN })],
+    ["PUT", () => "/api/v1/config/site", () => ({ values: { siteDescription: "Held" }, where: { id } })],
+  ]) {
+    const user = await createUser({ role: ROLE.ADMIN });
+    const finish = await hold(method, path(user), body(user), await signIn(user));
+    await change({ role: ROLE.BLOCKED })(user, admin);
+    const before = await findUser(user.uid);
+    const res = await finish();
+    assert.deepEqual(res, { status: 401, cookie: undefined }, `${method} ${path(user)}`);
+    assert.deepEqual(await findUser(user.uid), before);
+  }
+  assert.equal((await sql`select count(*)::int as n from "user" where email = ${email}`)[0].n, 0);
+  assert.notEqual((await sql`select site_description from config where id = ${id}`)[0].site_description, "Held");
+});
+
+test("a copied session can't outlive a new password by renewing itself", async () => {
+  const user = await createUser();
+  const copy = await signIn(user);
+  const { cookies } = await patch(`/api/v1/users/${user.uid}/profile`, { name: "Same person" }, { as: copy });
+  assert.equal(jwt.decode(cookies.e_ses_val).issued, jwt.decode(copy).issued, "it keeps the time it was first issued");
+
+  for (let round = 0; round < 3; round++) {
+    const owner = await signIn(user, round ? `password number ${round - 1}` : PASSWORD);
+    const stolen = await signIn(user, round ? `password number ${round - 1}` : PASSWORD);
+    let stop = false;
+    const loops = Array.from({ length: 6 }, async () => {
+      let token = stolen;
+      while (!stop) token = (await patch(`/api/v1/users/${user.uid}/profile`, { name: "Thief" }, { as: token })).cookies.e_ses_val ?? token;
+      return token;
+    });
+    await new Promise((r) => setTimeout(r, 60));
+    const res = await patch(`/api/v1/users/${user.uid}/reset-password`, { password: `password number ${round}` }, { as: owner });
+    assert.equal(res.status, 200, res.text);
+    await new Promise((r) => setTimeout(r, 60));
+    stop = true;
+    for (const token of await Promise.all(loops)) assert.deepEqual(await accepted(user, token), NO, `round ${round}`);
+    assert.deepEqual(await accepted(user, res.cookies.e_ses_val), YES, "the owner stays signed in");
+  }
 });

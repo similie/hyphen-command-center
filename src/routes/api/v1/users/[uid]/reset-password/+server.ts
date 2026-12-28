@@ -1,10 +1,11 @@
 import { isPassword } from "$lib";
-import { siteUrl } from "$lib/server";
+import { readBody, siteUrl } from "$lib/server";
 import { UserQuery } from "$lib/server/db/query";
 import { error, type RequestHandler, json } from "@sveltejs/kit";
 
 /** Changes your own password. */
 export const PATCH: RequestHandler = async (event) => {
+  const { password } = (await readBody(event)) ?? {};
   const session = await event.locals.auth();
   if (!session) {
     throw error(401, "Unauthorized");
@@ -12,7 +13,6 @@ export const PATCH: RequestHandler = async (event) => {
   if (session.user.uid !== event.params.uid) {
     throw error(403, "Send them a link to choose a password instead");
   }
-  const { password } = await event.request.json();
   if (!isPassword(password)) {
     throw error(400, "A password needs at least 8 characters");
   }
@@ -23,7 +23,7 @@ export const PATCH: RequestHandler = async (event) => {
   }
   const user = await query.updatePassword(password, session.user.uid);
   // This ended every session, so this browser needs a new one.
-  await query.renewSession(event, session);
+  await query.renewSession(event, session, Date.now());
   return json(user);
 };
 

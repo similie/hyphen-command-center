@@ -23,10 +23,14 @@ import {
 import { ModelQuery } from "./model-query";
 import jwt from "jsonwebtoken";
 import {
+  issuedAt,
+  readKnownBrowser,
   readSession,
   SESSION_SECONDS,
+  signKnownBrowser,
   signSession,
   validAfterKey,
+  wasEnded,
 } from "$lib/server/session-token";
 import type { SerializeOptions } from "cookie";
 import { validate } from "uuid";
@@ -187,7 +191,10 @@ export class RegistrationQuery extends ModelQuery<Registration> {
 }
 export class UserQuery extends ModelQuery<UserModel> {
   public static readonly SESSION_COOKIE = AUTHENTICATION_TOKEN_COOKIE;
+  /** This browser may skip the code step. */
   public static readonly TRUSTED_BROWSER = "s-trusted-browser";
+  /** This browser signed in before, which skips nothing. */
+  public static readonly KNOWN_BROWSER = "s-known-browser";
   private readonly passwordResetPath = "/account/forgot-password";
   private readonly saltRounds = 10;
   public constructor(private userModel?: UserModel) {
@@ -226,10 +233,18 @@ export class UserQuery extends ModelQuery<UserModel> {
     return signSession(this.omitPassword(user), issued, code);
   }
 
-  /** Gives this browser a new session. Null when the person has no access. */
-  public async renewSession(event: RequestEvent, session: Session) {
-    const signed = await this.issueSession(session.uid, !!session.code);
-    if (!signed) {
+  /**
+   * Gives this browser a new session. Null when the person has no access. It
+   * keeps the time it was first issued, so it ends together with the old one.
+   */
+  public async renewSession(
+    event: RequestEvent,
+    session: Session,
+    issued = issuedAt(session),
+  ) {
+    const signed = await this.issueSession(session.uid, !!session.code, issued);
+    const renewed = signed && (jwt.decode(signed) as unknown as Session);
+    if (!renewed || (await wasEnded(renewed, (key) => RedisCache.get(key)))) {
       return null;
     }
     event.cookies.set(
@@ -237,7 +252,7 @@ export class UserQuery extends ModelQuery<UserModel> {
       signed,
       this.sessionUserCookieMeta,
     );
-    return jwt.decode(signed) as unknown as Session;
+    return renewed;
   }
 
   /** Signs a person out everywhere, on this service and on the API. */
@@ -265,8 +280,8 @@ export class UserQuery extends ModelQuery<UserModel> {
     old: UserModel | undefined,
     newPassword = false,
   ) {
-    if (newPassword) {
-      // Other links to choose a password are of no use any more.
+    if (newPassword || old?.email !== user.email) {
+      // Earlier links are of no use any more, or went to the wrong person.
       await new VerificationTokenQuery().update(
         { valid: false },
         { userId: user.uid, context: Object.keys(PASSWORD_LINK_MINUTES) },
@@ -768,6 +783,12 @@ ORDER BY
     }
     const { cookies } = event;
     cookies.set(UserQuery.SESSION_COOKIE, signed, this.sessionUserCookieMeta);
+    const { value, maxAge } = signKnownBrowser(user.uid);
+    cookies.set(UserQuery.KNOWN_BROWSER, value, {
+      ...this.sessionUserCookieMeta,
+      httpOnly: true,
+      maxAge,
+    });
     if (code) {
       const old = cookies.get(UserQuery.TRUSTED_BROWSER);
       if (old) {
@@ -825,11 +846,12 @@ ORDER BY
       ),
     )) as UserModel[];
     // Others can use up an account's tries, but not lock its owner out of a
-    // browser they signed in with before.
-    if (
+    // browser they signed in with before. That one has its own tries.
+    const known =
       over &&
-      !(user && (await UserQuery.isTrustedBrowser(event, user.uid)))
-    ) {
+      user &&
+      readKnownBrowser(event.cookies.get(UserQuery.KNOWN_BROWSER), user.uid);
+    if (over && (!known || (await countTry(event, "sign-in", known)))) {
       return "limited";
     }
     const match = await this.compare(password, user?.password ?? noPassword);
@@ -837,6 +859,9 @@ ORDER BY
       return null;
     }
     await uncountTry(event, "sign-in", identifier);
+    if (known) {
+      await uncountTry(event, "sign-in", known);
+    }
     return this.omitPassword(user);
   }
 
