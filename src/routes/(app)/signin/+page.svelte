@@ -1,7 +1,7 @@
 <script lang="ts">
   import { page } from "$app/state";
   import { _t, siteUser, UserApi } from "$lib";
-  import { Input, Label, Card, Button, Spinner } from "flowbite-svelte";
+  import { Input, Label, Card, Button, P, Spinner } from "flowbite-svelte";
   import { goto } from "$app/navigation";
   import { ContentHeader, UserAvatar } from "$components";
   import { SimpleBody } from "$layouts";
@@ -13,6 +13,7 @@
   let processing = $state(false);
   let runningRefresh = $state(false);
   let clickNotReady = $state(false);
+  let pending = $state(false);
   const clear = () => {
     identifier = "";
     password = "";
@@ -33,6 +34,7 @@
     processing = true;
     try {
       const results = await userApi.login({ identifier, password });
+      pending = !!results?.pending;
       if (!results || !results.success) {
         console.error("Login failed");
         return clear();
@@ -122,6 +124,9 @@
             <Spinner class="me-3" size="4" />
           </div>
         {:else}
+          {#if pending}
+            <P>{$_t("Your account is waiting for approval")}</P>
+          {/if}
           <Label class="space-y-2">
             <span>{$_t("Email or Username")}</span>
             <Input

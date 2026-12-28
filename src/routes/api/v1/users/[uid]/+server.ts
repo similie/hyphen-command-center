@@ -1,6 +1,6 @@
 import { isUUID, UserRoles } from "$lib";
 import { UserQuery } from "$lib/server/db/query";
-import { error, type RequestHandler, json } from "@sveltejs/kit";
+import { error, isHttpError, type RequestHandler, json } from "@sveltejs/kit";
 
 export const GET: RequestHandler = async (event) => {
   try {
@@ -27,6 +27,9 @@ export const GET: RequestHandler = async (event) => {
 
     return json(query.omitPassword(user));
   } catch (e: any) {
+    if (isHttpError(e)) {
+      throw e;
+    }
     console.error("Conversation Error", e);
     throw error(500, e.message);
   }

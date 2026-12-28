@@ -31,7 +31,8 @@ export const PATCH: RequestHandler = async (event) => {
      * We re-apply the JWT token to the user object to ensure that the user is still
      * authenticated and has the correct permissions
      */
-    return query.sendResponseWithUpdatedUser(user);
+    await query.renewSession(event, user.uid);
+    return json(user);
   } catch (e: any) {
     console.error("Conversation Error", e);
     throw error(500, e.message);

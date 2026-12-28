@@ -158,7 +158,8 @@ export class UserApi extends ApiModel<UserModel> {
       },
     });
     try {
-      if (results.ok) {
+      // 403 is a right password for an account that has to wait.
+      if (results.ok || results.status === 403) {
         return await results.json();
       } else {
         throw new Error(`Login failed: ${results.statusText}`);

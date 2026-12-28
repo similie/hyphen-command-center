@@ -87,6 +87,8 @@ export interface UserModel extends BaseUIDModel {
 export type Session = {
   uid: UUID;
   user: UserModel;
+  /** In milliseconds. Sessions from before it was added only have `iat`. */
+  issued?: number;
   iat: number;
   exp: number;
 };
@@ -94,6 +96,8 @@ export type Session = {
 export type LoginResponse = {
   success: boolean;
   user: UserModel;
+  /** The account exists, but someone has to approve it first. */
+  pending?: boolean;
 };
 
 export interface Registration extends BaseUIDModel {

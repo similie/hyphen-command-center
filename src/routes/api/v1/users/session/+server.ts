@@ -1,10 +1,6 @@
-import { UserQuery } from "$lib/server/db/query";
-import { error, json, type RequestHandler } from "@sveltejs/kit";
+import { json, type RequestHandler } from "@sveltejs/kit";
+/** Browsers call this while someone works, which renews their session. */
 export const GET: RequestHandler = async (event) => {
-  const { cookies } = event;
-  const sessionToken = cookies.get(UserQuery.SESSION_COOKIE);
-  if (!sessionToken) {
-    return json({ ok: false });
-  }
-  return json({ ok: true });
+  const session = await event.locals.auth();
+  return json({ ok: !!session });
 };

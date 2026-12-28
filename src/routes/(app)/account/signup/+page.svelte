@@ -23,13 +23,13 @@
   const api = new UserApi();
   let loading = $state(false);
   let created = $state<UserModel | null>(null);
+  let pending = $state(false);
 
   const currentValues = () => {
     return JSON.parse(JSON.stringify(userRegistration));
   };
 
   const createAccount = async () => {
-    console.log("createAccount", userRegistration);
     loading = true;
     try {
       const session = await api.accountCreate(currentValues());
@@ -37,6 +37,10 @@
         return Toast.error("We failed to create this account");
       }
       created = session.user;
+      if (session.pending) {
+        pending = true;
+        return;
+      }
       goto(routing.ACCOUNTS.afterSignup);
     } catch (e: any) {
       console.error("FAILED TO CREATE ACCOUNT", e);
@@ -69,7 +73,13 @@
       <Span>{page.data.register?.email}</Span>
     </div>
 
-    {#if !loading}
+    {#if pending}
+      <div class="p-8 text-center">
+        <Heading tag="h6"
+          >{$_t("Your account is waiting for approval")}</Heading
+        >
+      </div>
+    {:else if !loading}
       <form bind:this={formEl}>
         <div class="mb-6 flex space-x-3">
           <div class="flex-grow">

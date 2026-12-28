@@ -39,7 +39,7 @@ export const PUT: RequestHandler = async (event) => {
       if (user.uid !== sessionUser.uid) {
         continue;
       }
-      query.signAndSetCookies(event, user);
+      await query.renewSession(event, user.uid);
       break;
     }
 

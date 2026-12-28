@@ -2,7 +2,6 @@ import {
   CacheKeys,
   createCacheKey,
   EllipsiesConnector,
-  type Session,
   type SiteConfig,
   type SiteRoutingModel,
   type UserConfig,
@@ -22,26 +21,17 @@ bootstrap().catch(console.error);
 
 export async function handle({ event, resolve }) {
   event.locals.auth = async () => {
-    const { cookies } = event;
-    const sessionToken = cookies.get(UserQuery.SESSION_COOKIE);
-    if (!sessionToken) {
+    const session = await UserQuery.readSession(event);
+    if (!session) {
       return null;
     }
-
-    try {
-      const uQuery = new UserQuery();
-      const decoded = uQuery.decode(sessionToken);
-      /**
-       * If we have activity before the session expires then renew the session
-       */
-      if (uQuery.isTokenExpiring(decoded)) {
-        uQuery.signAndSetCookies(event, decoded.user);
-      }
-      return decoded as Session;
-    } catch (err) {
-      console.error("Session token verification failed:", err);
-      return null;
-    }
+    /**
+     * If we have activity before the session expires then renew the session
+     */
+    const uQuery = new UserQuery();
+    return uQuery.isTokenExpiring(session)
+      ? uQuery.renewSession(event, session.uid)
+      : session;
   };
   const cQuery = new ConfigQuery();
   event.locals.config = async () => {

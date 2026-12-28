@@ -44,21 +44,21 @@ export class SocketServer {
       createAdapter(this.pubClient, this.subClient, { key: `${nameSpace}#` }),
     );
 
-    this._io.use((ws, next) => {
+    this._io.use(async (ws, next) => {
       try {
         const cookies = parse(ws.handshake.headers.cookie ?? "");
-        const { user, exp } = readSession(
+        const { uid, user, exp } = await readSession(
           cookies[AUTHENTICATION_TOKEN_COOKIE] ?? "",
+          (key) => this.pubClient.get(key),
         );
-        if (!exp || !(user?.role >= UserRoles.USER)) {
-          throw new Error("No access");
-        }
-        ws.data = { role: user.role, until: exp * 1000 };
+        ws.data = { uid, role: user.role, until: exp * 1000 };
         next();
       } catch {
         next(new Error("Unauthorized"));
       }
     });
+
+    this._io.on("session-ended", (uid: string) => this.closeFor(uid));
 
     this._io.on("connection", (ws: Socket) => {
       for (let role = UserRoles.USER; role <= ws.data.role; role++) {
@@ -75,6 +75,20 @@ export class SocketServer {
         this.handleIncomingMessage(ws, topic, message);
       });
     });
+  }
+
+  /** Closes a person's connections, here and on any other running copy. */
+  public endSessions(uid: string) {
+    this.closeFor(uid);
+    this._io?.serverSideEmit("session-ended", uid);
+  }
+
+  private closeFor(uid: string) {
+    for (const ws of this._io?.sockets.sockets.values() ?? []) {
+      if (ws.data.uid === uid) {
+        ws.conn.close();
+      }
+    }
   }
 
   private static roomFor(role: UserRoles) {

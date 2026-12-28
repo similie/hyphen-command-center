@@ -5,16 +5,22 @@ import {
   type UUID,
   type Registration,
   type SiteConfig,
+  type Session,
   UserRoles,
   VerificationContext,
   type VerificationToken,
 } from "$lib/types";
 import bcrypt from "bcryptjs";
-import { eq, and, lte, or, ilike, is } from "drizzle-orm";
+import { eq, and, gt, lte, or, ilike } from "drizzle-orm";
 import { UserTable, RegistrationTable } from "../schema";
 import { ModelQuery } from "./model-query";
-import type jwt from "jsonwebtoken";
-import { readSession, signSession } from "$lib/server/session-token";
+import jwt from "jsonwebtoken";
+import {
+  readSession,
+  SESSION_SECONDS,
+  signSession,
+  validAfterKey,
+} from "$lib/server/session-token";
 import { serialize, type SerializeOptions } from "cookie";
 import { validate } from "uuid";
 import {
@@ -27,12 +33,16 @@ import {
 } from "$lib";
 import type { RequestEvent } from "@sveltejs/kit";
 import { SystemEmail } from "$lib/server/email";
+import { SendJson } from "$lib/server/utils/http";
 import { VerificationTokenQuery } from "$lib/server/db/query";
 import {
   greaterThanEqualModelSearch,
   minutesElapse,
 } from "$lib/server/utils/tools";
 import { RedisCache } from "$lib/server/cache";
+
+/** Compared with when there is nobody to compare with. Nothing matches it. */
+const noPassword = bcrypt.hashSync(crypto.randomUUID(), 10);
 
 export class RegistrationQuery extends ModelQuery<Registration> {
   private readonly verifyPath = "/users/account/verify";
@@ -158,11 +168,78 @@ export class UserQuery extends ModelQuery<UserModel> {
     super(UserTable);
   }
 
-  public signAndSetCookies(event: RequestEvent, user: UserModel) {
-    const { cookies } = event;
-    // we are going to update the session
-    const signed = this.sign(user);
-    cookies.set(UserQuery.SESSION_COOKIE, signed, this.sessionUserCookieMeta);
+  /** The session in this request, or null when it can't be used any more. */
+  public static async readSession(event: RequestEvent) {
+    const token = event.cookies.get(UserQuery.SESSION_COOKIE);
+    if (!token) {
+      return null;
+    }
+    try {
+      return await readSession(token, (key) => RedisCache.get(key));
+    } catch (e: any) {
+      console.warn("Session refused:", e.message);
+      return null;
+    }
+  }
+
+  /**
+   * Every session starts here, with the person as the database has them now.
+   * `issued` is when the reason for this session was checked, so ending
+   * someone's sessions also stops one that is just being made.
+   */
+  private async issueSession(uid: UUID, issued = Date.now()) {
+    const user = await this.findOne({ uid });
+    if (!user?.active || user.role < UserRoles.USER) {
+      return null;
+    }
+    return signSession(this.omitPassword(user), issued);
+  }
+
+  /** Gives this browser a new session. Null when the person has no access. */
+  public async renewSession(event: RequestEvent, uid: UUID) {
+    const signed = await this.issueSession(uid);
+    if (!signed) {
+      return null;
+    }
+    event.cookies.set(
+      UserQuery.SESSION_COOKIE,
+      signed,
+      this.sessionUserCookieMeta,
+    );
+    return jwt.decode(signed) as unknown as Session;
+  }
+
+  /** Signs a person out everywhere, on this service and on the API. */
+  private static async endSessions(uid: UUID) {
+    await RedisCache.set(validAfterKey(uid), Date.now(), SESSION_SECONDS + 60);
+    globalThis.socketServer?.endSessions(uid);
+  }
+
+  /** A new role, active state or password ends that person's sessions. */
+  public override async update(
+    values: Partial<UserModel>,
+    where: Partial<Record<keyof UserModel, any>>,
+  ) {
+    const access = ["role", "active"] as const;
+    const before = access.some((key) => key in values)
+      ? await this.find(where)
+      : [];
+    const updated = await super.update(values, where);
+    for (const user of updated) {
+      const old = before.find(({ uid }) => uid === user.uid);
+      if (values.password || (old && access.some((k) => old[k] !== user[k]))) {
+        await UserQuery.endSessions(user.uid);
+      }
+    }
+    return updated;
+  }
+
+  public override async destroy(values: Partial<UserModel>) {
+    const removed = await super.destroy(values);
+    for (const { uid } of removed ?? []) {
+      await UserQuery.endSessions(uid);
+    }
+    return removed;
   }
 
   public static async findVerificationToken(token: string) {
@@ -451,14 +528,6 @@ ORDER BY
     };
   }
 
-  public decode(token: string) {
-    return readSession(token);
-  }
-
-  public sign(user: UserModel) {
-    return signSession(user);
-  }
-
   private hash(password: string) {
     return bcrypt.hash(password, this.saltRounds);
   }
@@ -484,17 +553,6 @@ ORDER BY
       ...rest,
       password: hashedPassword,
     };
-  }
-
-  public sendResponseWithUpdatedUser(user: UserModel) {
-    const signed = this.sign(user);
-    return new Response(JSON.stringify(user), {
-      status: 200,
-      headers: {
-        ...this.cookieHeaders(signed),
-        "Content-Type": "application/json",
-      },
-    });
   }
 
   private stripPubliclyAlteredFields(
@@ -611,8 +669,12 @@ ORDER BY
     user: UserModel,
     trusted = false,
     setValue?: string,
+    issued?: number,
   ): Promise<Response> {
-    const signed = this.sign(user);
+    const signed = await this.issueSession(user.uid, issued);
+    if (!signed) {
+      return SendJson({ success: true, pending: true, user });
+    }
     const cookieHeaders = [this.cookieDetails(signed)];
     if (trusted) {
       cookieHeaders.push(this.setTrustedCookie(setValue));
@@ -631,23 +693,28 @@ ORDER BY
     event.cookies.delete(UserQuery.SESSION_COOKIE, { path: "/" });
   }
 
-  async login(credentials: { identifier: string; password: string }) {
-    const _eq = this.isEmailVerified(credentials.identifier)
-      ? eq(UserTable.email, credentials.identifier)
-      : eq(UserTable.username, credentials.identifier);
+  /**
+   * The person, when the password is right. An unknown name, a wrong password
+   * and a blocked account are the same to the caller, and take as long.
+   */
+  async login(credentials: { identifier: unknown; password: unknown }) {
+    const { identifier, password } = credentials;
+    if (typeof identifier !== "string" || typeof password !== "string") {
+      return null;
+    }
+    const _eq = this.isEmailVerified(identifier)
+      ? eq(UserTable.email, identifier)
+      : eq(UserTable.username, identifier);
 
-    const results = await this.select().where(
-      and(_eq, eq(UserTable.active, true)),
+    const [user] = await this.select().where(
+      and(
+        _eq,
+        eq(UserTable.active, true),
+        gt(UserTable.role, UserRoles.BLOCKED),
+      ),
     );
-    const [user] = results;
-    if (!user) {
-      throw new Error("User not found");
-    }
-    const match = await this.compare(credentials.password, user.password);
-    if (!match) {
-      throw new Error("Password does not match");
-    }
-    return this.omitPassword(user as UserModel);
+    const match = await this.compare(password, user?.password ?? noPassword);
+    return user && match ? this.omitPassword(user as UserModel) : null;
   }
 
   private buildPasswordChangeHref(token: string, url: string) {
