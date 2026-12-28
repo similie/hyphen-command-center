@@ -47,7 +47,7 @@ export async function handle({ event, resolve }) {
       const config = await cQuery.getSiteConfig(SITE_KEY);
 
       if (config) {
-        await RedisCache.set(key, config);
+        await ConfigQuery.remember(config);
         JobsManager.start(config);
       }
       return config;

@@ -227,5 +227,6 @@ test("a counter always runs out", async () => {
   await signIn(user, { password: "wrong", ...from("203.0.113.200") });
   const keys = await redis.keys("tries:*");
   assert.ok(keys.length > 1);
-  for (const key of keys) assert.ok((await redis.ttl(key)) > 0, key);
+  // -1 means it stays forever. An old one may just have run out, that is -2.
+  for (const key of keys) assert.notEqual(await redis.ttl(key), -1, key);
 });

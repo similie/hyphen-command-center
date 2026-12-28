@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import jwt from "jsonwebtoken";
-import { PASSWORD, ROLE, createUser, del, get, patch, post, put, setConfig, sql } from "./support/app.mjs";
+import { PASSWORD, ROLE, createUser, del, get, patch, post, put, redis, setConfig, sql } from "./support/app.mjs";
 
 const HASH = /\$2[aby]\$/;
 const clean = (what, res) => {
@@ -65,4 +65,17 @@ test("a settings change touches this site's settings and nothing else", async ()
   } finally {
     await sql`delete from config where id = ${other.id}`;
   }
+});
+
+test("the API service is told where this site lives", async () => {
+  const as = await createUser({ role: ROLE.ADMIN });
+  const { id, application_url } = await settings();
+  const told = async () => JSON.parse(await redis.get("command-center-url"));
+  await redis.del("command-center-url");
+  await setConfig({ application_url });
+  await get("/signin");
+  assert.equal(await told(), application_url);
+  await put("/api/v1/config/site", { values: { applicationURL: "https://moved.example.test" }, where: { id } }, { as });
+  assert.equal(await told(), "https://moved.example.test");
+  await setConfig({ application_url });
 });

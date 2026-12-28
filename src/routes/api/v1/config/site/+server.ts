@@ -1,11 +1,8 @@
 import {
-  CacheKeys,
-  createCacheKey,
   UserRoles,
   type PutQueryModel,
   type SiteConfig,
 } from "$lib";
-import { RedisCache } from "$lib/server";
 import { ConfigQuery, UserQuery } from "$lib/server/db/query";
 import { error, json, type RequestHandler } from "@sveltejs/kit";
 
@@ -51,8 +48,7 @@ export const PUT: RequestHandler = async (event) => {
   const configs = await query.update(values, { id: current.id });
 
   for (const config of configs) {
-    const key = createCacheKey(CacheKeys.SITE_CONFIG, config.key);
-    await RedisCache.set(key, config);
+    await ConfigQuery.remember(config);
   }
 
   return json(configs);
