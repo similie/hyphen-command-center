@@ -20,7 +20,7 @@ export const PATCH: RequestHandler = async (event) => {
    * We renew your own session so that it carries the new details
    */
   if (own) {
-    await query.renewSession(event, user.uid);
+    await query.renewSession(event, session);
   }
   return json(user);
 };

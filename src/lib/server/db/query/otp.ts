@@ -1,4 +1,4 @@
-import { isEmail, isPhone } from "$lib/utils/security";
+import { isEmail, isPhone, otpValueGen } from "$lib/utils/security";
 import {
   type OTP,
   type UserModel,
@@ -6,7 +6,12 @@ import {
   type VerificationToken,
 } from "$lib/types/models";
 import { greaterThanModelSearch } from "$lib/server/utils/tools";
-import { OPT_EXPIRE_IN_MINUTES, toHash } from "$lib/server/utils/security";
+import {
+  compareHash,
+  OPT_EXPIRE_IN_MINUTES,
+  toHash,
+} from "$lib/server/utils/security";
+import { RedisCache } from "$lib/server/cache/redis";
 import { UserQuery } from "$lib/server/db/query";
 import { OtpTable, VerificationTokenTable } from "../schema";
 import { ModelQuery } from "./model-query";
@@ -39,6 +44,8 @@ export class VerificationTokenQuery extends ModelQuery<VerificationToken> {
     return !!found.length;
   }
 }
+
+const CODE_TRIES = 5;
 
 export class OtpQuery extends ModelQuery<OTP> {
   private readonly uq: UserQuery;
@@ -108,34 +115,6 @@ export class OtpQuery extends ModelQuery<OTP> {
     };
   }
 
-  public issueOTP = async (otp: OTP) => {
-    const otpValue = otp.otp;
-    const sendObject: Partial<OTP> = {
-      ...otp,
-    };
-    // we never want to send the value of the otp to the client
-    if (process.env.NODE_ENV !== "test") {
-      delete sendObject.otp;
-      delete sendObject.identifier;
-    }
-
-    if (!otp.identifier) {
-      throw new Error("No identifier Found");
-    }
-
-    if (!otpValue) {
-      throw new Error("No OTP found");
-    }
-
-    if (isEmail(otp.identifier)) {
-      // don't wait to send the email
-      this.sendEmail(otp.identifier, otpValue);
-    }
-    otp.otp = await toHash(otpValue);
-    await this.update(otp, { uid: otp.uid });
-    return sendObject as OTP;
-  };
-
   public async invalidateAllOtpByIdentity(uid: UUID) {
     return this.update({ active: false }, { uid });
   }
@@ -148,25 +127,48 @@ export class OtpQuery extends ModelQuery<OTP> {
     return this.update({ active: false }, { identifier, active: true });
   }
 
-  public async createOTP(values: Partial<OTP>) {
-    await this.validateOTP(values);
-    const created = await this.insert(values);
-    const createdOtp = (Array.isArray(created) ? created[0] : created) as OTP;
-    if (!createdOtp) {
-      throw new Error("Failed to create the OTP");
-    }
-    return this.issueOTP(createdOtp);
-  }
-
-  public loginOtp(user: UserModel) {
+  /** Emails a new code. Only its hash is stored, and earlier codes end. */
+  public async loginOtp(user: UserModel) {
     if (!user.email || !user.uid) {
       throw new Error("User is not valid");
     }
-    const otp = {
+    await this.invalidateAllOtpByUserIdentity(user.uid);
+    const code = otpValueGen();
+    await this.insert({
       identifier: user.email,
       userId: user.uid,
-    };
-    return this.createOTP(otp);
+      otp: await toHash(code),
+    });
+    // don't wait to send the email
+    this.sendEmail(user.email, code).catch((e) =>
+      console.error("Code not sent", e.message),
+    );
+  }
+
+  /** Whether this is the person's code. It works once, for 5 wrong tries. */
+  public async useCode(userId: UUID, code: unknown) {
+    const otp = await this.findOne({
+      userId,
+      active: true,
+      created_at: OtpQuery.createdAtSearch(),
+    });
+    if (!otp || typeof code !== "string") {
+      return false;
+    }
+    // Counted before looking, so many tries at the same moment don't help.
+    const key = `tries:one-code:${otp.uid}`;
+    const tries = await RedisCache.add(key, 1, OPT_EXPIRE_IN_MINUTES * 60);
+    if (tries > CODE_TRIES || !(await compareHash(otp.otp, code))) {
+      if (tries >= CODE_TRIES) {
+        await this.invalidateAllOtpByIdentity(otp.uid);
+      }
+      return false;
+    }
+    const used = await this.update(
+      { active: false },
+      { uid: otp.uid, active: true },
+    );
+    return used.length === 1;
   }
 
   public async otpUser(identifier: string): Promise<UserModel | null> {

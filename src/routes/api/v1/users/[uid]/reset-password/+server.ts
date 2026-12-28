@@ -20,7 +20,7 @@ export const PATCH: RequestHandler = async (event) => {
   const query = new UserQuery(session.user);
   const user = await query.updatePassword(password, session.user.uid);
   // This ended every session, so this browser needs a new one.
-  await query.renewSession(event, user.uid);
+  await query.renewSession(event, session);
   return json(user);
 };
 

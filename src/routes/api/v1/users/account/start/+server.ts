@@ -1,6 +1,7 @@
 import { isEmail, type Registration } from "$lib";
 import { siteUrl } from "$lib/server";
 import { SendJsonError, SendJson } from "$lib/server";
+import { countTry } from "$lib/server/utils/tries";
 import { RegistrationQuery, UserQuery } from "$lib/server/db/query";
 import { type RequestHandler } from "@sveltejs/kit";
 
@@ -20,6 +21,10 @@ export const POST: RequestHandler = async (event) => {
     !isEmail(email)
   ) {
     return SendJsonError(403, "Invalid registration");
+  }
+
+  if (await countTry(event, "sign-up", email)) {
+    return SendJsonError(429, "Too many tries. Please wait an hour");
   }
 
   const rq = new RegistrationQuery();

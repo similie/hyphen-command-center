@@ -92,19 +92,6 @@ export const load = async (event: RequestEvent) => {
   }
 
   if (!session?.user) throw redirect(303, routing.USERS.signin);
-  const trustedId = event.cookies.get(UserQuery.TRUSTED_BROWSER);
-  if (!trustedId && config.twoFactorAuth) {
-    throw redirect(303, routing.ACCOUNTS.otp);
-  } else if (trustedId) {
-    const validIdentity = await UserQuery.isValidUser(
-      session?.user.uid,
-      trustedId,
-    );
-
-    if (!validIdentity) {
-      throw redirect(303, routing.USERS.signin);
-    }
-  }
 
   const lq = new LicenseAgreementQuery();
   const licenseAgreement = await lq.mostRecent(config!);

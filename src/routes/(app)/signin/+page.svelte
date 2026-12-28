@@ -1,19 +1,20 @@
 <script lang="ts">
   import { page } from "$app/state";
-  import { _t, siteUser, UserApi } from "$lib";
+  import { _t, APPLICATION_ROUTING, siteUser, UserApi } from "$lib";
   import { Input, Label, Card, Button, P, Spinner } from "flowbite-svelte";
   import { goto } from "$app/navigation";
   import { ContentHeader, UserAvatar } from "$components";
   import { SimpleBody } from "$layouts";
 
   const userApi = new UserApi();
+  const routing = APPLICATION_ROUTING();
 
   let identifier = $state("");
   let password = $state("");
   let processing = $state(false);
   let runningRefresh = $state(false);
   let clickNotReady = $state(false);
-  let pending = $state(false);
+  let refusal = $state("");
   const clear = () => {
     identifier = "";
     password = "";
@@ -34,7 +35,15 @@
     processing = true;
     try {
       const results = await userApi.login({ identifier, password });
-      pending = !!results?.pending;
+      if (results?.code) {
+        return await goto(routing.ACCOUNTS.otp);
+      }
+      refusal = "";
+      if (results?.pending) {
+        refusal = $_t("Your account is waiting for approval");
+      } else if (results?.limited) {
+        refusal = $_t("Too many tries. Please wait and try again");
+      }
       if (!results || !results.success) {
         console.error("Login failed");
         return clear();
@@ -124,8 +133,8 @@
             <Spinner class="me-3" size="4" />
           </div>
         {:else}
-          {#if pending}
-            <P>{$_t("Your account is waiting for approval")}</P>
+          {#if refusal}
+            <P>{refusal}</P>
           {/if}
           <Label class="space-y-2">
             <span>{$_t("Email or Username")}</span>

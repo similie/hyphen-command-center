@@ -58,6 +58,23 @@ export class RedisCache {
   }
 
   /**
+   * Adds to a counter that starts at 0 and disappears after `seconds`.
+   * @returns The new count.
+   */
+  public static async add(
+    key: string,
+    amount: number,
+    seconds: number,
+  ): Promise<number> {
+    const [, count] = await this.client
+      .multi()
+      .set(key, 0, { EX: seconds, NX: true })
+      .incrBy(key, amount)
+      .exec();
+    return Number(count);
+  }
+
+  /**
    * Deletes a cache entry.
    * @param key The cache key.
    */

@@ -36,9 +36,13 @@ export const isPassword = (value: unknown): value is string =>
   typeof value === "string" && value.length >= MIN_PASSWORD_LENGTH;
 
 export const otpValueGen = (exponent: number = 5) => {
-  const higherEx = Math.pow(10, exponent) - 1;
-  const value = Math.pow(10, exponent - 1);
-  const sub = higherEx - value;
-  return Math.floor(value + sub * Math.random()).toString();
-  // return Math.floor(10000 + (99999 - 10000) * Math.random()).toString();
+  const lowest = Math.pow(10, exponent - 1);
+  const count = 9 * lowest;
+  // Values past the last full round would make low codes a bit more likely.
+  const usable = Math.floor(2 ** 32 / count) * count;
+  const random = new Uint32Array(1);
+  do {
+    crypto.getRandomValues(random);
+  } while (random[0] >= usable);
+  return String(lowest + (random[0] % count));
 };

@@ -30,7 +30,7 @@ export async function handle({ event, resolve }) {
      */
     const uQuery = new UserQuery();
     return uQuery.isTokenExpiring(session)
-      ? uQuery.renewSession(event, session.uid)
+      ? uQuery.renewSession(event, session)
       : session;
   };
   const cQuery = new ConfigQuery();

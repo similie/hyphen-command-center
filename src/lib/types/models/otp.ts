@@ -14,7 +14,7 @@ export interface VerificationToken extends BaseUIDModel {
   context?: string;
 }
 
-export type ValidOTP = { otp: boolean; user: UUID; token: string };
+export type ValidOTP = { otp: boolean };
 
 export enum VerificationContext {
   RESET_PASSWORD = "password",

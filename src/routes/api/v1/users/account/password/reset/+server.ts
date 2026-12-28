@@ -1,12 +1,16 @@
 import { isEmail, VerificationContext } from "$lib";
 import { SendJsonError, SendJson, siteUrl } from "$lib/server";
+import { countTry } from "$lib/server/utils/tries";
 import { UserQuery } from "$lib/server/db/query";
 import { type RequestHandler } from "@sveltejs/kit";
 
 export const POST: RequestHandler = async (event) => {
   const { identifier } = await event.request.json();
-  if (!identifier) {
+  if (typeof identifier !== "string" || !identifier) {
     return SendJsonError(403, "Invalid registration");
+  }
+  if (await countTry(event, "reset", identifier)) {
+    return SendJsonError(429, "Too many tries. Please wait an hour");
   }
 
   const query: { username?: string; email?: string; active: boolean } = {

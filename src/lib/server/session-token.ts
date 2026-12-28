@@ -12,9 +12,12 @@ export const validAfterKey = (uid: string) => `session-valid-after:${uid}`;
 const sessionSecret = () =>
   process.env.JWT_CLIENT_SECRET || "your-session-secret";
 
-/** `issued` is when the person's details were read, not when we got here. */
-export const signSession = (user: UserModel, issued: number) =>
-  jwt.sign({ uid: user.uid, user, issued }, sessionSecret(), {
+/**
+ * `issued` is when the person's details were read, not when we got here.
+ * `code` is whether they also proved that they can read their email.
+ */
+export const signSession = (user: UserModel, issued: number, code: boolean) =>
+  jwt.sign({ uid: user.uid, user, issued, code }, sessionSecret(), {
     expiresIn: SESSION_SECONDS,
     algorithm: "HS256",
   });

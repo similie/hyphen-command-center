@@ -1,6 +1,6 @@
 import { UserQuery } from "$lib/server/db/query";
 import { json } from "@sveltejs/kit";
-import { error, type RequestHandler } from "@sveltejs/kit";
+import { error, isHttpError, type RequestHandler } from "@sveltejs/kit";
 
 /** Tells the sign-up page whether an email address is still free. */
 export const POST: RequestHandler = async (event) => {
@@ -57,6 +57,9 @@ export const GET: RequestHandler = async (event) => {
       count,
     });
   } catch (e: any) {
+    if (isHttpError(e)) {
+      throw e;
+    }
     console.error("Conversation Error", e);
     throw error(500, e.message);
   }

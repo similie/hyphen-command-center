@@ -10,29 +10,25 @@ const onlyUid = (where: unknown) => {
 };
 
 export const GET: RequestHandler = async (event) => {
-  try {
-    const sessionUser = await UserQuery.isAdmin(event);
-    if (!sessionUser) {
-      throw error(401, "Unauthorized");
-    }
-    const url = new URL(event.request.url);
-    const skip = url.searchParams.get("skip") || 0;
-    const limit = url.searchParams.get("limit") || 0;
-    const active = url.searchParams.get("active") || true;
-    const query = new UserQuery(sessionUser);
-    const users = await query.all(+skip, +limit, Boolean(active));
-    return json(users);
-  } catch (e: any) {
-    console.error("Conversation Error", e);
-    throw error(500, e.message);
-  }
-};
-
-export const PUT: RequestHandler = async (event) => {
-  const sessionUser = await UserQuery.sessionUser(event);
+  const sessionUser = await UserQuery.isAdmin(event);
   if (!sessionUser) {
     throw error(401, "Unauthorized");
   }
+  const url = new URL(event.request.url);
+  const skip = url.searchParams.get("skip") || 0;
+  const limit = url.searchParams.get("limit") || 0;
+  const active = url.searchParams.get("active") || true;
+  const query = new UserQuery(sessionUser);
+  const users = await query.all(+skip, +limit, Boolean(active));
+  return json(users);
+};
+
+export const PUT: RequestHandler = async (event) => {
+  const session = await event.locals.auth();
+  if (!session) {
+    throw error(401, "Unauthorized");
+  }
+  const sessionUser = session.user;
   const body = await event.request.json();
   const query = new UserQuery(sessionUser);
   const uid = onlyUid(body?.where);
@@ -40,7 +36,7 @@ export const PUT: RequestHandler = async (event) => {
   // if we are updating the profile, we should
   // save the cookie
   if (user.uid === sessionUser.uid) {
-    await query.renewSession(event, user.uid);
+    await query.renewSession(event, session);
   }
   return json([user]);
 };

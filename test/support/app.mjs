@@ -72,8 +72,8 @@ export const createUser = async (values = {}) => {
 export const findUser = async (uid) => (await sql`select * from "user" where uid = ${uid}`)[0];
 
 /** The session the app itself would have issued for this person. */
-export const tokenFor = ({ password, ...user }, options = {}) =>
-  jwt.sign({ uid: user.uid, user }, stack.secret, { expiresIn: "1h", algorithm: "HS256", ...options });
+export const tokenFor = ({ password, ...user }, options = {}, claims = {}) =>
+  jwt.sign(JSON.parse(JSON.stringify({ uid: user.uid, user, code: true, ...claims })), stack.secret, { expiresIn: "1h", algorithm: "HS256", ...options });
 
 /** Changes site settings the way an admin would, for the rest of the test. */
 export const setConfig = async (values) => {

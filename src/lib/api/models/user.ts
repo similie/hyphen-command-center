@@ -195,8 +195,9 @@ export class UserApi extends ApiModel<UserModel> {
       },
     });
     try {
-      // 403 is a right password for an account that has to wait.
-      if (results.ok || results.status === 403) {
+      // 403 is a right password for an account that has to wait, 429 is too
+      // many tries.
+      if (results.ok || [403, 429].includes(results.status)) {
         return await results.json();
       } else {
         throw new Error(`Login failed: ${results.statusText}`);
@@ -294,10 +295,11 @@ export class UserApi extends ApiModel<UserModel> {
         "Content-Type": "application/json",
       },
     });
-    if (results.status !== 200) {
-      throw new Error("OTP Verification Failed");
+    if (results.status === 401) {
+      // The password step was too long ago.
+      await goto("/signin");
     }
-    return results.json();
+    return this.answer<ValidOTP>(results);
   }
 
   async setPasswordReset(

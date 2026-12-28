@@ -1,30 +1,46 @@
-import { UserRoles } from "$lib";
+import { UserRoles, type LoginResponse } from "$lib";
+import { startSignInStep } from "$lib/server/sign-in-step";
+import { countTry } from "$lib/server/utils/tries";
 import { UserQuery, OtpQuery } from "$lib/server/db/query";
 import { error, json, type RequestHandler } from "@sveltejs/kit";
+
+const answer = (body: Partial<LoginResponse>, status = 200) =>
+  json({ success: false, ...body }, { status });
 
 export const POST: RequestHandler = async (event) => {
   const issued = Date.now();
   const { identifier, password } = await event.request.json();
   const uQuery = new UserQuery();
-  const user = await uQuery.login({ identifier, password });
+  const user = await uQuery.login(event, { identifier, password });
+  if (user === "limited") {
+    return answer({ limited: true }, 429);
+  }
   if (!user) {
     throw error(401, "Wrong username or password");
   }
   if (user.role < UserRoles.USER) {
-    return json({ success: false, pending: true }, { status: 403 });
+    return answer({ pending: true }, 403);
   }
 
   const config = await event.locals.config();
-  let token: string | undefined;
-  let trusted = false;
-  if (config?.twoFactorAuth) {
-    trusted = !!event.cookies.get(UserQuery.TRUSTED_BROWSER);
-    if (!trusted) {
-      const reg = new OtpQuery();
-      await reg.loginOtp(user);
-    } else {
-      token = await UserQuery.buildUserToken(user);
+  const askCode = config?.twoFactorAuth ?? true;
+  const trusted = await UserQuery.isTrustedBrowser(event, user.uid);
+  if (askCode && !trusted) {
+    if (await countTry(event, "send-code", user.uid)) {
+      return answer({ limited: true }, 429);
     }
+    await new OtpQuery().loginOtp(user);
+    const { secure } = uQuery.sessionUserCookieMeta;
+    await startSignInStep(event, { uid: user.uid, issued }, !!secure);
+    return answer({ code: true });
   }
-  return uQuery.setLoginCookie(user, trusted, token, issued);
+
+  const started = await uQuery.startSession(event, user, {
+    code: trusted,
+    issued,
+  });
+  if (!started) {
+    throw error(401, "Wrong username or password");
+  }
+  return answer({ success: true, user });
 };

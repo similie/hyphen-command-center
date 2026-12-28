@@ -28,7 +28,7 @@ import {
   signSession,
   validAfterKey,
 } from "$lib/server/session-token";
-import { serialize, type SerializeOptions } from "cookie";
+import type { SerializeOptions } from "cookie";
 import { validate } from "uuid";
 import {
   AUTHENTICATION_TOKEN_COOKIE,
@@ -40,8 +40,8 @@ import {
 } from "$lib";
 import { error, type RequestEvent } from "@sveltejs/kit";
 import { SystemEmail } from "$lib/server/email";
-import { SendJson } from "$lib/server/utils/http";
 import { personFields } from "$lib/server/utils/person-fields";
+import { countTry, uncountTry } from "$lib/server/utils/tries";
 import { VerificationTokenQuery } from "$lib/server/db/query";
 import {
   greaterThanEqualModelSearch,
@@ -64,6 +64,9 @@ const PASSWORD_LINK_MINUTES: Record<PasswordLink, number> = {
 
 /** For accounts whose owner still has to choose one. */
 const randomPassword = () => randomBytes(32).toString("base64url");
+
+/** How long a browser may skip the code. */
+const TRUSTED_SECONDS = 7 * 24 * 60 * 60;
 
 const FOREIGN_KEY_VIOLATION = "23503";
 
@@ -198,7 +201,12 @@ export class UserQuery extends ModelQuery<UserModel> {
       return null;
     }
     try {
-      return await readSession(token, (key) => RedisCache.get(key));
+      const session = await readSession(token, (key) => RedisCache.get(key));
+      const config = await event.locals.config();
+      if (config?.twoFactorAuth && !session.code) {
+        throw new Error("This site asks for a code");
+      }
+      return session;
     } catch (e: any) {
       console.warn("Session refused:", e.message);
       return null;
@@ -210,17 +218,17 @@ export class UserQuery extends ModelQuery<UserModel> {
    * `issued` is when the reason for this session was checked, so ending
    * someone's sessions also stops one that is just being made.
    */
-  private async issueSession(uid: UUID, issued = Date.now()) {
+  private async issueSession(uid: UUID, code: boolean, issued = Date.now()) {
     const user = await this.findOne({ uid });
     if (!user?.active || user.role < UserRoles.USER) {
       return null;
     }
-    return signSession(this.omitPassword(user), issued);
+    return signSession(this.omitPassword(user), issued, code);
   }
 
   /** Gives this browser a new session. Null when the person has no access. */
-  public async renewSession(event: RequestEvent, uid: UUID) {
-    const signed = await this.issueSession(uid);
+  public async renewSession(event: RequestEvent, session: Session) {
+    const signed = await this.issueSession(session.uid, !!session.code);
     if (!signed) {
       return null;
     }
@@ -480,25 +488,21 @@ ORDER BY
     EllipsiesConnector.start(getUrl(config)).cookieValue = sessionToken;
   }
 
-  public static async isValidUser(
-    uid: UUID,
-    trustedId: string,
-  ): Promise<boolean> {
-    CacheKeys.SESSION_VALIDATION;
-    const key = createCacheKey(
-      CacheKeys.SESSION_VALIDATION,
-      `${uid}:${trustedId}`,
-    );
-    const cached = await RedisCache.get<VerificationToken>(key);
-    if (cached !== null) {
-      return cached.valid;
+  /** Whether this browser passed the code step for this person lately. */
+  public static async isTrustedBrowser(event: RequestEvent, uid: UUID) {
+    const token = event.cookies.get(UserQuery.TRUSTED_BROWSER);
+    if (!token) {
+      return false;
     }
     const vt = new VerificationTokenQuery();
-    const token = await vt.findOne({ userId: uid, token: trustedId });
-    if (token) {
-      await RedisCache.set(key, token); // Cache for 1 hour
-    }
-    return token?.valid ?? false;
+    const found = await vt.count({
+      token,
+      userId: uid,
+      valid: true,
+      context: VerificationContext.AUTHENTICATION,
+      created_at: greaterThanEqualModelSearch(TRUSTED_SECONDS / 60),
+    });
+    return found > 0;
   }
 
   /**
@@ -706,20 +710,6 @@ ORDER BY
     };
   }
 
-  public cookieDetails(signedUser: string) {
-    return serialize(
-      UserQuery.SESSION_COOKIE,
-      signedUser,
-      this.sessionUserCookieMeta,
-    );
-  }
-
-  public cookieHeaders(signedUser: string) {
-    return {
-      "Set-Cookie": this.cookieDetails(signedUser),
-    };
-  }
-
   private hash(password: string) {
     return bcrypt.hash(password, this.saltRounds);
   }
@@ -763,85 +753,91 @@ ORDER BY
     return created;
   }
 
-  setTrustedCookie = (value = "true") => {
-    const isSecure =
-      process.env.NODE_ENV === "production" &&
-      process.env.SECURE_HOST === "true";
-    const trustedCookie = serialize(
-      UserQuery.TRUSTED_BROWSER, // e.g. "s-trusted-browser"
-      value, // or any value to indicate trust
-      {
-        path: "/",
-        httpOnly: false,
-        secure: isSecure,
-        maxAge: 7 * 24 * 60 * 60, // 1 week in seconds
-        sameSite: "strict",
-      },
-    );
-    return trustedCookie;
-  };
-
-  setTrustedCookieResponse(data: any = {}, setValue?: string) {
-    const headers = new Headers({
-      "Content-Type": "application/json",
-    });
-    headers.append("Set-Cookie", this.setTrustedCookie(setValue));
-    return new Response(JSON.stringify(data), {
-      status: 200,
-      headers: headers,
-    });
-  }
-
-  async setLoginCookie(
+  /**
+   * Signs someone in on this browser. With `code`, they proved that they can
+   * read their email, and this browser may skip that step for a week.
+   */
+  public async startSession(
+    event: RequestEvent,
     user: UserModel,
-    trusted = false,
-    setValue?: string,
-    issued?: number,
-  ): Promise<Response> {
-    const signed = await this.issueSession(user.uid, issued);
+    { code, issued }: { code: boolean; issued: number },
+  ) {
+    const signed = await this.issueSession(user.uid, code, issued);
     if (!signed) {
-      return SendJson({ success: true, pending: true, user });
+      return false;
     }
-    const cookieHeaders = [this.cookieDetails(signed)];
-    if (trusted) {
-      cookieHeaders.push(this.setTrustedCookie(setValue));
+    const { cookies } = event;
+    cookies.set(UserQuery.SESSION_COOKIE, signed, this.sessionUserCookieMeta);
+    if (code) {
+      const old = cookies.get(UserQuery.TRUSTED_BROWSER);
+      if (old) {
+        await UserQuery.invalidateBrowserToken(old);
+      }
+      const token = await UserQuery.buildUserToken(user);
+      cookies.set(UserQuery.TRUSTED_BROWSER, token, {
+        ...this.sessionUserCookieMeta,
+        httpOnly: true,
+        maxAge: TRUSTED_SECONDS,
+      });
     }
-    const headers = new Headers({
-      "Content-Type": "application/json",
-    });
-    cookieHeaders.forEach((cookie) => headers.append("Set-Cookie", cookie));
-    return new Response(JSON.stringify({ success: true, user: user }), {
-      status: 200,
-      headers: headers,
-    });
+    return true;
   }
 
   public static logout(event: RequestEvent) {
     event.cookies.delete(UserQuery.SESSION_COOKIE, { path: "/" });
   }
 
+  /** The next sign-in on this browser needs a code again. */
+  public static async forgetBrowser(event: RequestEvent) {
+    const token = event.cookies.get(UserQuery.TRUSTED_BROWSER);
+    if (token) {
+      await UserQuery.invalidateBrowserToken(token);
+      event.cookies.delete(UserQuery.TRUSTED_BROWSER, { path: "/" });
+    }
+  }
+
   /**
    * The person, when the password is right. An unknown name, a wrong password
    * and a blocked account are the same to the caller, and take as long.
    */
-  async login(credentials: { identifier: unknown; password: unknown }) {
+  async login(
+    event: RequestEvent,
+    credentials: { identifier: unknown; password: unknown },
+  ): Promise<UserModel | "limited" | null> {
     const { identifier, password } = credentials;
     if (typeof identifier !== "string" || typeof password !== "string") {
       return null;
     }
-    const _eq = this.isEmailVerified(identifier)
-      ? eq(UserTable.email, identifier)
-      : eq(UserTable.username, identifier);
-
-    const [user] = await this.select().where(
+    const over = await countTry(event, "sign-in", identifier);
+    if (over === "address") {
+      return "limited";
+    }
+    const [user] = (await this.select().where(
       and(
-        _eq,
+        eq(
+          this.isEmailVerified(identifier)
+            ? UserTable.email
+            : UserTable.username,
+          identifier,
+        ),
         eq(UserTable.active, true),
         gt(UserTable.role, UserRoles.BLOCKED),
       ),
-    );
+    )) as UserModel[];
+    // Others can use up an account's tries, but not lock its owner out of a
+    // browser they signed in with before.
+    if (
+      over &&
+      !(user && (await UserQuery.isTrustedBrowser(event, user.uid)))
+    ) {
+      return "limited";
+    }
     const match = await this.compare(password, user?.password ?? noPassword);
-    return user && match ? this.omitPassword(user as UserModel) : null;
+    if (!user || !match) {
+      return null;
+    }
+    await uncountTry(event, "sign-in", identifier);
+    return this.omitPassword(user);
   }
 
   private buildPasswordChangeHref(token: string, url: string) {

@@ -1,7 +1,7 @@
 import { isPassword, UserRoles, type UserModel } from "$lib";
 import { SendJsonError } from "$lib/server";
 import { UserQuery, RegistrationQuery } from "$lib/server/db/query";
-import { error, type RequestHandler } from "@sveltejs/kit";
+import { error, json, type RequestHandler } from "@sveltejs/kit";
 
 const isText = (value: unknown) =>
   typeof value === "string" && !!value.trim() && value.length <= 150;
@@ -55,8 +55,12 @@ export const POST: RequestHandler = async (event) => {
       },
       false,
     );
-    const token = await UserQuery.buildUserToken(user);
-    return query.setLoginCookie(user, true, token);
+    // Opening the emailed link proved the address, like a code would.
+    const started = await query.startSession(event, user, {
+      code: true,
+      issued: Date.now(),
+    });
+    return json({ success: true, user, ...(!started && { pending: true }) });
   } catch (e: any) {
     console.error("Account creation failed", e.message);
     await rq.release(registration.uid);

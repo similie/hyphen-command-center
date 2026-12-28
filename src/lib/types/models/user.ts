@@ -89,6 +89,8 @@ export type Session = {
   user: UserModel;
   /** In milliseconds. Sessions from before it was added only have `iat`. */
   issued?: number;
+  /** Signed in with an emailed code, now or on this browser earlier. */
+  code?: boolean;
   iat: number;
   exp: number;
 };
@@ -98,6 +100,10 @@ export type LoginResponse = {
   user: UserModel;
   /** The account exists, but someone has to approve it first. */
   pending?: boolean;
+  /** The password was right. The emailed code comes next. */
+  code?: boolean;
+  /** Too many tries. */
+  limited?: boolean;
 };
 
 /** Whether a link to choose a password was emailed. */

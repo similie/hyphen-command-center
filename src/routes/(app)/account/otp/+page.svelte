@@ -1,9 +1,8 @@
 <script lang="ts">
   import { SimpleBody } from "$layouts";
   import { Heading, Card, P, Button } from "flowbite-svelte";
-  import { _t, UserApi } from "$lib";
-  import { NavBranding, InputCode } from "$components";
-  import { goto } from "$app/navigation";
+  import { _t, formatMessageServerMessage, UserApi } from "$lib";
+  import { NavBranding, InputCode, Toast } from "$components";
 
   const CODE_SIZE = 5;
   const setTime = 60;
@@ -55,9 +54,11 @@
     disabled = true;
     try {
       await validateCode(code);
-      goto("/");
-    } catch (e) {
+      // A full load, so every part of the page starts with the new session.
+      location.href = "/";
+    } catch (e: any) {
       console.error(e);
+      Toast.error(formatMessageServerMessage(e.message));
       error = true;
     }
     disabled = false;
