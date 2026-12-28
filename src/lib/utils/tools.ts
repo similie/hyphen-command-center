@@ -146,8 +146,8 @@ export const generateUniqueId = (numBytes: number = 16): string => {
 
 export const isUUID = (value: string | UUID) => {
   const regex =
-    /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}/i;
-  return regex.test(value);
+    /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  return typeof value === "string" && regex.test(value);
 };
 
 export const validateEmail = (email: string): boolean => {

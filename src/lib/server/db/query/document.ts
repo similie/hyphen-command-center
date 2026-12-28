@@ -40,6 +40,9 @@ export class AppDocsQuery extends ModelQuery<ApplicationDocumentModel> {
     docs: UUID[],
     user: UserModel,
   ): Promise<ApplicationDocumentModel[]> {
+    if (!docs.length) {
+      return []; // or() of nothing would match every document
+    }
     const results = await this.select().where(
       and(
         or(...docs.map((uid) => eq(ApplicationDocumentsTable.uid, uid))),
@@ -51,6 +54,20 @@ export class AppDocsQuery extends ModelQuery<ApplicationDocumentModel> {
     );
 
     return this.terminateExpendables(results as ApplicationDocumentModel[]);
+  }
+
+  /** Deletes these documents, but only the person's own unless they're an Admin. */
+  public async destroyFor(
+    uids: UUID[],
+    user: UserModel,
+  ): Promise<ApplicationDocumentModel[]> {
+    const destroyed: ApplicationDocumentModel[] = [];
+    for (const uid of uids) {
+      const where =
+        user.role >= UserRoles.ADMIN ? { uid } : { uid, ownerUid: user.uid };
+      destroyed.push(...((await this.destroy(where)) ?? []));
+    }
+    return this.terminateExpendables(destroyed);
   }
 
   private isImage(type: string): boolean {
@@ -96,17 +113,18 @@ export class AppDocsQuery extends ModelQuery<ApplicationDocumentModel> {
     if (!isUUID(uid)) {
       return false;
     }
-    const query = `SELECT "role", "owner_uid" from "app_documents" WHERE "uid" = '${uid}'`;
-    const result = await this.db.execute(query);
-    if (!result || !result.length) {
+    const { role, ownerUid } = ApplicationDocumentsTable;
+    const [found] = await this.db
+      .select({ role, ownerUid })
+      .from(ApplicationDocumentsTable)
+      .where(eq(ApplicationDocumentsTable.uid, uid));
+    if (!found) {
       return false;
     }
-    const { role, owner_uid } = result[0] as { role: number; owner_uid: UUID };
-
-    if (owner_uid === user?.uid) {
+    if (user && found.ownerUid === user.uid) {
       return true;
     }
-    return role <= (user?.role || UserRoles.GUEST);
+    return found.role <= (user?.role || UserRoles.GUEST);
   }
 
   async pipeFile(uid: UUID, size: string = "") {
