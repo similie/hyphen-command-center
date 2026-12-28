@@ -80,7 +80,8 @@ const until = async (what, check, seconds = 40) => {
 let stopping;
 const stop = () =>
   (stopping ??= (async () => {
-    rmSync(stackFile, { force: true });
+    // Another run may be keeping its own app up.
+    if (serve) rmSync(stackFile, { force: true });
     app?.kill("SIGKILL");
     await mailbox?.close();
     for (const name of started) {
