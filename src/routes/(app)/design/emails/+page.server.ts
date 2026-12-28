@@ -1,7 +1,24 @@
 import { SystemEmail, type EmailTemplateContent } from "$lib/server/email";
+import type { EmailedProblem } from "$lib/server/email/problems";
 import { UserRoles } from "$lib/types";
 import { dev } from "$app/environment";
 import { error } from "@sveltejs/kit";
+
+const TIMOR = { id: "1", name: "Timor-Leste", timezone: "Asia/Dili" };
+const sample = (
+  name: string,
+  kind: EmailedProblem["kind"],
+  detail: EmailedProblem["detail"] = {},
+  site: EmailedProblem["site"] = TIMOR,
+): EmailedProblem => ({
+  id: name,
+  kind,
+  sensor: "",
+  detail,
+  startedAt: new Date(Date.now() - 25 * 60_000).toISOString(),
+  device: { id: name, name },
+  site,
+});
 
 /** Every email with made-up details, written by the code that sends them. */
 export const load = async (event) => {
@@ -52,23 +69,46 @@ export const load = async (event) => {
       template: { templateName: "changed", data: { config, href, at: new Date() } },
     },
     {
-      name: "Device problem",
-      when: "Not sent yet",
+      name: "One device problem",
+      when: "Ten minutes after it started, if nobody took it",
       template: {
-        templateName: "problem",
+        templateName: "problems",
         data: {
           config,
-          href,
-          device: "Viqueque",
-          problem: "battery low",
-          online: true,
-          facts: [
-            ["Battery", "24%, falling for 9 h"],
-            ["Solar", "1.2 V"],
-            ["Site", "Timor-Leste, 11:17 local"],
+          at: Date.now(),
+          problems: [
+            sample("Viqueque", "battery", { value: 24, below: 30, solar: 1.2 }),
           ],
-          advice:
-            "Start with the solar panel: clean it and check for new shade.",
+        },
+      },
+    },
+    {
+      name: "Several device problems",
+      when: "When more start within ten minutes",
+      template: {
+        templateName: "problems",
+        data: {
+          config,
+          at: Date.now(),
+          problems: [
+            ...["Laga", "Baucau", "Lautem", "Viqueque"].map((name) =>
+              sample(name, "offline"),
+            ),
+            sample("Kampala 2", "no_reading", { name: "Soil", readings: ["Moisture"] }, null),
+          ],
+        },
+      },
+    },
+    {
+      name: "Every device silent",
+      when: "When the whole fleet stops at once",
+      template: {
+        templateName: "problems",
+        data: {
+          config,
+          at: Date.now(),
+          problems: ["Laga", "Baucau", "Lautem"].map((name) => sample(name, "offline")),
+          together: { since: new Date().toISOString(), connected: true },
         },
       },
     },

@@ -1,9 +1,10 @@
 import { t } from "$lib";
 import type { State } from "$lib/fleet-map/replay";
 
-export const stateInWords = (state: State) =>
-  state === "online"
-    ? t("Online")
-    : state === "offline"
-      ? t("Offline")
-      : t("Never connected");
+const WORDS: Record<State, string> = {
+  online: "Online",
+  attention: "Needs a look",
+  offline: "Offline",
+  new: "Never connected",
+};
+export const stateInWords = (state: State) => t(WORDS[state]);

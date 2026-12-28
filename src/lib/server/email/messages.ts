@@ -1,5 +1,6 @@
 import { t } from "$lib/i18n";
 import { UserRoles, type SiteConfig } from "$lib/types";
+import { problemsMessage } from "./problems";
 
 /** One email. All of it is plain text; render.ts makes it safe to show. */
 export type Message = {
@@ -9,6 +10,13 @@ export type Message = {
   /** Shown large, to read or copy at a glance. */
   code?: string;
   facts?: [name: string, value: string][];
+  /** Lists with a name of their own, such as one for each site. */
+  groups?: {
+    title: string;
+    about?: string;
+    facts: [name: string, value: string][];
+    more?: string;
+  }[];
   advice?: string;
   button?: { label: string; href: string };
   note: string;
@@ -118,33 +126,7 @@ export const MESSAGES = {
     ),
   }),
 
-  /** Nothing sends this one yet. */
-  problem: ({
-    href,
-    device,
-    problem,
-    online,
-    facts,
-    advice,
-  }: Link & {
-    device: string;
-    problem: string;
-    online: boolean;
-    facts: [name: string, value: string][];
-    advice?: string;
-  }): Message => ({
-    subject: `${device}: ${problem}`,
-    heading: `${device}: ${problem}`,
-    lines: [
-      online
-        ? t("It is still online and sending.")
-        : t("It has stopped sending."),
-    ],
-    facts,
-    advice,
-    button: { label: t("Open the device"), href },
-    note: t("You get this because you manage devices."),
-  }),
+  problems: problemsMessage,
 };
 
 export type MessageName = keyof typeof MESSAGES;

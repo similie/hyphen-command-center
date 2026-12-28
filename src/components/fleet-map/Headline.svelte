@@ -3,6 +3,7 @@
   import { LOOKS, rampOf } from "$lib/fleet-map/style";
   import { formatNumber, withUnit } from "$lib/highlights";
   import type { Fleet } from "$lib/open-fleet.svelte";
+  import { TITLES } from "$lib/problems";
   import { isNight } from "$lib/theme";
   import { ago, timeIn } from "$lib/time-zones";
   import { locale } from "svelte-i18n";
@@ -13,6 +14,25 @@
   const said = $derived(fleet.headline);
   const list = (names: string[]) =>
     new Intl.ListFormat($locale ?? undefined).format(names);
+  const off = $derived(
+    said.names.length
+      ? $_t("{names} {count, plural, one {is} other {are}} offline.", {
+          values: { names: list(said.names), count: said.offline },
+        })
+      : $_t("{count, plural, one {# device is} other {# devices are}} offline.", {
+          values: { count: said.offline },
+        }),
+  );
+  const troubled = $derived(
+    said.troubled.length
+      ? $_t("{names} {count, plural, one {has} other {have}} a problem.", {
+          values: { names: list(said.troubled), count: said.attention },
+        })
+      : $_t(
+          "{count, plural, one {# device is} other {# devices are}} online with a problem.",
+          { values: { count: said.attention } },
+        ),
+  );
   const more = $derived.by(() => {
     if (!fleet.devices.length)
       return $_t("The map fills in as devices start to report.");
@@ -24,11 +44,19 @@
       return $_t("Last heard {ago}.", {
         values: { ago: ago(said.since, fleet.at, $locale ?? undefined) },
       });
-    if (said.names.length > 1) return `${list(said.names)}.`;
+    if (said.offline && said.attention) return `${off} ${troubled}`;
+    if (said.names.length > 1) return off;
     if (said.offline)
       return $_t("{count, plural, one {# device is} other {# devices are}} online.", {
         values: { count: said.online },
       });
+    if (said.attention === 1) {
+      const kind = fleet.troubles.find(({ device }) =>
+        fleet.scope.some(({ id }) => String(id) === device),
+      )?.kind;
+      return kind ? `${$_t(TITLES[kind])}.` : "";
+    }
+    if (said.attention) return troubled;
     if (said.new && said.online)
       return $_t(
         "{count, plural, one {# device has} other {# devices have}} never connected.",

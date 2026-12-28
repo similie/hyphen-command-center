@@ -3,7 +3,8 @@
   import InputItemsRow from "$components/input/InputItemsRow.svelte";
   import StyleWriter from "$components/input/StyleWriter.svelte";
   import { _t, siteUser, UserApi, Debounce, type UserModel } from "$lib";
-  import { Label, Input, Button, Modal, Toggle, P } from "flowbite-svelte";
+  import { Label, Input, Button, Modal } from "flowbite-svelte";
+  import { Switch } from "$components/ui";
   export let model: UserModel | Partial<UserModel>;
   export let action: (() => void | Promise<void>) | undefined;
   export let dirty = false;
@@ -83,10 +84,6 @@
           required
         />
       </div>
-      <!-- <div class="flex flex-col space-y-4">
-        <P size="xs" italic>{$_t("Don't communicate with me")}</P>
-        <Toggle name="opt" bind:checked={model.optOut}></Toggle>
-      </div> -->
     </div>
     <div class="flex flex-col space-y-2">
       <Label for="username" class="mb-2"
@@ -101,6 +98,13 @@
       <Label>{$_t("Your Bio")}</Label>
       <StyleWriter bind:value={model.bio} />
     </div> -->
+
+    <Switch
+      label={$_t("Only email me about signing in")}
+      hint={$_t("Then you get no emails about device problems.")}
+      disabled={disabledForm}
+      bind:checked={() => !!model.optOut, (on) => (model.optOut = on)}
+    />
 
     <div class="flex flex-col space-y-2">
       <Label for="password" class="mb-2">{$_t("Password")}</Label>

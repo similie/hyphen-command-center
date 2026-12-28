@@ -10,6 +10,8 @@ import {
   type IForwarders,
 } from "$lib/api";
 import { generateUniqueUUID } from "$lib/utils";
+import { problemEmails } from "$lib/server/problem-emails";
+import type { ProblemsEmail } from "$lib/server/email/problems";
 
 export class JobsManager {
   // ... your existing code ...
@@ -147,6 +149,7 @@ export class JobsManager {
       "process-device-forward-artifacts",
       "processed-device-sensor",
       "ota-ack-queue",
+      "device-problems",
     ];
   }
 
@@ -178,6 +181,15 @@ export class JobsManager {
       topic: `device/${device.identity}/ota/ack`,
       data,
     });
+  }
+  /** A problem that changed, for open pages, or the ones for an email. */
+  private static async problemProcessor(job: JobValue) {
+    if (job.name !== "email") {
+      return socketServer.broadcast({ topic: "problems", data: job.data });
+    }
+    const { to, template } = await problemEmails(job.data as ProblemsEmail);
+    if (!template) return;
+    for (const address of to) await JobsManager.sendEmail(address, template);
   }
   public get getJob() {
     if (!JobsManager._instance) {
@@ -216,6 +228,11 @@ export class JobsManager {
         name: jobNames[5],
         opt: queue.queueOpt,
         cb: JobsManager.otaAckProcessor,
+      },
+      {
+        name: jobNames[6],
+        opt: queue.queueOpt,
+        cb: JobsManager.problemProcessor,
       },
     ];
     return jobs;

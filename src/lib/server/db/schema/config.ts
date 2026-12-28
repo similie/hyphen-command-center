@@ -67,6 +67,8 @@ export const ConfigTable = pgTable("config", {
   googleMapsKey: varchar("google_maps_key", { length: 128 }),
   /** Where the Fleet map gets its background. Empty for the usual one. */
   mapSource: varchar("map_source", { length: 512 }),
+  /** Which device problems are emailed, where that isn't as usual. */
+  problemEmails: jsonb("problem_emails").default({}),
   created_at: timestamp("created_at").notNull().defaultNow(),
   updated_at: timestamp("updated_at")
     .notNull()

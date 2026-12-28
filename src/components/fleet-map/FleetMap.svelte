@@ -7,6 +7,7 @@
   import { formatNumber, withUnit } from "$lib/highlights";
   import type { Fleet } from "$lib/open-fleet.svelte";
   import { isPlaced } from "$lib/places";
+  import { TITLES } from "$lib/problems";
   import { isNight } from "$lib/theme";
   import { onMount, tick } from "svelte";
   import { locale } from "svelte-i18n";
@@ -72,7 +73,12 @@
           reading.unit,
         ),
       offline: (count) => $_t("{count} offline", { values: { count } }),
+      attention: (count) =>
+        $_t("{count, plural, one {# needs} other {# need}} a look", {
+          values: { count },
+        }),
       state: stateInWords,
+      problem: (kind) => $_t(TITLES[kind]),
     }),
   );
   $effect(() => map?.show(marks));

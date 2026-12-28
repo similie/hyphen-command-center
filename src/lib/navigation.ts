@@ -4,15 +4,23 @@ export type NavLink = {
   href: string;
   label: string;
   role: UserRoles;
-  /** Pages that belong to this one. They are tabs on the page and need the same role. */
-  tabs?: { href: string; label: string }[];
+  /** Pages that belong to this one. They are tabs on the page, and some need more. */
+  tabs?: { href: string; label: string; role?: UserRoles }[];
 };
 
 /** The main navigation. The server refuses the same pages, see src/routes/+layout.server.ts. */
 export const NAVIGATION: NavLink[] = [
   { href: "/", label: "Fleet", role: UserRoles.GUEST },
   { href: "/devices", label: "Devices", role: UserRoles.USER },
-  { href: "/admin/events", label: "Events", role: UserRoles.USER_MANAGER },
+  {
+    href: "/events",
+    label: "Events",
+    role: UserRoles.USER,
+    tabs: [
+      { href: "/events", label: "Device problems" },
+      { href: "/admin/events", label: "Messages", role: UserRoles.USER_MANAGER },
+    ],
+  },
   { href: "/sites", label: "Sites", role: UserRoles.USER },
   {
     href: "/sensors",
@@ -68,11 +76,23 @@ export const currentLink = (path: string) =>
   NAVIGATION.find((link) => owns(link, path)) ??
   NAVIGATION.find((link) => isInside(link, path));
 
+/** The tabs of a page that this person may open. */
+export const tabsFor = (path: string, role?: UserRoles) => {
+  const link = currentLink(path);
+  return (link?.tabs ?? []).filter(
+    (tab) => (role ?? UserRoles.BLOCKED) >= (tab.role ?? link!.role),
+  );
+};
+
 export const linksFor = (role?: UserRoles) =>
   NAVIGATION.filter((link) => (role ?? UserRoles.BLOCKED) >= link.role);
 
 /** The role a page needs, if it is in the navigation or belongs to a page that is. */
 export const roleFor = (path: string) => {
+  const own = NAVIGATION.flatMap(({ tabs = [] }) => tabs).find(
+    ({ href, role }) => role && (path === href || path.startsWith(`${href}/`)),
+  );
+  if (own) return own.role;
   const tab = /^\/devices\/[^/]+\/([^/]+)/.exec(path)?.[1];
   return (
     DEVICE_TABS.find((one) => tab && one.path === tab)?.role ??

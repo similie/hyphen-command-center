@@ -17,6 +17,8 @@ export interface SiteConfig extends BaseModel {
   googleMapsKey?: string;
   /** A map in the OpenMapTiles format. Empty for the usual one. */
   mapSource?: string | null;
+  /** Which device problems are emailed, by kind. What isn't here is as usual. */
+  problemEmails?: Record<string, boolean>;
   applicationURL: string;
   twoFactorAuth: boolean;
 }

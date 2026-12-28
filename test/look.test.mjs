@@ -38,6 +38,7 @@ test("a page is only for the roles that see it in the navigation", async () => {
   const pages = {
     "/": ROLE.GUEST,
     "/devices": ROLE.VISITOR,
+    "/events": ROLE.VISITOR,
     "/admin/events": ROLE.USER_MANAGER,
     "/admin/devices": ROLE.USER_MANAGER,
     "/admin/devices/firmware": ROLE.USER_MANAGER,

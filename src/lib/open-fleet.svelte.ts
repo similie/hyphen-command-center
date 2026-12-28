@@ -8,6 +8,7 @@ import {
   type ISite,
   type LatestReading,
   type Measured,
+  type ProblemKind,
   type Replay,
   type WeekStreamCount,
 } from "$lib/api";
@@ -16,6 +17,7 @@ import {
   count,
   headline,
   heardAt,
+  isSending,
   stateAt,
   statesAt,
   STEPS,
@@ -26,7 +28,9 @@ import { gathered, spreadOf } from "$lib/fleet-map/view";
 import type { Layer, Mark } from "$lib/fleet-map/world-map";
 import { onMap, readingsOf, type Reading } from "$lib/highlights";
 import { contentOf, kindOf } from "$lib/messages";
+import { Problems } from "$lib/open-problems.svelte";
 import { isPlaced, middle } from "$lib/places";
+import { needsLook, troublesAt } from "$lib/problems";
 import { clock } from "$lib/stores/clock";
 import { DeviceProfileStore } from "$lib/stores/deviceProfiles";
 import type { FireHoseEvent, SocketMessage } from "$lib/types";
@@ -67,6 +71,8 @@ export class Fleet {
   private readonly clock = fromStore(clock);
   private readonly profiles = fromStore(DeviceProfileStore);
   private readonly api = new DeviceModel();
+  /** What stops devices from doing their job. */
+  public readonly problems = new Problems();
 
   /** `address` is what the page was asked to show: a site, a device or neither. */
   public constructor(private readonly address: () => URLSearchParams) {}
@@ -118,6 +124,8 @@ export class Fleet {
   private minutes = ({ profile }: Pick<IDevice, "profile">) =>
     this.limits.get(profile as any) || USUAL_MINUTES;
 
+  private troubledAt = (at?: number) => needsLook(this.problems.list, at);
+  private readonly troubledNow = $derived.by(() => this.troubledAt());
   public readonly states = $derived.by(() =>
     statesAt(
       this.devices,
@@ -125,8 +133,15 @@ export class Fleet {
       this.step,
       this.minutes,
       this.clock.current,
+      this.troubledAt,
     ),
   );
+  /** Why a device that sends needs a look, at the moment that the page shows. */
+  public readonly troubles = $derived.by(() =>
+    troublesAt(this.problems.list, this.isNow ? undefined : this.at),
+  );
+  public troubleOf = ({ id }: Pick<IDevice, "id">) =>
+    this.troubles.find(({ device }) => device === String(id));
   public stateOf = ({ id }: Pick<IDevice, "id">): State =>
     this.states.get(String(id)) ?? "new";
   public stateNow = (device: IDevice) =>
@@ -134,10 +149,11 @@ export class Fleet {
       heardAt(device, undefined, STEPS),
       this.clock.current,
       this.minutes(device),
+      this.troubledNow.has(String(device.id)),
     );
   /** Of the whole fleet, also while the page shows another moment. */
   public readonly countNow = $derived.by(() => ({
-    online: this.devices.filter((device) => this.stateNow(device) === "online")
+    online: this.devices.filter((device) => isSending(this.stateNow(device)))
       .length,
     total: this.devices.length,
   }));
@@ -149,11 +165,18 @@ export class Fleet {
       minutes: this.minutes,
       heard: (device) => heardAt(device, this.replay, this.step),
       at: this.at,
+      needs: this.isNow ? this.troubledNow : this.troubledAt(this.at),
     }),
   );
   public readonly bars = $derived.by(() =>
     this.replay
-      ? tally(this.scope, this.replay, this.minutes, this.clock.current)
+      ? tally(
+          this.scope,
+          this.replay,
+          this.minutes,
+          this.clock.current,
+          this.troubledAt,
+        )
       : [],
   );
 
@@ -213,18 +236,24 @@ export class Fleet {
   public marks(words: {
     reading: (reading: Reading) => string;
     offline: (count: number) => string;
+    attention: (count: number) => string;
     state: (state: State) => string;
+    problem: (kind: ProblemKind) => string;
   }): Mark[] {
     const sites = this.placed
       .filter(({ site }) => this.together.has(site.id))
       .map(({ site, devices }): Mark => {
-        const { offline } = this.countsOf(devices);
+        const { offline, attention } = this.countsOf(devices);
         return {
           id: String(site.id),
           kind: "site",
           name: site.name,
-          value: offline ? words.offline(offline) : "",
-          state: offline ? "offline" : "online",
+          value: offline
+            ? words.offline(offline)
+            : attention
+              ? words.attention(attention)
+              : "",
+          state: offline ? "offline" : attention ? "attention" : "online",
           chosen: false,
           ...middle(devices)!,
         };
@@ -237,12 +266,14 @@ export class Fleet {
         const { device } = one;
         const state = this.stateOf(device);
         const reading = state === "online" ? this.readingOnMap(one) : undefined;
+        const trouble = state === "attention" && this.troubleOf(device);
         return {
           id: String(device.id),
           kind: "device",
           name: device.name,
-          value:
-            state !== "online"
+          value: trouble
+            ? words.problem(trouble.kind)
+            : state !== "online"
               ? words.state(state)
               : reading?.state === "ok"
                 ? words.reading(reading)
@@ -331,7 +362,7 @@ export class Fleet {
         .flatMap(([, values]) => values.filter((value) => value !== undefined));
       const measured = this.latest.flatMap((one) => {
         const { device } = one;
-        if (!isPlaced(device) || this.stateOf(device) !== "online") return [];
+        if (!isPlaced(device) || !isSending(this.stateOf(device))) return [];
         const now =
           this.isNow && this.isRecent(one)
             ? this.average(
@@ -376,6 +407,7 @@ export class Fleet {
       new SiteModel().all(),
       this.api.latest(),
       new HighlightModel().all(),
+      this.problems.load(),
     ]);
     this.sites = sites;
     this.latest = this.kinds = latest;
@@ -506,7 +538,9 @@ export class Fleet {
   /** Follows what the devices send. Gives back how to stop. */
   public follow() {
     LocalSocket.instance.listen("devices", this.heard);
+    const stop = this.problems.follow();
     return () => {
+      stop();
       LocalSocket.instance.forget("devices", this.heard);
       clearTimeout(this.batch);
       this.pause();

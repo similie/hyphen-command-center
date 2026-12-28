@@ -9,9 +9,14 @@
   /** More than this don't fit next to each other. */
   const FIT = 24;
   const groups = $derived(
-    (["online", "offline", "new"] as const).map((state) => ({
+    (["online", "attention", "offline", "new"] as const).map((state) => ({
       state,
-      colour: { online: "bg-on", offline: "bg-offline", new: "bg-border-strong" }[state],
+      colour: {
+        online: "bg-on",
+        attention: "bg-warn",
+        offline: "bg-offline",
+        new: "bg-border-strong",
+      }[state],
     })),
   );
   const editable = $derived(
@@ -45,12 +50,21 @@
               <span class="mt-0.5 flex justify-between gap-3 text-[13px]/5">
                 <span
                   >{$_t("{online} of {total} online", {
-                    values: { online: counts.online, total: devices.length },
+                    values: {
+                      online: counts.online + counts.attention,
+                      total: devices.length,
+                    },
                   })}</span
                 >
                 {#if counts.offline}
                   <span class="text-offline"
                     >{$_t("{count} offline", { values: { count: counts.offline } })}</span
+                  >
+                {:else if counts.attention}
+                  <span class="text-warn"
+                    >{$_t("{count, plural, one {# needs} other {# need}} a look", {
+                      values: { count: counts.attention },
+                    })}</span
                   >
                 {/if}
               </span>

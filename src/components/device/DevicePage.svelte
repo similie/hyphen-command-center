@@ -3,12 +3,14 @@
   import { DeviceFlashTools } from "$components";
   import Loaded from "$components/fleet/Loaded.svelte";
   import DeviceStatus from "$components/models/current/devices/DeviceStatus.svelte";
+  import DeviceProblems from "$components/problems/DeviceProblems.svelte";
   import { Button, Drawer } from "$components/ui";
   import { Page } from "$layouts";
   import { _t, clock, siteUser, UserRoles, type IDevice } from "$lib";
   import { forDevice } from "$lib/forwarders";
   import { DEVICE_TABS } from "$lib/navigation";
   import { OpenDevice, shareDevice } from "$lib/open-device.svelte";
+  import { Problems } from "$lib/open-problems.svelte";
   import { timeIn } from "$lib/time-zones";
   import { onMount, type Snippet } from "svelte";
   import { locale } from "svelte-i18n";
@@ -22,6 +24,16 @@
   const open = new OpenDevice(device, manages);
   shareDevice(open);
   onMount(() => open.follow());
+  const problems = new Problems(String(device.id));
+  onMount(problems.follow);
+  const load = async () => {
+    const loaded = await open.load();
+    // The rest of the page is still worth showing without them.
+    await problems
+      .load()
+      .catch((error) => console.error("Error reading the problems:", error));
+    return loaded;
+  };
 
   let flashing = $state(manages && page.url.searchParams.get("open") === "flash");
   const role = $derived($siteUser?.role ?? UserRoles.BLOCKED);
@@ -52,7 +64,7 @@
 >
   {#snippet lead()}
     <span class="flex flex-wrap items-center gap-x-[18px] gap-y-1">
-      <DeviceStatus device={open.device} />
+      <DeviceStatus device={open.device} problems={problems.open} />
       <span>
         {#if open.site}<a class="link text-ink" href="/sites/{open.site.id}"
             >{open.site.name}</a
@@ -79,7 +91,8 @@
       >
     {/if}
   {/snippet}
-  <Loaded load={open.load}>{@render children()}</Loaded>
+  <DeviceProblems {problems} />
+  <Loaded {load}>{@render children()}</Loaded>
 </Page>
 
 {#if manages}

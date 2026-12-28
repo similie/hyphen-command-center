@@ -1,15 +1,18 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { ConfigTable, UserConfigTable } from "../schema";
 import { ModelQuery } from "./model-query";
 import type { SiteConfig, SystemConfig, UserConfig, UUID } from "$lib/types";
 import { CacheKeys, createCacheKey } from "$lib/utils/cache";
 import { RedisCache } from "$lib/server/cache/redis";
+import { emailsIn } from "$lib/problems";
 
 /** The key of this install's settings in the config table. */
 export const SITE_KEY = "Similie";
 
 /** The API service reads this to know which website may use it. */
 const URL_FOR_API = "command-center-url";
+/** And this to know which device problems to put in an email. */
+const EMAILS_FOR_API = "problem-emails";
 
 export class ConfigQuery extends ModelQuery<SiteConfig> {
   constructor() {
@@ -23,7 +26,23 @@ export class ConfigQuery extends ModelQuery<SiteConfig> {
     if (config.key === SITE_KEY) {
       const day = 24 * 60 * 60;
       await RedisCache.set(URL_FOR_API, config.applicationURL, day);
+      // Nobody may look for months, and the API still has to know.
+      await RedisCache.set(EMAILS_FOR_API, emailsIn(config.problemEmails), 366 * day);
     }
+  }
+
+  /** Changes only these, also when somebody else changes another one. */
+  public async switchEmails(emails: Record<string, boolean>): Promise<SiteConfig> {
+    const [config] = await this.db
+      .update(ConfigTable)
+      .set({
+        problemEmails: sql`coalesce(${ConfigTable.problemEmails}, '{}'::jsonb) || ${JSON.stringify(emails)}::jsonb`,
+      })
+      .where(eq(ConfigTable.key, SITE_KEY))
+      .returning();
+    if (!config) throw new Error("No default config found");
+    await ConfigQuery.remember(config as SiteConfig);
+    return config as SiteConfig;
   }
 
   public async getUserConfig(userId: UUID): Promise<UserConfig> {

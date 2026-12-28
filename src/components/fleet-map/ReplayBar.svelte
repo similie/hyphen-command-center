@@ -16,8 +16,9 @@
   const hours = $derived(
     new Intl.NumberFormat($locale ?? undefined).format((STEPS - fleet.step) / 2),
   );
-  const missed = ({ online, offline }: (typeof fleet.bars)[number]) =>
-    offline ? Math.max(4, (offline / (online + offline)) * HEIGHT) : 0;
+  type Bar = (typeof fleet.bars)[number];
+  const tall = (some: number, { online, attention, offline }: Bar) =>
+    some ? Math.max(4, (some / (online + attention + offline)) * HEIGHT) : 0;
   const start = $derived(fleet.replay?.moments[0] ?? $clock);
   const moments = $derived(
     [0, 1, 2, 3, 4].map((part) =>
@@ -78,7 +79,15 @@
               : 'opacity-35'}"
           >
             {#if bar.offline}
-              <i class="rounded-[2px] bg-offline" style="height:{missed(bar)}px"
+              <i
+                class="rounded-[2px] bg-offline"
+                style="height:{tall(bar.offline, bar)}px"
+              ></i>
+            {/if}
+            {#if bar.attention}
+              <i
+                class="rounded-[2px] bg-warn"
+                style="height:{tall(bar.attention, bar)}px"
               ></i>
             {/if}
             {#if bar.online}

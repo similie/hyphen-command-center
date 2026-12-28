@@ -15,6 +15,7 @@
   import { mainReading, readingsBefore, readingsOf } from "$lib/highlights";
   import type { Fleet } from "$lib/open-fleet.svelte";
   import { isPlaced } from "$lib/places";
+  import { TITLES } from "$lib/problems";
   import { ago } from "$lib/time-zones";
   import { onMount } from "svelte";
   import { locale } from "svelte-i18n";
@@ -113,6 +114,13 @@
         })}
       </p>
     {/if}
+    {#each fleet.isNow ? fleet.problems.of(device.id) : [] as problem (problem.id)}
+      <p class="mt-1 text-[13px]/5">
+        <a class="link" href="/events?problem={problem.id}"
+          >{$_t(TITLES[problem.kind])}</a
+        >
+      </p>
+    {/each}
     {#if main}
       <p
         class="mt-3 font-medium {main.state === 'ok'

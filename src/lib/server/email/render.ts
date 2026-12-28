@@ -36,6 +36,16 @@ const factTable = (facts: NonNullable<Message["facts"]>) =>
     )
     .join("")}</table>`;
 
+const group = ({ title, about, facts, more }: NonNullable<Message["groups"]>[number]) =>
+  [
+    `<h2 style="${FONT}font-size:17px;line-height:24px;font-weight:600;color:#003245;margin:20px 0 6px">${safe(title)}</h2>`,
+    about && paragraph(about),
+    factTable(facts),
+    more && paragraph(more),
+  ]
+    .filter(Boolean)
+    .join("\n");
+
 export const toHtml = (message: Message, sender: Sender) => {
   const { subject, heading, lines = [], code, facts, advice, note } = message;
   const body = [
@@ -44,6 +54,7 @@ export const toHtml = (message: Message, sender: Sender) => {
     code &&
       `<p style="${MONO}font-size:42px;line-height:52px;letter-spacing:.12em;font-weight:500;color:#003245;margin:4px 0 18px">${safe(code)}</p>`,
     facts?.length && factTable(facts),
+    ...(message.groups ?? []).map(group),
     advice && paragraph(advice),
     message.button && button(message.button),
     `<p style="${FONT}font-size:14px;line-height:21px;color:#4d6670;margin:0">${safe(note)}</p>`,
@@ -66,13 +77,19 @@ ${body.join("\n")}
 
 const sentBy = ({ site, host }: Sender) => `Sent by ${site} at ${host}`;
 
+const listed = (facts: NonNullable<Message["facts"]>) =>
+  facts.map(([name, value]) => `${name}: ${value}`).join("\n");
+
 /** The same email for apps that show only text. */
 export const toText = (message: Message, sender: Sender) =>
   [
     message.heading,
     ...(message.lines ?? []),
     message.code,
-    message.facts?.map(([name, value]) => `${name}: ${value}`).join("\n"),
+    message.facts && listed(message.facts),
+    ...(message.groups ?? []).map(({ title, about, facts, more }) =>
+      [title, about, listed(facts), more].filter(Boolean).join("\n"),
+    ),
     message.advice,
     message.button && `${message.button.label}:\n${message.button.href}`,
     message.note,

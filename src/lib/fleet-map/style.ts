@@ -26,6 +26,7 @@ type Look = Record<
   | "ink"
   | "muted"
   | "on"
+  | "warn"
   | "offline"
   | "quiet",
   string
@@ -47,6 +48,7 @@ export const LOOKS: Record<"night" | "day", Look> = {
     ink: "#f7fafb",
     muted: "#c3d0d6",
     on: "#5fd0e6",
+    warn: "#ffcf70",
     offline: "#ff9eae",
     quiet: "#8398a3",
     ramp: [
@@ -70,6 +72,7 @@ export const LOOKS: Record<"night" | "day", Look> = {
     ink: "#12303c",
     muted: "#526b76",
     on: "#2f8b9b",
+    warn: "#8a5a12",
     offline: "#a8405a",
     quiet: "#788f98",
     ramp: [
@@ -99,6 +102,7 @@ const is = (name: string, ...values: string[]): ExpressionSpecification => [
 ];
 const state = (
   online: string,
+  attention: string,
   offline: string,
   never: string,
 ): ExpressionSpecification => [
@@ -106,9 +110,21 @@ const state = (
   ["get", "state"],
   "online",
   online,
+  "attention",
+  attention,
   "offline",
   offline,
   never,
+];
+/** On top of the others, and named first. */
+const urgent: ExpressionSpecification = [
+  "match",
+  ["get", "state"],
+  "offline",
+  2,
+  "attention",
+  1,
+  0,
 ];
 const CHOSEN: ExpressionSpecification = ["==", ["get", "chosen"], true];
 const SITE: ExpressionSpecification = ["==", ["get", "kind"], "site"];
@@ -347,13 +363,13 @@ export const layersFor = (
       source: "marks",
       filter: DEVICE,
       layout: {
-        "circle-sort-key": ["match", ["get", "state"], "offline", 1, 0],
+        "circle-sort-key": urgent,
       },
       paint: {
         "circle-radius": ["interpolate", ["linear"], ["zoom"], 4, 4, 9, 6],
-        "circle-color": state(look.on, look.offline, look.raised),
+        "circle-color": state(look.on, look.warn, look.offline, look.raised),
         "circle-stroke-width": 2,
-        "circle-stroke-color": state(look.raised, look.raised, look.quiet),
+        "circle-stroke-color": state(look.raised, look.raised, look.raised, look.quiet),
       },
     },
     {
@@ -379,12 +395,14 @@ export const layersFor = (
             "case",
             ["==", ["get", "state"], "offline"],
             words(look.offline, look.offline),
+            ["==", ["get", "state"], "attention"],
+            words(look.warn, look.warn),
             words(look.ink, look.muted),
           ],
           "pill",
           13,
         ),
-        "symbol-sort-key": ["match", ["get", "state"], "offline", 0, 1],
+        "symbol-sort-key": ["-", 0, urgent],
       },
     },
     {
@@ -393,8 +411,17 @@ export const layersFor = (
       source: "marks",
       filter: SITE,
       layout: {
-        ...label(words(look.ink, look.offline), "pill", 14),
-        "symbol-sort-key": ["match", ["get", "state"], "offline", 0, 1],
+        ...label(
+          [
+            "case",
+            ["==", ["get", "state"], "attention"],
+            words(look.ink, look.warn),
+            words(look.ink, look.offline),
+          ],
+          "pill",
+          14,
+        ),
+        "symbol-sort-key": ["-", 0, urgent],
       },
     },
     {

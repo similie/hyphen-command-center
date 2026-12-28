@@ -3,15 +3,17 @@
   import { Button } from "$components/ui";
   import DateFormat from "$components/content/DateFormat.svelte";
   import DestroyModelModal from "$components/models/destroy/DestroyModelModal.svelte";
-  import { _t, clock, DeviceModel, type IDevice } from "$lib";
+  import { _t, clock, DeviceModel, type IDevice, type IDeviceProblem } from "$lib";
   import DeviceStatus from "./DeviceStatus.svelte";
 
   let {
     device,
+    problems,
     onRemove,
     editable = true,
   }: {
     device: IDevice;
+    problems: IDeviceProblem[];
     editable?: boolean;
     onRemove: (device: IDevice) => void;
   } = $props();
@@ -41,7 +43,7 @@
       >{device.name}</a
     >
   </td>
-  <td data-label={$_t("Status")}><DeviceStatus {device} /></td>
+  <td data-label={$_t("Status")}><DeviceStatus {device} {problems} /></td>
   <td data-label={$_t("Identity")}>
     <code class="text-muted">{device.identity}</code>
   </td>

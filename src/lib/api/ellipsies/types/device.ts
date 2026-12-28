@@ -247,6 +247,54 @@ export interface IDeviceProfile extends IEntity {
   cloudFlash: boolean;
   /** The most sensors a device can hold. Empty is no limit. */
   sensorLimit?: number | null;
+  /** When something counts as a problem, where that isn't the normal limit. */
+  problems?: ProblemLimits;
+}
+
+export type ProblemKind =
+  | "offline"
+  | "battery"
+  | "no_reading"
+  | "signal"
+  | "rolled_back";
+type ProblemSwitch = { on?: boolean };
+/** Which parameter of a message holds the value, and its unit. */
+type ProblemPlace = { key?: string; unit?: string };
+export type ProblemLimits = {
+  offline?: ProblemSwitch;
+  battery?: ProblemSwitch & ProblemPlace & { below?: number; until?: number };
+  no_reading?: ProblemSwitch & { times?: number };
+  signal?: ProblemSwitch & ProblemPlace & { below?: number; minutes?: number };
+  rolled_back?: ProblemSwitch;
+};
+
+/** Something that stops a device from doing its job. Never about what it measures. */
+export interface IDeviceProblem {
+  id: string;
+  device: string;
+  kind: ProblemKind;
+  /** Which sensor, if it is about one. */
+  sensor: string;
+  detail: {
+    /** No unit means the usual scale: a percentage, or a signal of 31. */
+    value?: number;
+    below?: number;
+    unit?: string;
+    solar?: number;
+    battery?: number;
+    batteryUnit?: string;
+    name?: string;
+    readings?: string[];
+    build?: string;
+    running?: string;
+    again?: number;
+    together?: boolean;
+  };
+  startedAt: string;
+  endedAt: string | null;
+  takenBy: string | null;
+  takenName: string | null;
+  takenAt: string | null;
 }
 
 export type DeviceContentItems = {

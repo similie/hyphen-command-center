@@ -12,7 +12,7 @@ import {
 } from "$lib/types";
 import bcrypt from "bcryptjs";
 import { randomBytes, randomUUID } from "node:crypto";
-import { eq, and, gt, lte, or, ilike } from "drizzle-orm";
+import { eq, and, gt, gte, lte, or, ilike } from "drizzle-orm";
 import {
   OtpTable,
   RegistrationTable,
@@ -212,6 +212,23 @@ export class UserQuery extends ModelQuery<UserModel> {
   private readonly saltRounds = 10;
   public constructor(private userModel?: UserModel) {
     super(UserTable);
+  }
+
+  /** Everyone who looks after devices, and didn't say no to emails. */
+  public async emailsAboutDevices() {
+    const people = await this.db
+      .select({ email: UserTable.email })
+      .from(UserTable)
+      .where(
+        and(
+          eq(UserTable.active, true),
+          gte(UserTable.role, UserRoles.MANAGER),
+          eq(UserTable.optOut, false),
+          // Somebody who was invited, but never came.
+          eq(UserTable.resetPassword, false),
+        ),
+      );
+    return people.map(({ email }) => email);
   }
 
   /** The session in this request, or null when it can't be used any more. */

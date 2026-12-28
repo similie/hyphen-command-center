@@ -15,4 +15,16 @@ export class SiteConfigApi extends ApiModel<SiteConfig> {
     if (!response.ok) throw new Refused(response.status, answer?.message);
     return (Array.isArray(answer) ? answer.pop() : answer) as SiteConfig;
   }
+
+  /** Changes which device problems are emailed. Gives back all of them. */
+  public async emailProblems(changes: Record<string, boolean>) {
+    const response = await fetch("/api/v1/config/problem-emails", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(changes),
+    });
+    const answer = await response.json().catch(() => undefined);
+    if (!response.ok) throw new Refused(response.status, answer?.message);
+    return answer as Record<string, boolean>;
+  }
 }

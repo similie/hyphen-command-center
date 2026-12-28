@@ -105,13 +105,13 @@ test("a bar for every half hour, without the devices that never connected", () =
   };
   const bars = tally(devices, heard, () => 15, NOW);
   assert.equal(bars.length, STEPS);
-  assert.deepEqual(bars[0], { online: 2, offline: 0 });
-  assert.deepEqual(bars.at(-1), { online: 1, offline: 1 });
+  assert.deepEqual(bars[0], { online: 2, attention: 0, offline: 0 });
+  assert.deepEqual(bars.at(-1), { online: 1, attention: 0, offline: 1 });
   assert.equal(bars.filter(({ offline }) => offline).length, 10);
 });
 
 test("the headline is about devices", () => {
-  assert.match(say([0, 0, 0]).title.text, /All devices are online/);
+  assert.match(say([0, 0, 0]).title.text, /All devices are fine/);
   assert.deepEqual(say([0, 0, 3]).title, {
     text: "{name} is offline",
     values: { name: "C" },

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { AvatarBuilder } from "$components/input";
+  import LimitsPanel from "$components/problems/LimitsPanel.svelte";
   import { Button, Field, Panel, Switch } from "$components/ui";
   import {
     _t,
@@ -16,6 +17,7 @@
     twiceIn,
     withSettings,
   } from "$lib/profiles";
+  import { limitsFrom, limitsIn } from "$lib/problems";
   import {
     addProfileToStore,
     dropProfileFromStore,
@@ -46,6 +48,7 @@
   let cloudFlash = $state(profile?.cloudFlash ?? false);
   let sensorLimit = $state<number | null>(profile?.sensorLimit ?? null);
   let script = $state(profile?.script ?? "");
+  let limits = $state(limitsIn(profile?.problems));
   let avatar = $state<any>(profile?.avatar ?? undefined);
   let settings = $state(
     settingsOf(profile?.configSchema, profile?.defConfigSchema),
@@ -84,6 +87,7 @@
     cloudFlash,
     sensorLimit: sensorLimit || null,
     script,
+    problems: limitsFrom($state.snapshot(limits)),
     ...withSettings($state.snapshot(settings)),
     partitions: files.map(({ type, text }) => ({
       type,
@@ -107,7 +111,9 @@
   back={{ href: "/admin/devices", label: $_t("Device profiles") }}
   {values}
   {again}
-  blocked={!!twice.length || !!wrong.length}
+  blocked={!!twice.length ||
+    !!wrong.length ||
+    (limits.battery.on && limits.battery.until < limits.battery.below)}
   deleting={devices
     ? undefined
     : $_t(
@@ -199,6 +205,7 @@
     </Panel>
   {/snippet}
   {#snippet side()}
+    <LimitsPanel bind:limits />
     <Panel title={$_t("Settings asked when flashing")}>
       <div class="grid gap-4">
         {#each settings as setting, i (i)}

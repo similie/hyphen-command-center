@@ -20,6 +20,26 @@ import { bootstrap } from "$lib/server/db/bootstrap";
 RedisCache.init().catch(console.error);
 bootstrap().catch(console.error);
 
+const TRY_AGAIN = 10_000;
+/**
+ * Background work starts with the server. It used to wait for the first
+ * visitor, and an email about a silent device can't wait for one. After a power
+ * cut the database can be later than this service, so it keeps trying.
+ */
+const startWork = async (first = true) => {
+  try {
+    const config = await new ConfigQuery().getSiteConfig(SITE_KEY);
+    await ConfigQuery.remember(config);
+    JobsManager.start(config);
+  } catch (e: any) {
+    if (first) console.warn("Background work waits for the settings:", e.message);
+    setTimeout(startWork, TRY_AGAIN, false).unref();
+  }
+};
+export const init = () => {
+  startWork();
+};
+
 /** What Postgres answers when a table is older than this version. */
 const UNKNOWN_COLUMN = "42703";
 

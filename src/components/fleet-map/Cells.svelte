@@ -11,6 +11,7 @@
   const current = $derived(Math.min(at, devices.length - 1));
   const colours = {
     online: "before:bg-on",
+    attention: "before:bg-warn",
     offline: "before:bg-offline",
     new: "before:bg-border-strong",
   };

@@ -9,11 +9,28 @@
   let { fleet }: { fleet: Fleet } = $props();
   const counts = $derived(fleet.countsOf(fleet.scope));
   /** In the order of now, so the cells keep their places in the replay. */
-  const ORDER: State[] = ["online", "offline", "new"];
+  const ORDER: State[] = ["online", "attention", "offline", "new"];
   const cells = $derived(
     ORDER.flatMap((state) =>
       fleet.scope.filter((device) => fleet.stateNow(device) === state),
     ),
+  );
+  const rows = $derived(
+    [
+      {
+        label: "Offline",
+        colour: "text-offline",
+        count: counts.offline,
+        href: "/events",
+      },
+      {
+        label: "Online with a problem",
+        colour: "text-warn",
+        count: counts.attention,
+        href: "/events",
+      },
+      { label: "Never connected", colour: "text-muted", count: counts.new },
+    ].filter(({ count }) => count),
   );
 </script>
 
@@ -24,31 +41,24 @@
   <div class="p-3.5">
     <div class="mb-3 flex items-end gap-3.5">
       <p class="text-[46px]/[1.05] font-medium tracking-tight tabular-nums">
-        {counts.online}<small class="ml-1 text-lg font-normal tracking-normal text-muted"
+        {counts.online + counts.attention}<small class="ml-1 text-lg font-normal tracking-normal text-muted"
           >{$_t("of {total}", { values: { total: fleet.scope.length } })}</small
         >
       </p>
       <p class="pb-1 text-[13px]/5 text-muted">{$_t("online")}</p>
     </div>
     <Cells {fleet} devices={cells} />
-    {#if counts.offline || counts.new}
-      <dl class="mt-2 text-[13px]/5">
-        {#if counts.offline}
+    {#if rows.length}
+      <dl class="mt-2 divide-y divide-hairline text-[13px]/5">
+        {#each rows as { label, colour, count, href } (label)}
           <div class="flex justify-between py-1.5">
-            <dt class="text-offline">{$_t("Offline")}</dt>
-            <dd>{counts.offline}</dd>
+            <dt class={colour}>
+              {#if href}<a class="link" {href}>{$_t(label)}</a>
+              {:else}{$_t(label)}{/if}
+            </dt>
+            <dd>{count}</dd>
           </div>
-        {/if}
-        {#if counts.new}
-          <div
-            class="flex justify-between py-1.5 {counts.offline
-              ? 'border-t border-hairline'
-              : ''}"
-          >
-            <dt class="text-muted">{$_t("Never connected")}</dt>
-            <dd>{counts.new}</dd>
-          </div>
-        {/if}
+        {/each}
       </dl>
     {/if}
   </div>

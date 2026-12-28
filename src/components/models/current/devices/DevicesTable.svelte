@@ -18,6 +18,9 @@
     Panel,
   } from "$components/ui";
   import { onDestroy, onMount, untrack } from "svelte";
+  import { page as address } from "$app/state";
+  import { goto } from "$app/navigation";
+  import { Problems } from "$lib/open-problems.svelte";
   import DevicesTableRow from "./DevicesTableRow.svelte";
 
   let {
@@ -38,6 +41,37 @@
   let failed = $state(false);
   let devices = $state<IDevice[]>([]);
   const api = new DeviceModel();
+  const problems = new Problems();
+  /** Only the devices that have a problem now. */
+  const troubled = $derived(address.url.searchParams.has("problems"));
+
+  /** There are never many of these, so the page searches in them itself. */
+  const findTroubled = async () => {
+    await problems.load();
+    const ids = [...new Set(problems.open.map(({ device }) => device))];
+    const words = search.trim().toLowerCase();
+    const all = (await api.some(ids))
+      .filter(({ name, notes, identity }) =>
+        [name, notes, identity].some((text) =>
+          (text ?? "").toLowerCase().includes(words),
+        ),
+      )
+      .sort((a, b) => ids.indexOf(String(a.id)) - ids.indexOf(String(b.id)));
+    return [all.slice((page - 1) * limit, page * limit), all.length] as const;
+  };
+  const findAll = () =>
+    Promise.all([
+      api
+        .find(query())
+        .sort({
+          lastTouched: { direction: "DESC", nulls: "LAST" },
+          name: "ASC",
+        })
+        .limit(limit)
+        .skip((page - 1) * limit)
+        .fetch(),
+      api.count(query()),
+    ]);
 
   const query = () => {
     const contains = search.trim();
@@ -57,22 +91,11 @@
   const load = async () => {
     const mine = ++asked;
     try {
-      const [found, total] = await Promise.all([
-        api
-          .find(query())
-          .sort({
-            lastTouched: { direction: "DESC", nulls: "LAST" },
-            name: "ASC",
-          })
-          .limit(limit)
-          .skip((page - 1) * limit)
-          .fetch(),
-        api.count(query()),
-      ]);
+      const [found, total] = await (troubled ? findTroubled() : findAll());
       if (mine !== asked) return;
       devices = found;
       matches = total;
-      if (!search.trim()) count = total;
+      if (!search.trim() && !troubled) count = total;
       failed = false;
     } catch (error) {
       if (mine !== asked) return;
@@ -97,6 +120,28 @@
   onMount(() => {
     load();
     LocalSocket.instance.listen("devices", devicesUpdated);
+    // The list is still useful without them.
+    if (!troubled) {
+      problems
+        .load()
+        .catch((error) => console.error("Error reading the problems:", error));
+    }
+    return problems.follow();
+  });
+  let only = untrack(() => troubled);
+  $effect(() => {
+    if (troubled === only) return;
+    only = troubled;
+    loading = true;
+    untrack(startAgain);
+  });
+  // One more or one less, and the list isn't right any more.
+  let known = 0;
+  $effect(() => {
+    const { count } = problems;
+    if (count === known) return;
+    known = count;
+    if (untrack(() => troubled && !loading)) untrack(load);
   });
   let times = $returned;
   $effect(() => {
@@ -112,6 +157,7 @@
     if (count) count -= 1;
   };
 
+  const needing = $derived(new Set(problems.open.map(({ device }) => device)).size);
   const columns = $derived(
     ["Name", "Status", "Identity", "Last heard"]
       .map((name) => $_t(name))
@@ -121,14 +167,28 @@
 
 <div class="grid gap-5">
   {#if count !== 0}
-    <input
-      type="search"
-      class="control max-w-xl"
-      aria-label={$_t("Search devices")}
-      placeholder={$_t("Search by name, identity or notes")}
-      bind:value={search}
-      oninput={searched}
-    />
+    <div class="flex flex-wrap items-center gap-3">
+      <input
+        type="search"
+        class="control max-w-xl min-w-0 flex-1 basis-64"
+        aria-label={$_t("Search devices")}
+        placeholder={$_t("Search by name, identity or notes")}
+        bind:value={search}
+        oninput={searched}
+      />
+      <button
+        type="button"
+        aria-pressed={troubled}
+        class="flex min-h-11 items-center gap-2 rounded-full border border-hairline bg-raised px-4 text-sm font-medium whitespace-nowrap hover:border-border-strong aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-ground"
+        onclick={() =>
+          goto(troubled ? "/devices" : "/devices?problems", {
+            keepFocus: true,
+            noScroll: true,
+          })}
+        >{$_t("Needs a look")}{#if needing}<span class="tabular-nums">{needing}</span
+          >{/if}</button
+      >
+    </div>
   {/if}
 
   {#if failed}
@@ -149,6 +209,11 @@
           <EmptyState
             title={$_t("No device matches that")}
             text={$_t("Look for part of a name, an identity or a note.")}
+          />
+        {:else if troubled}
+          <EmptyState
+            title={$_t("No device problems")}
+            text={$_t("Every device that ever connected is reporting and healthy.")}
           />
         {:else}
           <EmptyState
@@ -174,7 +239,12 @@
           retry={load}
         >
           {#each devices as device (device.id)}
-            <DevicesTableRow {editable} {device} {onRemove} />
+            <DevicesTableRow
+              {editable}
+              {device}
+              {onRemove}
+              problems={problems.of(device.id)}
+            />
           {/each}
         </DataTable>
       {/if}

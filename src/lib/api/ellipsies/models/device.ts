@@ -8,6 +8,7 @@ import {
   type IDevice,
   type IDeviceCertificate,
   type IDeviceConfig,
+  type IDeviceProblem,
   type IDeviceProfile,
   type IDeviceRegistration,
   type IDeviceStream,
@@ -19,6 +20,8 @@ import {
   type Measured,
   type Replay,
 } from "../types";
+
+const MOST_IDS = 40;
 
 export class DeviceModel extends HyphenModel<IDevice> {
   constructor() {
@@ -36,6 +39,16 @@ export class DeviceModel extends HyphenModel<IDevice> {
     of: { site?: string; profile?: string; sensor?: string; device?: string } = {},
   ): Promise<LatestReading[]> {
     return this.ask<LatestReading[]>(`latest?${new URLSearchParams(of)}`);
+  }
+
+  /** These devices. In parts, because the ids are in the address. */
+  public async some(ids: string[]): Promise<IDevice[]> {
+    const parts: Promise<IDevice[]>[] = [];
+    for (let at = 0; at < ids.length; at += MOST_IDS) {
+      const or = ids.slice(at, at + MOST_IDS).map((id) => ({ id }));
+      parts.push(this.find({ or } as any).limit(MOST_IDS).fetch());
+    }
+    return (await Promise.all(parts)).flat();
   }
 
   /** Every reading of one device in the last 24 hours. */
@@ -243,6 +256,24 @@ export class HeartbeatModel extends HyphenModel<IHeartbeat> {
 export class DeviceRegistration extends HyphenModel<IDeviceRegistration> {
   constructor() {
     super("registrations");
+  }
+}
+
+/** Problems start and end by themselves. People only say who looks at them. */
+export class DeviceProblemModel extends HyphenModel<any> {
+  constructor() {
+    super("problems");
+  }
+  /** What is open now, and what ended in the last 24 hours. */
+  public recent(device?: string): Promise<IDeviceProblem[]> {
+    return this.ask(`recent${device ? `?${new URLSearchParams({ device })}` : ""}`);
+  }
+  public take = (id: string) => this.change(id, "take");
+  public release = (id: string) => this.change(id, "release");
+  /** Only an update that was rolled back needs this. */
+  public close = (id: string) => this.change(id, "close");
+  private change(id: string, what: string): Promise<IDeviceProblem> {
+    return this.ask(`${id}/${what}`, HttpMethod.POST);
   }
 }
 
