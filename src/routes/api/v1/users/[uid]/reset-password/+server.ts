@@ -18,6 +18,9 @@ export const PATCH: RequestHandler = async (event) => {
   }
 
   const query = new UserQuery(session.user);
+  if (await query.validPassword(password, session.user.uid)) {
+    throw error(400, "Please choose a different password");
+  }
   const user = await query.updatePassword(password, session.user.uid);
   // This ended every session, so this browser needs a new one.
   await query.renewSession(event, session);

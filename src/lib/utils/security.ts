@@ -9,6 +9,7 @@ export const APPLICATION_ROUTING = () => {
     },
     USERS: {
       signin: "/signin",
+      password: "/password",
       tap: "/api/v1/users/tap",
     },
     ACCOUNTS: {

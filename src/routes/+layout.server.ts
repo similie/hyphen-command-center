@@ -92,6 +92,9 @@ export const load = async (event: RequestEvent) => {
   }
 
   if (!session?.user) throw redirect(303, routing.USERS.signin);
+  if (session.user.resetPassword && path !== routing.USERS.password) {
+    throw redirect(303, routing.USERS.password);
+  }
 
   const lq = new LicenseAgreementQuery();
   const licenseAgreement = await lq.mostRecent(config!);

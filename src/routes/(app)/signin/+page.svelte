@@ -49,9 +49,6 @@
         return clear();
       }
       siteUser.set(results.user);
-      if (results.user.resetPassword) {
-        return goto("/password");
-      }
       const routeTo = page.params.routeTo || "/";
       runningRefresh = true;
       location.href = routeTo;

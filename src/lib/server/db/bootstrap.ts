@@ -1,5 +1,7 @@
 import { execSync } from "node:child_process";
-import { seed } from "./seeds"; // your custom seed function
+import { PUBLISHED_PASSWORD, seed } from "./seeds"; // your custom seed function
+import { UserTable } from "./schema";
+import { and, eq } from "drizzle-orm";
 import { db } from "./query/db.server";
 let ran = false;
 export async function bootstrap() {
@@ -29,6 +31,7 @@ export async function bootstrap() {
     }
     const count = Number(result[0]?.count ?? 0);
     if (count > 0) {
+      await warnAboutPublishedPassword();
       return;
     }
     console.log("🌱 Empty DB detected — running seed...");
@@ -37,3 +40,20 @@ export async function bootstrap() {
     console.error("❌ Bootstrap failed:", err);
   }
 }
+
+const warnAboutPublishedPassword = async () => {
+  const [user] = await db
+    .select({ username: UserTable.username })
+    .from(UserTable)
+    .where(
+      and(
+        eq(UserTable.password, PUBLISHED_PASSWORD),
+        eq(UserTable.active, true),
+      ),
+    );
+  if (user) {
+    console.warn(
+      `⚠️  ${user.username} still has the password that used to be in the README. Sign in and change it now.`,
+    );
+  }
+};
