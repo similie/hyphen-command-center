@@ -1,10 +1,10 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
   import { Button, Message } from "$components/ui";
-  import { _t, returned, siteConfig } from "$lib";
+  import { _t, preferences, returned, siteConfig } from "$lib";
   import type { Mark, WorldMap } from "$lib/fleet-map/world-map";
   import { around } from "$lib/fleet-map/view";
-  import { formatNumber, withUnit } from "$lib/highlights";
+  import { wordsFor } from "$lib/highlights";
   import type { Fleet } from "$lib/open-fleet.svelte";
   import { isPlaced } from "$lib/places";
   import { TITLES } from "$lib/problems";
@@ -68,9 +68,8 @@
   const marks = $derived(
     fleet.marks({
       reading: (reading) =>
-        withUnit(
-          formatNumber(reading.value!, reading, $locale ?? undefined),
-          reading.unit,
+        wordsFor(reading, $preferences.units, $locale ?? undefined).words(
+          reading.value!,
         ),
       offline: (count) => $_t("{count} offline", { values: { count } }),
       attention: (count) =>

@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { _t, clock } from "$lib";
+  import { _t, clock, preferences } from "$lib";
   import { LOOKS, rampOf } from "$lib/fleet-map/style";
-  import { formatNumber, withUnit } from "$lib/highlights";
+  import { wordsFor } from "$lib/highlights";
   import type { Fleet } from "$lib/open-fleet.svelte";
   import { TITLES } from "$lib/problems";
   import { isNight } from "$lib/theme";
@@ -77,8 +77,13 @@
   );
 
   const shown = $derived(fleet.shownLayer);
-  const number = (value: number) =>
-    formatNumber(value, fleet.layer!, $locale ?? undefined);
+  const { number, words } = $derived(
+    wordsFor(
+      fleet.layer ?? { unit: "", decimals: 0 },
+      $preferences.units,
+      $locale ?? undefined,
+    ),
+  );
   const gradient = $derived(
     rampOf(LOOKS[$isNight ? "night" : "day"], shown?.show === "bar")
       .map(([red, green, blue, much = 1]) => `rgb(${red} ${green} ${blue} / ${much})`)
@@ -107,7 +112,7 @@
       <span
         >{$_t("{high}, estimated between devices", {
           values: {
-            high: withUnit(number(shown.range[1]), fleet.layer.unit),
+            high: words(shown.range[1]),
           },
         })}</span
       >

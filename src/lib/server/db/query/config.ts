@@ -1,9 +1,10 @@
 import { and, eq, sql } from "drizzle-orm";
-import { ConfigTable, UserConfigTable } from "../schema";
+import { ConfigTable, UserConfigTable, UserTable } from "../schema";
 import { ModelQuery } from "./model-query";
 import type { SiteConfig, SystemConfig, UserConfig, UUID } from "$lib/types";
 import { CacheKeys, createCacheKey } from "$lib/utils/cache";
 import { RedisCache } from "$lib/server/cache/redis";
+import type { Preferences } from "$lib/preferences";
 import { emailsIn } from "$lib/problems";
 
 /** The key of this install's settings in the config table. */
@@ -51,6 +52,34 @@ export class ConfigQuery extends ModelQuery<SiteConfig> {
       .from(UserConfigTable)
       .where(eq(UserConfigTable.userId, userId));
     return userConfig.pop() as unknown as UserConfig;
+  }
+
+  /** Changes only these. Of several at once, none gets lost. */
+  public async savePreferences(
+    userId: UUID,
+    chosen: Partial<Preferences>,
+  ): Promise<Preferences> {
+    const { theme, times, units } = UserConfigTable;
+    return this.db.transaction(async (tx) => {
+      // There is no record yet for most people, so this makes others wait.
+      await tx
+        .select({ uid: UserTable.uid })
+        .from(UserTable)
+        .where(eq(UserTable.uid, userId))
+        .for("update");
+      const [changed] = await tx
+        .update(UserConfigTable)
+        .set(chosen)
+        .where(eq(UserConfigTable.userId, userId))
+        .returning({ theme, times, units });
+      const [saved = changed] = changed
+        ? []
+        : await tx
+            .insert(UserConfigTable)
+            .values({ ...chosen, userId })
+            .returning({ theme, times, units });
+      return saved as Preferences;
+    });
   }
 
   public async getSystemConfig(

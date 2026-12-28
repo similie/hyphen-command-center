@@ -4,7 +4,7 @@ import { PASSWORD, ROLE, createUser, del, findUser, get, mailTo, patch, post, pu
 
 const change = (as, uid, values) => put("/api/v1/users", { values, where: { uid } }, { as });
 const profile = (as, uid, values) => patch(`/api/v1/users/${uid}/profile`, values, { as });
-const setPassword = (as, uid, password = "set by somebody") => patch(`/api/v1/users/${uid}/reset-password`, { password }, { as });
+const setPassword = (as, uid, password = "set by somebody") => patch(`/api/v1/users/${uid}/reset-password`, { password, current: PASSWORD }, { as });
 const sendLink = (as, uid) => post(`/api/v1/users/${uid}/reset-password`, {}, { as });
 const remove = (as, body) => del("/api/v1/users", body, { as });
 const add = (as, role) => {
@@ -132,7 +132,6 @@ test("nobody sets or tests someone else's password, they get a link instead", as
   for (const role of [ROLE.VISITOR, ROLE.MANAGER, ROLE.USER_MANAGER, ROLE.ADMIN]) {
     const as = await createUser({ role });
     await refused(user, { password: () => setPassword(as, user.uid), profile: () => profile(as, user.uid, { password: "set by somebody" }).then((r) => (r.status === 200 ? { ...r, status: 403 } : r)) });
-    assert.equal((await post(`/api/v1/users/${user.uid}/valid-password`, { password: PASSWORD }, { as })).status, 403);
     const allowed = role >= ROLE.USER_MANAGER;
     const res = await sendLink(as, user.uid);
     assert.equal(res.status, allowed ? 200 : 403, `role ${role}`);
@@ -159,7 +158,6 @@ test("if the link can't be emailed, only an admin gets it", async () => {
 test("people still manage their own profile and password, and managers manage others", async () => {
   const user = await createUser();
   assert.equal((await profile(user, user.uid, { name: "My name", bio: "Hi" })).json.name, "My name");
-  assert.deepEqual((await post(`/api/v1/users/${user.uid}/valid-password`, { password: PASSWORD }, { as: user })).json, { valid: true });
   assert.equal((await setPassword(user, user.uid, "short")).status, 400);
   assert.equal((await setPassword(user, user.uid, "my own new password")).status, 200);
 

@@ -3,8 +3,8 @@
 </script>
 
 <script lang="ts">
-  import { _t } from "$lib";
-  import { formatNumber, withUnit, type Reading } from "$lib/highlights";
+  import { _t, preferences } from "$lib";
+  import { wordsFor, type Reading } from "$lib/highlights";
   import { timeIn } from "$lib/time-zones";
   import { locale } from "svelte-i18n";
   /** One value over time. Moments without a reading stay empty. */
@@ -15,6 +15,7 @@
     to,
     zone = "",
     mark,
+    asSet = false,
   }: {
     /** Oldest first. */
     points: Point[];
@@ -25,6 +26,8 @@
     zone?: string;
     /** A moment to point at. */
     mark?: number;
+    /** In the unit it was set up with. */
+    asSet?: boolean;
   } = $props();
 
   const WIDTH = 600;
@@ -62,9 +65,10 @@
   });
   const along = (line: Known[]) =>
     line.map((p) => `${x(p.at)},${y(p.value)}`).join("L");
-  const number = (value: number) =>
-    formatNumber(value, reading, $locale ?? undefined);
-  const words = (value: number) => withUnit(number(value), reading.unit);
+  // Another unit moves the scale and not the line.
+  const { number, words } = $derived(
+    wordsFor(reading, asSet ? "set" : $preferences.units, $locale ?? undefined),
+  );
   const thick = $derived(Math.max(1.5, Math.min(14, x(from + usual) * 0.7)));
 
   const hours = $derived(

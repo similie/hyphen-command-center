@@ -53,7 +53,7 @@
         ? 'text-[34px]/[1.15] tracking-tight'
         : 'text-xl'}"
     >
-      <ReadingValue reading={example.reading} />
+      <ReadingValue reading={example.reading} asSet />
     </p>
     {#if day}
       <ReadingChart
@@ -61,6 +61,7 @@
         reading={example.reading}
         from={day.from}
         to={day.to}
+        asSet
       />
     {/if}
   {:else}

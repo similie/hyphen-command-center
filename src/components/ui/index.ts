@@ -2,6 +2,7 @@ export { default as Button } from "./Button.svelte";
 export { default as Field } from "./Field.svelte";
 export { default as Panel } from "./Panel.svelte";
 export { default as Tabs } from "./Tabs.svelte";
+export { default as Choices } from "./Choices.svelte";
 export { default as DataTable } from "./DataTable.svelte";
 export { default as Switch } from "./Switch.svelte";
 export { default as Dialog } from "./Dialog.svelte";

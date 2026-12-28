@@ -32,7 +32,7 @@
   const day = (stamp: unknown) =>
     new Intl.DateTimeFormat($locale ?? undefined, {
       dateStyle: "medium",
-      timeZone: open.zone,
+      timeZone: open.shownZone,
     }).format(new Date(stamp as string));
 
   const download = async () => {

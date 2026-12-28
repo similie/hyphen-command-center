@@ -1,14 +1,11 @@
-import { UserTable, ConfigTable, LicenseAgreementTable } from "./schema";
+import { ConfigTable, LicenseAgreementTable } from "./schema";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
-import { randomBytes } from "node:crypto";
-import { toHash } from "../utils/security";
-import { FIRST_ADMIN_EMAIL } from "$lib/utils/security";
 
-const FIRST_ADMIN = "hyphenadmin";
-/** Every install used to start with this one, which is public. */
+/** Every install used to start with an admin who has this one, which is public. */
 export const PUBLISHED_PASSWORD =
   "$2a$12$FXPgiq1Zw.TtKX3iud.16ehiVhe9qK6fjT4gr9bemQvZt9RXnkfUy";
 
+/** The settings and the licence. People set the rest up on the first page. */
 export async function seed(db: PostgresJsDatabase<Record<string, never>>) {
   console.log("🌱 Seeding base data...");
 
@@ -32,41 +29,9 @@ export async function seed(db: PostgresJsDatabase<Record<string, never>>) {
         darkNav: "/similie-sm-dark.png",
         darkHeader: "/favicon.png",
       },
-      location:
-        "Avenida de Portugal, Markone, Pantai Kelapa\nDili, Timor-Leste",
-      coordinates: { lat: "-8.5486572", lng: "125.5582196" },
       googleMapsKey: "",
     },
   ]);
-
-  const password = randomBytes(15).toString("base64url");
-  await db.insert(UserTable).values([
-    {
-      uid: "301e149b-a10d-41b8-a6f6-a47a7317ab95",
-      name: "Hyphen Admin",
-      email: FIRST_ADMIN_EMAIL,
-      phone: null,
-      username: FIRST_ADMIN,
-      password: await toHash(password),
-      resetPassword: true,
-      active: true,
-      role: 5,
-      avatar: null,
-      bio: null,
-      optOut: false,
-      registered: false,
-      application: null,
-      applicationComplete: false,
-    },
-  ]);
-
-  // This is the only time it is shown.
-  console.log(`
-🔑 First sign-in
-   Username: ${FIRST_ADMIN}
-   One-time password: ${password}
-   You choose your own password after signing in.
-`);
 
   await db.insert(LicenseAgreementTable).values([
     {

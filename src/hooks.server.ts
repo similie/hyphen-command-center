@@ -3,7 +3,6 @@ import {
   createCacheKey,
   type SiteConfig,
   type SiteRoutingModel,
-  type UserConfig,
   type UUID,
 } from "$lib";
 import {
@@ -19,21 +18,25 @@ import { RedisCache } from "$lib/server/cache";
 import { JobsManager } from "$lib/server/cache/jobs";
 import { bootstrap } from "$lib/server/db/bootstrap";
 RedisCache.init().catch(console.error);
-bootstrap().catch(console.error);
 
 const TRY_AGAIN = 10_000;
 /**
- * Background work starts with the server. It used to wait for the first
+ * A new install gets its tables and settings, and background work starts with
+ * the server. It used to wait for the first
  * visitor, and an email about a silent device can't wait for one. After a power
  * cut the database can be later than this service, so it keeps trying.
  */
 const startWork = async (first = true) => {
   try {
+    await bootstrap();
     const config = await new ConfigQuery().getSiteConfig(SITE_KEY);
     await ConfigQuery.remember(config);
     JobsManager.start(config);
   } catch (e: any) {
-    if (first) console.warn("Background work waits for the settings:", e.message);
+    if (first) {
+      const { message } = e.cause ?? e;
+      console.warn("Waiting for the database, trying again:", message);
+    }
     setTimeout(startWork, TRY_AGAIN, false).unref();
   }
 };
@@ -100,18 +103,7 @@ export async function handle({ event, resolve }) {
     return null;
   };
 
-  event.locals.userConfig = async (userId: UUID) => {
-    const key = createCacheKey(CacheKeys.USER_CONFIG, userId);
-    const userConfig = await RedisCache.get<UserConfig>(key);
-    if (userConfig) {
-      return userConfig;
-    }
-    const config = await cQuery.getUserConfig(userId);
-    if (userConfig) {
-      await RedisCache.set(key, userConfig);
-    }
-    return config;
-  };
+  event.locals.userConfig = (userId: UUID) => cQuery.getUserConfig(userId);
   const srQuery = new SiteRoutingQuery();
   event.locals.publicPaths = async (
     config: SiteConfig,

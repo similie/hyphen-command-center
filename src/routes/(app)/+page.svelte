@@ -10,9 +10,17 @@
   import SiteList from "$components/fleet-map/SiteList.svelte";
   import GetStarted from "$components/models/current/devices/GetStarted.svelte";
   import { Button, Drawer, EmptyState, Message, Panel } from "$components/ui";
-  import { _t, clock, fleetCount, returned, siteUser, UserRoles } from "$lib";
+  import {
+    _t,
+    clock,
+    fleetCount,
+    preferences,
+    returned,
+    siteUser,
+    UserRoles,
+  } from "$lib";
   import { Fleet } from "$lib/open-fleet.svelte";
-  import { ownTimeZone } from "$lib/time-zones";
+  import { zoneFor } from "$lib/time-zones";
   import { onMount, untrack } from "svelte";
 
   /** Older than this, and the replay is read again. */
@@ -56,7 +64,7 @@
     if (loaded) fleetCount.set(fleet.countNow);
   });
 
-  const zone = $derived(fleet.site?.timezone ?? ownTimeZone());
+  const zone = $derived(zoneFor(fleet.site?.timezone, $preferences.times));
   const title = $derived.by(() => {
     if (!loaded) return "";
     const [first] = fleet.devices;

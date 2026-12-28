@@ -1,3 +1,4 @@
+import type { Theme, Times, Units } from "$lib/preferences";
 import type { BaseModel, UUID } from "./base-model";
 
 export interface SiteConfig extends BaseModel {
@@ -26,7 +27,9 @@ export interface SiteConfig extends BaseModel {
 export interface UserConfig extends BaseModel {
   userId: number;
   avatar: string;
-  theme: string;
+  theme: Theme | null;
+  times: Times | null;
+  units: Units | null;
   locale: string;
   localeName: string;
 }

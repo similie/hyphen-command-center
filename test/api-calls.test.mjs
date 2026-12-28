@@ -38,7 +38,7 @@ test("scripts in a page can't read the session", async () => {
   const user = await createUser();
   const token = hidden(await post("/api/v1/users/login", { identifier: user.username, password: PASSWORD }), "signing in");
   hidden(await patch(`/api/v1/users/${user.uid}/profile`, { name: "New Name" }, { as: token }), "saving a profile");
-  hidden(await patch(`/api/v1/users/${user.uid}/reset-password`, { password: "another good password" }, { as: token }), "a new password");
+  hidden(await patch(`/api/v1/users/${user.uid}/reset-password`, { password: "another good password", current: PASSWORD }, { as: token }), "a new password");
   const old = tokenFor(await createUser(), { expiresIn: "2m" });
   hidden(await get("/api/v1/users/session", { as: old }), "a session that is running out");
   for (const path of ["/about", "/about/__data.json", "/devices"]) {

@@ -1,3 +1,4 @@
+import type { Preferences } from "$lib/preferences";
 import { ApiModel } from "../base";
 import {
   isUUID,
@@ -10,6 +11,7 @@ import {
   type LoginResponse,
   type ProductsModel,
   type Registration,
+  type SiteConfig,
   type UserModel,
   type UserValidityCheck,
   type UUID,
@@ -152,10 +154,37 @@ export class UserApi extends ApiModel<UserModel> {
     return this.answer<PasswordLinkResponse>(results);
   }
 
-  async resetPassword(userUid: UUID, password: string): Promise<UserModel> {
+  /** How you see things: colours, times and units. */
+  async prefer(chosen: Partial<Preferences>) {
+    const path = this.urlSet("preferences");
+    return this.answer<Preferences>(
+      await this.patch(path, this.parseBody(chosen)),
+    );
+  }
+
+  /** The first person of a new install. */
+  async setUp(
+    values: Pick<UserModel, "name" | "email" | "username"> &
+      Pick<SiteConfig, "siteName" | "applicationURL"> & {
+        code: string;
+        password: string;
+      },
+  ) {
+    const path = this.urlSet("account/setup");
+    return this.answer<{ success: boolean }>(
+      await this.post(path, this.parseBody(values)),
+    );
+  }
+
+  /** `current` is needed, unless somebody has to choose their first one. */
+  async resetPassword(
+    userUid: UUID,
+    password: string,
+    current?: string,
+  ): Promise<UserModel> {
     const results = await this.patch(
       this.urlSet(`${userUid}/reset-password`),
-      this.parseBody({ password }),
+      this.parseBody({ password, current }),
     );
     return this.answer<UserModel>(results);
   }
@@ -172,14 +201,6 @@ export class UserApi extends ApiModel<UserModel> {
       throw new RequestError(results.status);
     }
     return results.json();
-  }
-
-  async validPassword(userUid: UUID, password: string) {
-    const results = await this.post(
-      this.urlSet(`${userUid}/valid-password`),
-      this.parseBody({ password }),
-    );
-    return results.json() as Promise<{ valid: boolean }>;
   }
 
   async valid(valid: UserValidityCheck, token?: string) {

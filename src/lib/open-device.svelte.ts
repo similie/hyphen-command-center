@@ -26,7 +26,8 @@ import { describe, isNewer } from "$lib/commands";
 import { readingsOf } from "$lib/highlights";
 import { contentOf, kindOf } from "$lib/messages";
 import { DeviceProfileStore } from "$lib/stores/deviceProfiles";
-import { zoneOf } from "$lib/time-zones";
+import { preferences } from "$lib/stores/preferences";
+import { zoneFor, zoneOf } from "$lib/time-zones";
 import type { FireHoseEvent, SocketMessage } from "$lib/types";
 import { getContext, setContext } from "svelte";
 import { fromStore } from "svelte/store";
@@ -58,6 +59,11 @@ export class OpenDevice {
   );
   public readonly zone = $derived.by(() =>
     zoneOf(this.site?.timezone, this.device.tzOffsetHours),
+  );
+  private readonly prefers = fromStore(preferences);
+  /** The zone somebody wants to read times in. `zone` is where the device is. */
+  public readonly shownZone = $derived.by(() =>
+    zoneFor(this.zone, this.prefers.current.times),
   );
   public readonly sensors = $derived.by(() => this.latest?.sensors ?? []);
   public readonly readings = $derived.by(() =>

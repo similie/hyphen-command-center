@@ -1,9 +1,9 @@
 <script lang="ts">
   import { page } from "$app/state";
   import { afterNavigate } from "$app/navigation";
-  import { PersonalProfile, UserAvatar } from "$components/user";
-  import { _t, siteUser, UserApi, UserRolesStringsNames } from "$lib";
-  import { isNight, readTheme, toggleTheme } from "$lib/theme";
+  import { UserAvatar } from "$components/user";
+  import { _t, prefer, siteUser, UserApi, UserRolesStringsNames } from "$lib";
+  import { isNight, readTheme, showTheme } from "$lib/theme";
   import { onMount } from "svelte";
 
   const user = $derived($siteUser ?? page.data.session?.user);
@@ -22,13 +22,20 @@
   );
 
   let open = $state(false);
-  let profile = $state(false);
   let box = $state<HTMLElement>();
   let button = $state<HTMLButtonElement>();
 
   onMount(readTheme);
   afterNavigate(() => (open = false));
 
+  const toggleTheme = () => {
+    const theme = $isNight ? "light" : "dark";
+    if (!user) return showTheme(theme);
+    // It shows here either way.
+    prefer({ theme }).catch((error) =>
+      console.error("Error keeping the colours:", error),
+    );
+  };
   const signOut = async () => {
     await new UserApi().logout();
     location.reload();
@@ -48,7 +55,6 @@
 <svelte:window onclick={away} onkeydown={escape} />
 
 {#if user}
-  {#if $siteUser}<PersonalProfile bind:open={profile} />{/if}
   <div
     bind:this={box}
     class="relative"
@@ -81,14 +87,7 @@
           <p class="truncate font-medium">{user.name}</p>
           <p class="text-[13px]/5 text-muted">{$_t(role ?? "")}</p>
         </div>
-        <button
-          type="button"
-          class={item}
-          onclick={() => {
-            open = false;
-            profile = true;
-          }}>{$_t("Your profile")}</button
-        >
+        <a href="/profile" class={item}>{$_t("Your account")}</a>
         <button type="button" class={item} onclick={toggleTheme}
           >{$isNight ? $_t("Use day colours") : $_t("Use night colours")}</button
         >

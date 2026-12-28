@@ -2,6 +2,7 @@ import { isPassword, UserRoles, type UserModel } from "$lib";
 import { SendJsonError } from "$lib/server";
 import {
   InvitationQuery,
+  isNewInstall,
   RegistrationQuery,
   UserQuery,
 } from "$lib/server/db/query";
@@ -37,7 +38,8 @@ export const POST: RequestHandler = async (event) => {
   const registration = invited
     ? await iq.findBySecret(body.token)
     : await rq.findReady(body?.uid);
-  if (!registration) {
+  // The first person comes in through the setup, with the code from the log.
+  if (!registration || (await isNewInstall())) {
     throw error(401, "Unauthorized");
   }
 

@@ -5,6 +5,7 @@
     _t,
     clock,
     DeviceRegistration,
+    preferences,
     siteUser,
     t,
     UserRoles,
@@ -14,7 +15,7 @@
   } from "$lib";
   import type { Problems } from "$lib/open-problems.svelte";
   import { lasted, said, tipsFor, TITLES } from "$lib/problems";
-  import { ago, offsetIn, timeIn, zoneOf } from "$lib/time-zones";
+  import { ago, offsetIn, timeIn, zoneFor } from "$lib/time-zones";
   import { locale } from "svelte-i18n";
   /** One problem: what was seen, what to try and who looks at it. */
   let {
@@ -33,7 +34,7 @@
     ($siteUser?.role ?? UserRoles.BLOCKED) >= UserRoles.MANAGER,
   );
   const mine = $derived(problem.takenBy === $siteUser?.uid);
-  const zone = $derived(zoneOf(site?.timezone));
+  const zone = $derived(zoneFor(site?.timezone, $preferences.times));
   const started = $derived(+new Date(problem.startedAt));
   const what = $derived(said(problem, $clock, $locale ?? undefined));
 

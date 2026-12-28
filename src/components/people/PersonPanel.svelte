@@ -206,8 +206,8 @@
         </p>
         <p class="text-[13px]/5 text-muted">
           {$_t(
-            "Your name and password are under Your profile, in the menu at the top.",
-          )}
+            "Your name and password have a page of their own.",
+          )} <a class="link text-ink" href="/profile">{$_t("Your account")}</a>
         </p>
       {:else if forAdmins}
         <p>

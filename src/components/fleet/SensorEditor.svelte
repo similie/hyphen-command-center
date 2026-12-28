@@ -180,7 +180,7 @@
                     </p>
                   </div>
                   {#if reading}
-                    <p class="text-sm font-medium"><ReadingValue {reading} /></p>
+                    <p class="text-sm font-medium"><ReadingValue {reading} asSet /></p>
                   {/if}
                 </li>
               {/each}

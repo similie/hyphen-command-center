@@ -4,6 +4,8 @@ import type {
   IHighlight,
   LatestReading,
 } from "$lib/api/ellipsies/types";
+import type { Units } from "./preferences.ts";
+import { inUnits } from "./units.ts";
 
 /**
  * What the messages of a device mean. Everything here follows from the
@@ -332,3 +334,15 @@ export const formatNumber = (
 /** "21.4 °C", "64%" */
 export const withUnit = (text: string, unit: string) =>
   unit === "%" ? `${text}%` : unit ? `${text} ${unit}` : text;
+
+type Measured = Pick<Reading, "unit" | "decimals">;
+/** How values of one reading are written for somebody. */
+export const wordsFor = (
+  reading: Measured,
+  units?: Units | null,
+  locale?: string,
+) => {
+  const as = inUnits(reading, units);
+  const number = (value: number) => formatNumber(as.of(value), as, locale);
+  return { number, words: (value: number) => withUnit(number(value), as.unit) };
+};

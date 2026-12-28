@@ -26,7 +26,7 @@ const everyEmail = async () => {
   const guest = await createUser({ role: ROLE.GUEST });
   assert.equal((await put("/api/v1/users", { values: { role: ROLE.VISITOR }, where: { uid: guest.uid } }, { as: admin })).status, 200);
   const careful = await createUser();
-  assert.equal((await patch(`/api/v1/users/${careful.uid}/reset-password`, { password: NEW }, { as: careful })).status, 200);
+  assert.equal((await patch(`/api/v1/users/${careful.uid}/reset-password`, { password: NEW, current: PASSWORD }, { as: careful })).status, 200);
   const first = async (address) => (await mailTo(address))[0];
   return {
     invitation: await first(invited.email),
@@ -60,7 +60,7 @@ test("every email is tables and inline styles, without images or passwords", asy
 test("someone hears about it when their password changes", async () => {
   await setConfig({ two_factor_auth: false });
   const user = await createUser();
-  assert.equal((await patch(`/api/v1/users/${user.uid}/reset-password`, { password: NEW }, { as: user })).status, 200);
+  assert.equal((await patch(`/api/v1/users/${user.uid}/reset-password`, { password: NEW, current: PASSWORD }, { as: user })).status, 200);
   const [mail] = await mailTo(user.email);
   assert.equal(mail?.subject, "Your password was changed");
   assert.match(mail.body, /\d{1,2} \w+ 20\d\d at \d\d:\d\d UTC/);
@@ -93,7 +93,7 @@ test("'It wasn't me' shuts everyone out and starts a reset", async () => {
   await setConfig({ two_factor_auth: false });
   const user = await createUser();
   const thief = (await signIn(user)).cookies;
-  const changed = await patch(`/api/v1/users/${user.uid}/reset-password`, { password: NEW }, { cookies: thief });
+  const changed = await patch(`/api/v1/users/${user.uid}/reset-password`, { password: NEW, current: PASSWORD }, { cookies: thief });
   const [mail] = await mailTo(user.email);
   const [, token] = mail.body.match(NOT_ME);
   assert.equal((await get("/about", { cookies: changed.cookies })).status, 200);
@@ -123,7 +123,7 @@ test("'It wasn't me' takes nothing else", async () => {
   const [reset] = await tokensOf(user, "password");
   for (const token of [reset.token, "nothing", "", null, true, { like: "" }, [reset.token]]) assert.equal((await notMe(token)).status, 400, JSON.stringify(token));
 
-  assert.equal((await patch(`/api/v1/users/${user.uid}/reset-password`, { password: NEW }, { as: user })).status, 200);
+  assert.equal((await patch(`/api/v1/users/${user.uid}/reset-password`, { password: NEW, current: PASSWORD }, { as: user })).status, 200);
   await mailTo(user.email, { count: 2 });
   const [old] = await tokensOf(user, "not-me");
   await sql`update verification_token set created_at = now() - interval '8 days' where token = ${old.token}`;

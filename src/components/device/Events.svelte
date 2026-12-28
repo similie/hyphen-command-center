@@ -98,16 +98,16 @@
   });
   const moment = (at: number) =>
     new Intl.DateTimeFormat($locale ?? undefined, {
-      timeZone: open.zone,
+      timeZone: open.shownZone,
       dateStyle: "medium",
       timeStyle: "medium",
     }).format(at);
   /** The day too, once it isn't today. */
   const short = (at: number) =>
     Date.now() - at < 12 * 3_600_000
-      ? timeIn(open.zone, at, $locale ?? undefined, true)
+      ? timeIn(open.shownZone, at, $locale ?? undefined, true)
       : new Intl.DateTimeFormat($locale ?? undefined, {
-          timeZone: open.zone,
+          timeZone: open.shownZone,
           month: "short",
           day: "numeric",
           hour: "2-digit",
@@ -131,7 +131,7 @@
           <tr>
             <th scope="col"
               >{$_t("Time, {zone}", {
-                values: { zone: offsetIn(open.zone, Date.now()) },
+                values: { zone: offsetIn(open.shownZone, Date.now()) },
               })}</th
             >
             <th scope="col">{$_t("Topic")}</th>

@@ -7,7 +7,7 @@ import {
   DeviceProfile,
   UserRoles,
 } from "$lib";
-import { countWaiting, UserQuery } from "$lib/server/db/query";
+import { countWaiting, isNewInstall, UserQuery } from "$lib/server/db/query";
 import { redirect } from "@sveltejs/kit";
 import type { RequestEvent, ServerLoadEvent } from "@sveltejs/kit";
 import { roleFor } from "$lib/navigation";
@@ -17,6 +17,7 @@ import { LicenseAgreementQuery } from "$lib/server";
 const unrestrictedPaths: RegExp[] = [
   /^\/error/,
   /^\/signin/,
+  /^\/setup$/,
   /^\/api\/v1\/users\/account/,
   /^\/api\/v1\/users\/login/,
   /^\/api\/v1\/users\/logout/,
@@ -76,6 +77,9 @@ export const load = async (event: ServerLoadEvent) => {
     // Nothing on any page works without them, so say so instead.
     throw new Error("The site settings could not be read");
   }
+  if (path !== routing.USERS.setup && (await isNewInstall())) {
+    throw redirect(303, routing.USERS.setup);
+  }
   const forStrangers = { ...settings, mapSource: undefined };
   if (path === routing.USERS.tap) {
     return { config: forStrangers, session: null };
@@ -92,6 +96,9 @@ export const load = async (event: ServerLoadEvent) => {
   if (!session?.user) throw redirect(303, routing.USERS.signin);
   if (session.user.resetPassword && path !== routing.USERS.password) {
     throw redirect(303, routing.USERS.password);
+  }
+  if (!session.user.resetPassword && path === routing.USERS.password) {
+    throw redirect(303, routing.USERS.profile);
   }
 
   const lq = new LicenseAgreementQuery();

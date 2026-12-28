@@ -2,7 +2,6 @@ import type { UUID } from "$lib/types";
 
 export enum CacheKeys {
   SITE_CONFIG = "siteConfig:",
-  USER_CONFIG = "userConfig:",
   PUBLIC_ROUTES = "publicRoutes:",
 }
 

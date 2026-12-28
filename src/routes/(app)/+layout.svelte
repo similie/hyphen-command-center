@@ -6,11 +6,11 @@
   import { NotForThem } from "$components/shell";
   import { Primary } from "$layouts";
   import {
+    adoptPreferences,
     outage,
     seenAs,
     siteUser,
     t,
-    userConfig,
     viewAs,
     watchConnection,
   } from "$lib";
@@ -29,14 +29,13 @@
   $effect(() => siteUser.set(seen));
   $effect(() => {
     const data = page.data;
-    if (data?.userConfig && !$userConfig) {
-      userConfig.set(data.userConfig);
-    }
     if (data.profiles && data.profiles.length > 0) {
       DeviceProfileStore.set(data.profiles);
     }
   });
 
+  // Once: from here on this page knows better than what it was opened with.
+  onMount(() => adoptPreferences(page.data?.userConfig));
   onMount(watchConnection);
   // The browser would show its own page, and what is here would be gone.
   beforeNavigate(({ cancel, willUnload }) => {

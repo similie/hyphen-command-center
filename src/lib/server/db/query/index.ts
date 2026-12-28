@@ -3,6 +3,7 @@ export * from "./user";
 export * from "./invitation";
 export * from "./people";
 export * from "./config";
+export * from "./setup";
 export * from "./otp";
 export * from "./mail";
 export * from "./document";

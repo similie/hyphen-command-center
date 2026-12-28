@@ -1,4 +1,3 @@
-export { default as Body } from "./body.svelte";
 export { default as Primary } from "./primary.svelte";
 export { default as CardGrid } from "./CardGrid.svelte";
 export { default as BodyContainer } from "./BodyContainer.svelte";

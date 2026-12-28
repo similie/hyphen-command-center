@@ -10,7 +10,7 @@
     withoutMeaning,
   } from "$lib/highlights";
   import { openDevice } from "$lib/open-device.svelte";
-  import { ago } from "$lib/time-zones";
+  import { ago, offsetIn } from "$lib/time-zones";
   import { onMount } from "svelte";
   import { locale } from "svelte-i18n";
   /** The highlights of this device, and one of them over 24 hours. */
@@ -148,8 +148,15 @@
             {reading}
             from={open.day.from}
             to={open.day.to}
-            zone={open.zone}
+            zone={open.shownZone}
           />
+          {#if open.shownZone !== open.zone}
+            <p class="mt-1 text-[13px]/5 text-muted">
+              {$_t("Times are {zone}, not those of the device.", {
+                values: { zone: offsetIn(open.shownZone, $clock) },
+              })}
+            </p>
+          {/if}
           {#if !points.some(({ value }) => value !== null)}
             <p class="text-muted">{$_t("Nothing in the last 24 hours.")}</p>
           {/if}

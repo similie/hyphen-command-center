@@ -1,11 +1,16 @@
 import { isPassword } from "$lib";
 import { readBody, siteUrl } from "$lib/server";
 import { UserQuery } from "$lib/server/db/query";
+import { countTry, uncountTry } from "$lib/server/utils/tries";
 import { error, type RequestHandler, json } from "@sveltejs/kit";
 
-/** Changes your own password. */
+/**
+ * Changes your own password. It takes the current one too, so that somebody
+ * who finds your computer open can't. Someone who has to choose their first
+ * one just typed it.
+ */
 export const PATCH: RequestHandler = async (event) => {
-  const { password } = (await readBody(event)) ?? {};
+  const { password, current } = (await readBody(event)) ?? {};
   const session = await event.locals.auth();
   if (!session) {
     throw error(401, "Unauthorized");
@@ -18,6 +23,16 @@ export const PATCH: RequestHandler = async (event) => {
   }
 
   const query = new UserQuery();
+  if (!session.user.resetPassword) {
+    const { uid } = session.user;
+    if (await countTry(event, "sign-in", uid)) {
+      throw error(429, "Too many tries. Please wait 15 minutes");
+    }
+    if (!(await query.validPassword(current, uid))) {
+      throw error(400, "That isn't your current password");
+    }
+    await uncountTry(event, "sign-in", uid);
+  }
   if (await query.validPassword(password, session.user.uid)) {
     throw error(400, "Please choose a different password");
   }

@@ -1,3 +1,5 @@
+import type { Times } from "./preferences";
+
 /** Every time zone the browser knows, by region. */
 export const timeZones = (also?: string) => {
   const known = Intl.supportedValuesOf("timeZone");
@@ -15,6 +17,17 @@ export const timeZones = (also?: string) => {
 export const ownTimeZone = () =>
   Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
 
+/**
+ * The zone to show a time in, for something at a place. Without a place, as in
+ * a list with devices everywhere, somebody's own time is the only one that fits.
+ */
+export const zoneFor = (place: string | undefined, times?: Times | null) =>
+  times === "utc"
+    ? "UTC"
+    : times === "mine" || !place
+      ? ownTimeZone()
+      : place;
+
 export const timeIn = (
   timeZone: string,
   at: number,
@@ -29,11 +42,13 @@ export const timeIn = (
     hourCycle: "h23",
   }).format(at);
 
-/** "GMT+5:45" */
+/** "GMT+5:45", or "UTC" */
 export const offsetIn = (timeZone: string, at: number) =>
-  new Intl.DateTimeFormat("en", { timeZone, timeZoneName: "shortOffset" })
-    .formatToParts(at)
-    .find(({ type }) => type === "timeZoneName")?.value ?? "";
+  timeZone === "UTC"
+    ? timeZone
+    : (new Intl.DateTimeFormat("en", { timeZone, timeZoneName: "shortOffset" })
+        .formatToParts(at)
+        .find(({ type }) => type === "timeZoneName")?.value ?? "");
 
 /** Where a device is: the zone of its site, or else its own clock. */
 export const zoneOf = (site?: string, hours?: number | null) => {

@@ -114,7 +114,6 @@
     { name: "Sign-in code", href: "/account/otp" },
     { name: "Create an account", href: "/account" },
     { name: "Forgotten password", href: "/account/forgot-password" },
-    { name: "New password", href: "/password" },
     {
       name: "A link that ran out",
       href: "/account/forgot-password/an-old-link",

@@ -1,44 +1,36 @@
 import { execSync } from "node:child_process";
-import { PUBLISHED_PASSWORD, seed } from "./seeds"; // your custom seed function
-import { UserTable } from "./schema";
+import { PUBLISHED_PASSWORD, seed } from "./seeds";
+import { ConfigTable, UserTable } from "./schema";
 import { and, eq } from "drizzle-orm";
 import { db } from "./query/db.server";
-let ran = false;
-export async function bootstrap() {
-  if (ran) {
-    return;
-  }
-  ran = true;
-  console.log("🚀 Running DB bootstrap...");
-  try {
-    // 1️⃣ Run migrations (safe & idempotent)
-    // 2️⃣ Run seeding logic if needed
-    let result;
-    try {
-      result = await db.execute(`SELECT COUNT(*) FROM "user";`);
-      if (!result || !Array.isArray(result)) {
-        execSync("npm run migrate", { stdio: "inherit" });
-      }
-      //   throw new Error("Failed to query user table for seeding check.");
-    } catch (err) {
-      console.log("User table does not exist, running migrations...");
-      execSync("npm run migrate", { stdio: "inherit" });
-      result = await db.execute(`SELECT COUNT(*) FROM "user";`);
-    }
+import { isNewInstall, newSetupCode } from "./query/setup";
 
-    if (!result || !Array.isArray(result)) {
-      return;
-    }
-    const count = Number(result[0]?.count ?? 0);
-    if (count > 0) {
-      await warnAboutPublishedPassword();
-      return;
-    }
-    console.log("🌱 Empty DB detected — running seed...");
-    await seed(db);
-  } catch (err) {
-    console.error("❌ Bootstrap failed:", err);
+/** What Postgres answers when a table isn't there. */
+const UNKNOWN_TABLE = "42P01";
+
+const hasSettings = async () => (await db.$count(ConfigTable)) > 0;
+
+/**
+ * Gets a new install ready: its tables, its settings, and the code its first
+ * person needs. Fails when the database can't be reached yet, and can then be
+ * tried again. It does nothing to an install that has people.
+ */
+export async function bootstrap() {
+  let ready: boolean;
+  try {
+    ready = await hasSettings();
+  } catch (e: any) {
+    if ((e.cause ?? e).code !== UNKNOWN_TABLE) throw e;
+    console.log("A new database. Making the tables.");
+    execSync("npm run migrate", { stdio: "inherit" });
+    ready = await hasSettings();
   }
+  if (!ready) await seed(db);
+  if (!(await isNewInstall())) return warnAboutPublishedPassword();
+  console.log(`
+🔑 Nobody is here yet. Open this install in a browser to become its admin.
+   Setup code: ${newSetupCode()}
+`);
 }
 
 const warnAboutPublishedPassword = async () => {

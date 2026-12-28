@@ -27,6 +27,9 @@ export const UserConfigTable = pgTable("user_config", {
     .notNull()
     .default("en-US"),
   localeName: varchar("local_name", { length: 8 }).notNull().default("en"),
+  /** How someone sees things. What can be in them is in lib/preferences.ts. */
+  times: varchar("times", { length: 8 }),
+  units: varchar("units", { length: 8 }),
   created_at: timestamp("created_at").notNull().defaultNow(),
   updated_at: timestamp("updated_at")
     .notNull()

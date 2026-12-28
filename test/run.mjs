@@ -148,6 +148,16 @@ try {
   await until("The first records", async () => (await sql`select count(*)::int as n from ${sql("license_agreements")}`)[0].n > 0).catch((e) => {
     throw new Error(`${e.message}\n${log.slice(-40).join("")}`);
   });
+
+  // Somebody sets it up, as on a real install, and leaves again: every test
+  // makes the people it needs.
+  const setupCode = () => log.join("").match(/Setup code: (\S+)/)?.[1];
+  await until("The setup", setupCode);
+  const admin = { name: "First Admin", email: "first@example.test", username: "first.admin", password: "only for this test", siteName: "Hyphen", applicationURL: "http://localhost:5173" };
+  const done = await fetch(`${url}/api/v1/users/account/setup`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...admin, code: setupCode() }) });
+  if (!done.ok) throw new Error(`The setup failed: ${await done.text()}`);
+  await sql`delete from verification_token`;
+  await sql`delete from "user"`;
   await sql.end();
 
   const stack = { app: url, api, database, redis, mailbox: mailbox.url, secret };

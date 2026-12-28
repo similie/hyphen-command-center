@@ -10,3 +10,4 @@ export * from "./clock";
 export * from "./connection";
 export * from "./fleet";
 export * from "./view-as";
+export * from "./preferences";

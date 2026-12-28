@@ -294,7 +294,7 @@
                   </div>
                   <div class="min-w-0">
                     {#if one && reading}
-                      <p class="font-medium"><ReadingValue {reading} /></p>
+                      <p class="font-medium"><ReadingValue {reading} asSet /></p>
                       <p class="text-[13px]/5 text-muted">{one.device.name}</p>
                     {:else}
                       <p class="text-muted">{$_t("Nothing sent yet")}</p>

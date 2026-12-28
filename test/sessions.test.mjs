@@ -82,7 +82,7 @@ test("changing something else signs nobody out", async () => {
 test("changing your password keeps this browser and signs out the others", async () => {
   const user = await createUser({ role: ROLE.MANAGER });
   const [here, elsewhere] = [await signIn(user), await signIn(user)];
-  const res = await patch(`/api/v1/users/${user.uid}/reset-password`, { password: "another long password" }, { cookies: { e_ses_val: here } });
+  const res = await patch(`/api/v1/users/${user.uid}/reset-password`, { password: "another long password", current: PASSWORD }, { cookies: { e_ses_val: here } });
   assert.equal(res.status, 200, res.text);
   assert.deepEqual(await accepted(user, res.cookies.e_ses_val), YES);
   for (const token of [here, elsewhere]) assert.deepEqual(await accepted(user, token), NO);
@@ -177,7 +177,7 @@ test("a request that was still arriving when the sessions ended changes nothing"
   for (const [method, path, body] of [
     ["PUT", () => "/api/v1/users", (u) => ({ values: { name: "Held" }, where: { uid: u.uid } })],
     ["PATCH", (u) => `/api/v1/users/${u.uid}/profile`, () => ({ name: "Held" })],
-    ["PATCH", (u) => `/api/v1/users/${u.uid}/reset-password`, () => ({ password: "the thief's own password" })],
+    ["PATCH", (u) => `/api/v1/users/${u.uid}/reset-password`, () => ({ password: "the thief's own password", current: PASSWORD })],
     ["POST", () => "/api/v1/users", () => ({ name: "Held", username: email, email, role: ROLE.ADMIN })],
     ["PUT", () => "/api/v1/config/site", () => ({ values: { siteDescription: "Held" }, where: { id } })],
   ]) {
@@ -209,7 +209,7 @@ test("a copied session can't outlive a new password by renewing itself", async (
       return token;
     });
     await new Promise((r) => setTimeout(r, 60));
-    const res = await patch(`/api/v1/users/${user.uid}/reset-password`, { password: `password number ${round}` }, { as: owner });
+    const res = await patch(`/api/v1/users/${user.uid}/reset-password`, { password: `password number ${round}`, current: round ? `password number ${round - 1}` : PASSWORD }, { as: owner });
     assert.equal(res.status, 200, res.text);
     await new Promise((r) => setTimeout(r, 60));
     stop = true;

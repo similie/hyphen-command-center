@@ -144,7 +144,7 @@ test("changing your password or profile keeps a session that passed the code", a
   const { cookies } = await withCode(user);
   const renamed = await patch(`/api/v1/users/${user.uid}/profile`, { name: "New" }, { cookies });
   assert.deepEqual(await works(user, renamed.cookies.e_ses_val), [200, 200]);
-  const changed = await patch(`/api/v1/users/${user.uid}/reset-password`, { password: "another long password" }, { cookies });
+  const changed = await patch(`/api/v1/users/${user.uid}/reset-password`, { password: "another long password", current: PASSWORD }, { cookies });
   assert.deepEqual(await works(user, changed.cookies.e_ses_val), [200, 200]);
 });
 
@@ -254,7 +254,7 @@ test("codes, sign-ups and reset links are limited too", async () => {
   await fill("sign-up", "account", busy, 5);
   assert.equal((await start(busy)).status, 429);
   await fill("sign-in", "account", other.uid, 20);
-  assert.equal((await post(`/api/v1/users/${other.uid}/valid-password`, { password: PASSWORD }, { as: other })).status, 429);
+  assert.equal((await patch(`/api/v1/users/${other.uid}/reset-password`, { password: "another long password", current: PASSWORD }, { as: other })).status, 429);
 });
 
 test("a counter always runs out", async () => {

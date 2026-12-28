@@ -8,11 +8,14 @@
     clock,
     fleetQuiet,
     outage,
+    preferences,
     returned,
     sessionEnded,
     t,
   } from "$lib";
+  import { timeIn, zoneFor } from "$lib/time-zones";
   import { untrack } from "svelte";
+  import { locale } from "svelte-i18n";
   /** What is true of the whole app right now, most important first. */
 
   const SLOW_AFTER = 10_000;
@@ -26,7 +29,7 @@
     trying = false;
   };
   const time = (at: number) =>
-    new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    timeIn(zoneFor(undefined, $preferences.times), at, $locale ?? undefined);
 
   let times = $returned;
   $effect(() => {

@@ -262,16 +262,20 @@ services:
 
 When the SvelteKit container starts for the first time:
 
-1.  Drizzle ORM automatically runs migrations
-2.  The seed script creates a default configuration and one admin
-3.  The server log shows that admin's username and a one-time password, once:
+1.  Drizzle ORM automatically makes the tables
+2.  The seed script adds the default settings, and nobody who can sign in
+3.  The server log shows a setup code:
 
 ```bash
-docker compose logs hyphen | grep -A 4 "First sign-in"
+docker compose logs hyphen | grep "Setup code"
 ```
 
-You choose your own password after signing in. The password is stored as a bcrypt hash.
-You can modify the seed script in src/lib/server/db/seed.ts to fit your environment.
+Open the install in a browser. As long as nobody is there, every page leads to
+the setup. Fill in the code, your name, email, username and password, and the
+name and address of the install. You are its admin then, and the setup is closed
+for good. There is a new code every time the server starts, so use the last one.
+
+An install that already has people never shows the setup.
 
 ## 🧩 Developer Setup (Local)
 

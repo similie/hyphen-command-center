@@ -1,12 +1,13 @@
 <script lang="ts">
   type Fmt = "datetime" | "date" | "time" | "relative" | "iso";
   type Style = "full" | "long" | "medium" | "short";
-  import { _t } from "$lib";
+  import { _t, preferences } from "$lib";
+  import { zoneFor } from "$lib/time-zones";
   let {
     stamp, // string | number | Date
     format = "datetime" as Fmt,
     locale = undefined as string | string[] | undefined,
-    timeZone = undefined as string | undefined,
+    timeZone: place = undefined as string | undefined,
     dateStyle = "medium" as Style,
     timeStyle = "short" as Style,
     class: className = "",
@@ -66,6 +67,7 @@
     return "";
   }
 
+  const timeZone = $derived(zoneFor(place, $preferences.times));
   const dateObj = $derived(parseStamp(stamp));
   const human = $derived(() => {
     if (!dateObj) return "";
@@ -80,7 +82,11 @@
           ? { timeStyle, timeZone }
           : { dateStyle, timeStyle, timeZone });
 
-    return new Intl.DateTimeFormat(locale ?? undefined, opts).format(dateObj);
+    const text = new Intl.DateTimeFormat(locale ?? undefined, opts).format(dateObj);
+    // Anyone would take it for their own time.
+    return timeZone === "UTC" && !customOptions && format !== "date"
+      ? `${text} UTC`
+      : text;
   });
 </script>
 
