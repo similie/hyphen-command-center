@@ -28,7 +28,7 @@
     },
     {
       title: "Say what it measures",
-      help: "Add its sensors. Their readings are already described.",
+      help: "Add its sensors. Highlights then say what their values mean.",
       done: sensors > 0,
       label: "Add sensors",
       href: `${at}?open=integrations`,

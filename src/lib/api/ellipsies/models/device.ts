@@ -13,6 +13,7 @@ import {
   type IHeartbeat,
   type ISourceRepository,
   type ISensorWithKey,
+  type LatestReading,
   HttpMethod,
 } from "../types";
 
@@ -25,6 +26,13 @@ export class DeviceModel extends HyphenModel<IDevice> {
     const thisUrl = this.formatUrl(`statistics`);
     const statics = await this.connect<DeviceStatistics>(thisUrl);
     return statics;
+  }
+
+  /** The last reading of every device, or of those in one place. */
+  public latest(
+    of: { site?: string; profile?: string; sensor?: string; device?: string } = {},
+  ): Promise<LatestReading[]> {
+    return this.ask<LatestReading[]>(`latest?${new URLSearchParams(of)}`);
   }
 
   public async deviceDetails(device: IDevice): Promise<DeviceContentItems> {

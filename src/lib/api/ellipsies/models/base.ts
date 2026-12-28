@@ -9,6 +9,16 @@ import {
   type IQueryOrPartial,
 } from "@similie/model-connect-entities";
 
+/** The API said no. `message` says why, when it knows. */
+export class Refused extends Error {
+  constructor(
+    public readonly status: number,
+    message?: string,
+  ) {
+    super(message ?? "");
+  }
+}
+
 export class HyphenModel<t extends IEntity> extends Model<t> {
   private readonly userApi: UserApi | null = null;
   private static maintainCounter: number = 0;
@@ -101,6 +111,29 @@ export class HyphenModel<t extends IEntity> extends Model<t> {
   public override find(query?: IQueryOrPartial<t>): QueryDecorators<t> {
     this.maintain();
     return super.find(query) as QueryDecorators<t>;
+  }
+
+  /** Like connect, but a refusal keeps its reason. */
+  protected async ask<v = any>(
+    path: string,
+    method: HttpMethod = HttpMethod.GET,
+    body: any = {},
+  ): Promise<v> {
+    const url = this.formatUrl(path);
+    const results = await this.connectRaw(url, method, body);
+    const answer = await results.json().catch(() => undefined);
+    if (results.ok) return answer;
+    throw new Refused(results.status, answer?.message);
+  }
+
+  /** Saves one record: a new one, or the fields that changed. */
+  public async put(id: string | undefined, values: Partial<t>): Promise<t> {
+    return id
+      ? this.ask<t>(id, HttpMethod.PUT, values)
+      : this.ask<t>("", HttpMethod.POST, values);
+  }
+  public async remove(id: string): Promise<void> {
+    await this.ask(id, HttpMethod.DELETE);
   }
 
   protected async connect<v = any>(

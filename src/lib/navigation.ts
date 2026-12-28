@@ -13,10 +13,15 @@ export const NAVIGATION: NavLink[] = [
   { href: "/", label: "Fleet", role: UserRoles.GUEST },
   { href: "/devices", label: "Devices", role: UserRoles.USER },
   { href: "/admin/events", label: "Events", role: UserRoles.USER_MANAGER },
+  { href: "/sites", label: "Sites", role: UserRoles.USER },
   {
-    href: "/admin/devices/sensors",
+    href: "/sensors",
     label: "Sensors",
-    role: UserRoles.USER_MANAGER,
+    role: UserRoles.USER,
+    tabs: [
+      { href: "/sensors", label: "Sensors" },
+      { href: "/highlights", label: "Highlights" },
+    ],
   },
   {
     href: "/admin/devices",
@@ -44,17 +49,18 @@ export const NAVIGATION: NavLink[] = [
 
 const owns = (link: NavLink, path: string) =>
   link.href === path || !!link.tabs?.some((tab) => tab.href === path);
+const isInside = ({ href, tabs = [] }: NavLink, path: string) =>
+  [href, ...tabs.map((tab) => tab.href)].some(
+    (start) => start !== "/" && path.startsWith(`${start}/`),
+  );
 
 /** The link to show as current. A device's page belongs to Devices. */
 export const currentLink = (path: string) =>
   NAVIGATION.find((link) => owns(link, path)) ??
-  NAVIGATION.find(
-    (link) => link.href !== "/" && path.startsWith(`${link.href}/`),
-  );
+  NAVIGATION.find((link) => isInside(link, path));
 
 export const linksFor = (role?: UserRoles) =>
   NAVIGATION.filter((link) => (role ?? UserRoles.BLOCKED) >= link.role);
 
-/** The role a page needs, if it is in the navigation. */
-export const roleFor = (path: string) =>
-  NAVIGATION.find((link) => owns(link, path))?.role;
+/** The role a page needs, if it is in the navigation or belongs to a page that is. */
+export const roleFor = (path: string) => currentLink(path)?.role;

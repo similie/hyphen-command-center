@@ -1,0 +1,279 @@
+import type {
+  HighlightDisplay,
+  HighlightSource,
+  IHighlight,
+  LatestReading,
+} from "$lib/api/ellipsies/types";
+
+/**
+ * What the messages of a device mean. Everything here follows from the
+ * highlights people set up: a value that none of them points at is left out.
+ * Values are converted for showing only.
+ */
+export type Reading = {
+  /** The same for the same value of the same device, every time. */
+  id: string;
+  highlight: string;
+  label: string;
+  unit: string;
+  decimals: number;
+  show: HighlightDisplay;
+  /** Where in the message it was found. */
+  parameter: string;
+  /** The sensor it comes from. Empty when it comes from the profile. */
+  sensorKey?: string;
+  raw?: unknown;
+  value: number | null;
+  /**
+   * "none": the sensor gave no reading. "missing": it isn't in this message.
+   * "shared": two sensors send it under one name, so nobody can tell whose it is.
+   */
+  state: "ok" | "none" | "missing" | "shared";
+};
+
+/** The setting key for values that come from the profile, as in the API. */
+export const FROM_PROFILE = "*";
+/** What HyphenOS sends when a sensor is silent. Only a suggestion in the form. */
+export const USUAL_NO_READING = "-9999";
+
+type Values = Map<string, unknown>;
+
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  !!value && typeof value === "object" && !Array.isArray(value);
+
+const collect = (value: unknown, path: string, into: Values) => {
+  if (isObject(value) || Array.isArray(value)) {
+    for (const [key, item] of Object.entries(value))
+      collect(item, path ? `${path}.${key}` : key, into);
+  } else if (path && !into.has(path)) into.set(path, value);
+};
+
+/**
+ * The values in a message by name. Readings can be in "payload", "payload-1"
+ * and so on; those go by their own name. Anything else goes by its path, so
+ * `{ "air": { "temp": 21 } }` has "air.temp".
+ */
+export const valuesIn = (content: unknown): Values => {
+  const values: Values = new Map();
+  if (!isObject(content)) return values;
+  const groups = Object.keys(content).filter(
+    (key) => /^payload(-\d+)?$/.test(key) && isObject(content[key]),
+  );
+  for (const key of groups) collect(content[key], "", values);
+  // The rest is about the message when the readings have a place of their own.
+  if (!groups.length) collect(content, "", values);
+  return values;
+};
+
+const asNumber = (value: unknown) => {
+  if (typeof value === "number") return value;
+  if (typeof value !== "string" || !value.trim()) return NaN;
+  return Number(value);
+};
+
+/** The parameters someone can choose from: the ones that hold a number. */
+export const parametersIn = (content: unknown) =>
+  [...valuesIn(content)]
+    .filter(([, value]) => value === null || Number.isFinite(asNumber(value)))
+    .map(([key]) => key);
+
+/** Undefined when the sensor gave no reading. */
+export const readNumber = (
+  raw: unknown,
+  { noReading = [] }: Pick<HighlightSource, "noReading">,
+) => {
+  const value = asNumber(raw);
+  const silent = noReading.some((none) =>
+    typeof none === "number" ? none === value : none === raw,
+  );
+  return silent || !Number.isFinite(value) ? undefined : value;
+};
+
+/**
+ * One device can have several of the same sensor. HyphenOS then puts the
+ * number of the sensor behind the name: "vwc_1" for "soil_moisture:1", and
+ * "dist_0" for a sensor that only has a pin. A name that is in the message as
+ * it was typed always works, so other firmware doesn't need to do this.
+ */
+const namesFor = (key: string, sensorKey: string, siblings: string[]) => {
+  const number = sensorKey.split(":")[1];
+  const others = siblings.filter((other) => other !== sensorKey);
+  const zeroIsTaken = others.some((other) => other.split(":")[1] === "0");
+  return [
+    ...(number ? [`${key}_${number}`] : []),
+    ...(zeroIsTaken ? [] : [`${key}_0`]),
+    key,
+  ];
+};
+
+/** The name without the number of the sensor, for a device that has it. */
+export const plainName = (parameter: string, sensorKeys: string[]) => {
+  const numbers = sensorKeys.map((key) => key.split(":")[1]).filter(Boolean);
+  const end = [...numbers, "0"].find((n) => parameter.endsWith(`_${n}`));
+  return end ? parameter.slice(0, -end.length - 1) : parameter;
+};
+
+type Place = {
+  highlight: IHighlight;
+  source: HighlightSource;
+  sensorKey?: string;
+  parameter: string;
+  several: boolean;
+};
+
+const placesOf = (
+  { device, sensors }: Pick<LatestReading, "device" | "sensors">,
+  highlights: IHighlight[],
+  values: Values,
+) => {
+  const places: Place[] = [];
+  for (const highlight of highlights) {
+    const mine: Place[] = [];
+    for (const source of highlight.sources) {
+      const keys = sensors
+        .filter(({ sensor }) => sensor === source.sensor)
+        .map(({ key }) => key);
+      for (const sensorKey of keys) {
+        const names = namesFor(source.key, sensorKey, keys);
+        const parameter = names.find((name) => values.has(name)) ?? source.key;
+        mine.push({
+          highlight,
+          source,
+          sensorKey,
+          parameter,
+          several: keys.length > 1,
+        });
+      }
+    }
+    for (const source of highlight.sources) {
+      if (!source.profile || source.profile !== device.profile) continue;
+      // The sensor knows more about the same value than the profile does.
+      if (mine.some(({ parameter }) => parameter === source.key)) continue;
+      mine.push({ highlight, source, parameter: source.key, several: false });
+    }
+    places.push(...mine);
+  }
+  return places;
+};
+
+/** Everything that is highlighted for this device, the main reading first. */
+export const readingsOf = (
+  latest: Pick<LatestReading, "device" | "sensors" | "settings">,
+  highlights: IHighlight[],
+  content: unknown,
+): Reading[] => {
+  const values = valuesIn(content);
+  const inOrder = [...highlights].sort((a, b) => a.position - b.position);
+  const places = placesOf(latest, inOrder, values);
+  return places.flatMap((place) => {
+    const { highlight, source, sensorKey, parameter } = place;
+    const setting = latest.settings.find(
+      ({ key }) => key === (sensorKey ?? FROM_PROFILE),
+    );
+    const own = setting?.overrides[source.key] ?? {};
+    const show = own.show ?? highlight.show;
+    if (show === "hidden") return [];
+
+    const name = own.label ?? source.label ?? highlight.name;
+    const which =
+      setting?.nickname ??
+      (place.several ? sensorKey!.split(":").slice(1).join(":") : "");
+    const raw = values.get(parameter);
+    const number = readNumber(raw, source);
+    const shared = places.some(
+      (other) =>
+        other !== place &&
+        other.highlight === highlight &&
+        other.source === source &&
+        other.parameter === parameter,
+    );
+    const state = !values.has(parameter)
+      ? "missing"
+      : shared
+        ? "shared"
+        : number === undefined
+          ? "none"
+          : "ok";
+    return [
+      {
+        id: [highlight.id, sensorKey ?? FROM_PROFILE, source.key].join(" "),
+        highlight: String(highlight.id),
+        label: which ? `${name}, ${which}` : name,
+        unit: highlight.unit,
+        decimals: highlight.decimals,
+        show,
+        parameter,
+        sensorKey,
+        raw,
+        value:
+          state === "ok"
+            ? number! * (own.scale ?? source.scale ?? 1) +
+              (own.offset ?? source.offset ?? 0)
+            : null,
+        state,
+      },
+    ];
+  });
+};
+
+/** What a device is about, in one value. */
+export const mainReading = (readings: Reading[]) =>
+  readings.find(({ state }) => state !== "missing") ?? readings[0];
+
+/** Parameters in the message that no highlight uses. */
+export const withoutMeaning = (content: unknown, readings: Reading[]) =>
+  parametersIn(content).filter(
+    (name) => !readings.some(({ parameter }) => parameter === name),
+  );
+
+export type Choice = {
+  key: string;
+  /** What a device sent under this name last. */
+  sample: unknown;
+  device: string;
+};
+
+/**
+ * What can be picked as a parameter: everything these devices sent last. For
+ * a sensor, the number that tells two of them apart is left off.
+ */
+export const choicesFrom = (
+  found: LatestReading[],
+  sensor?: string,
+): Choice[] => {
+  const choices = new Map<string, Choice>();
+  for (const { device, sensors, message } of found) {
+    const values = valuesIn(message?.content);
+    const keys = sensors.filter((s) => s.sensor === sensor).map((s) => s.key);
+    for (const name of parametersIn(message?.content)) {
+      const key = sensor ? plainName(name, keys) : name;
+      if (choices.has(key)) continue;
+      choices.set(key, { key, sample: values.get(name), device: device.name });
+    }
+  }
+  return [...choices.values()].sort((a, b) => a.key.localeCompare(b.key));
+};
+
+/** "-9999, n/a" as it is typed, and as it is kept. */
+export const typedNoReading = (values: (number | string)[] = []) =>
+  values.join(", ");
+export const readNoReading = (typed: string) =>
+  typed
+    .split(",")
+    .map((word) => word.trim())
+    .filter(Boolean)
+    .map((word) => (Number.isFinite(Number(word)) ? Number(word) : word));
+
+export const formatNumber = (
+  value: number,
+  { decimals }: Pick<Reading, "decimals">,
+  locale?: string,
+) =>
+  new Intl.NumberFormat(locale, {
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
+  }).format(value);
+
+/** "21.4 °C", "64%" */
+export const withUnit = (text: string, unit: string) =>
+  unit === "%" ? `${text}%` : unit ? `${text} ${unit}` : text;

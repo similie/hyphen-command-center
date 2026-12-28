@@ -22,12 +22,6 @@
       create: "Add a repository",
       role: UserRoles.ADMIN,
     },
-    "/admin/devices/sensors": {
-      title: "Sensors",
-      lead: "The sensors you can add to a device.",
-      create: "Create a sensor",
-      role: UserRoles.USER_MANAGER,
-    },
   };
   const about = $derived(others[page.url.pathname] ?? first);
   const tabs = $derived(

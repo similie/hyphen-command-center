@@ -1,7 +1,7 @@
 // Small decisions that need no running app.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { clashes } from "../src/lib/utils/clashes.ts";
+import { changesTo, clashes } from "../src/lib/utils/clashes.ts";
 import { quietSince } from "../src/lib/utils/quiet.ts";
 import { maskEmail, suggestUsername } from "../src/lib/utils/sign-in.ts";
 
@@ -30,6 +30,17 @@ test("only what two people changed differently is a clash", () => {
   assert.deepEqual(clashes(before, { notes: "Same" }, { ...before, notes: "Same" }), [], "they made the same change");
   assert.deepEqual(clashes(before, { notes: "" }, { ...before, notes: null }), [], "empty is empty");
   assert.deepEqual(clashes({ lat: "-8.5" }, { lat: -8.6 }, { lat: -8.5 }), [], "a number and its text are the same");
+});
+
+test("lists are compared by what is in them, not by how the database orders it", () => {
+  const before = { name: "Temperature", sources: [{ key: "t", profile: "p" }] };
+  const again = { name: "Temperature", sources: [{ profile: "p", key: "t" }] };
+  assert.deepEqual(changesTo(before, again), {});
+  assert.deepEqual(changesTo(before, { ...again, name: "Air" }), { name: "Air" });
+  const more = { sources: [...again.sources, { profile: "q", key: "temp" }] };
+  assert.deepEqual(changesTo(before, more), more);
+  assert.deepEqual(clashes(before, more, again), [], "nobody else changed it");
+  assert.deepEqual(clashes(before, more, { ...again, sources: [] }), ["sources"]);
 });
 
 test("a suggested username is long enough, an address is hidden", () => {

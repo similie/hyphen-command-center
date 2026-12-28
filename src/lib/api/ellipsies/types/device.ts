@@ -1,5 +1,5 @@
 import { type IEntity, type UUID } from "@similie/model-connect-entities";
-import type { ISensorWithKey } from "./sensor";
+import type { ISensorWithKey, SensorSetting } from "./sensor";
 export interface IDevice extends IEntity {
   name: string;
   identity: string;
@@ -11,8 +11,17 @@ export interface IDevice extends IEntity {
   lng?: number;
   lastTouched?: Date;
   profile?: UUID;
+  site?: string | null;
   tzOffsetHours: number | null;
 }
+
+/** The last reading of a device as it was sent, and what helps to read it. */
+export type LatestReading = {
+  device: IDevice;
+  sensors: { key: string; sensor: string }[];
+  settings: SensorSetting[];
+  message: { topic: string; receivedAt: string; content: unknown } | null;
+};
 
 export enum ConnectionType {
   WIFI_PREFERRED,

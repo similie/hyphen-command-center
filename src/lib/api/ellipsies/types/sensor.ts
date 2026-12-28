@@ -32,3 +32,48 @@ export interface ISensor extends IEntity {
 }
 
 export type ISensorWithKey = ISensor & { relation: { key: string } };
+
+export interface ISite extends IEntity {
+  name: string;
+  /** An IANA name, such as "America/Bogota". */
+  timezone: string;
+  notes?: string | null;
+}
+
+export type HighlightDisplay = "line" | "bar" | "number";
+
+/** Where a highlight comes from: one device profile or one sensor. */
+export type HighlightSource = {
+  profile?: string;
+  sensor?: string;
+  key: string;
+  label?: string;
+  scale?: number;
+  offset?: number;
+  ask?: string;
+  noReading?: (number | string)[];
+};
+
+/** Something the fleet measures, as people set it up. */
+export interface IHighlight extends IEntity {
+  name: string;
+  unit: string;
+  decimals: number;
+  show: HighlightDisplay;
+  position: number;
+  sources: HighlightSource[];
+}
+
+export type SensorSetting = {
+  key: string;
+  nickname: string | null;
+  overrides: Record<
+    string,
+    {
+      show?: HighlightDisplay | "hidden";
+      label?: string;
+      scale?: number;
+      offset?: number;
+    }
+  >;
+};

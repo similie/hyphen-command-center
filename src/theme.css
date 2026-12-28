@@ -399,6 +399,27 @@ textarea.bg-gray-50 {
   border-color: var(--color-offline);
 }
 
+/* A row in a list: what it is on the left, what can be done on the right. */
+.item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px 20px;
+  padding: 16px 14px;
+}
+.item > :first-child {
+  flex: 1 1 260px;
+}
+.link {
+  text-decoration: underline;
+  text-decoration-color: var(--color-border-strong);
+  text-underline-offset: 4px;
+}
+.link:hover {
+  text-decoration-color: var(--color-ink);
+}
+
 /* Tables become a list of labelled lines on a phone. Cells carry their column in data-label. */
 .data-table {
   width: 100%;
