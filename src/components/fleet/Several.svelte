@@ -1,14 +1,15 @@
 <script lang="ts">
   import { Button } from "$components/ui";
   import { _t } from "$lib";
-  import { CloseOutline } from "flowbite-svelte-icons";
-  /** Picks several of a list. */
+  import { ArrowUpOutline, CloseOutline } from "flowbite-svelte-icons";
+  /** Picks several of a list, in the order they are used. */
   let {
     picked = $bindable(),
     all,
     href,
     label,
     none,
+    order,
   }: {
     picked: string[];
     all: { id?: unknown; name: string }[];
@@ -18,22 +19,38 @@
     label: string;
     /** What it means when nothing is picked. */
     none: string;
+    /** What the order does, once there are two. */
+    order: string;
   } = $props();
+  const up = (i: number) => {
+    picked.splice(i - 1, 2, picked[i], picked[i - 1]);
+  };
   const others = $derived(all.filter(({ id }) => !picked.includes(String(id))));
 </script>
 
 <div class="grid gap-2.5">
   {#if picked.length}
-    <ul class="grid gap-2">
+    {#if picked.length > 1}
+      <p class="text-[13px]/5 text-muted">{order}</p>
+    {/if}
+    <ol class="grid gap-2">
       {#each picked as id, i (id)}
         {@const name = all.find((one) => one.id === id)?.name}
         <li
           class="flex items-center justify-between gap-2 rounded-lg border border-hairline py-1 pr-1 pl-3.5"
         >
-          <span class="min-w-0 text-sm break-words">
+          <span class="mr-auto min-w-0 text-sm break-words">
             {#if name}<a class="link" href="{href}/{id}">{name}</a>
             {:else}{$_t("Something that was deleted")}{/if}
           </span>
+          {#if i}
+            <Button class="px-3!" onclick={() => up(i)}>
+              <ArrowUpOutline class="size-4" aria-hidden="true" />
+              <span class="sr-only"
+                >{$_t("Move {name} up", { values: { name: name ?? "" } })}</span
+              >
+            </Button>
+          {/if}
           <Button class="px-3!" onclick={() => picked.splice(i, 1)}>
             <CloseOutline class="size-4" aria-hidden="true" />
             <span class="sr-only"
@@ -42,7 +59,7 @@
           </Button>
         </li>
       {/each}
-    </ul>
+    </ol>
   {:else}
     <p class="text-[13px]/5 text-muted">{none}</p>
   {/if}

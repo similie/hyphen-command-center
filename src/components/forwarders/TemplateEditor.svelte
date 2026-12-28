@@ -284,6 +284,7 @@
         none={$_t(
           "Without a decoder the message isn't read. Then only the values added to it are sent.",
         )}
+        order={$_t("From top to bottom. Each one gets what the one above it made.")}
       />
     </Panel>
     <Panel title={$_t("2. Only some messages")}>
@@ -313,6 +314,7 @@
         href="/admin/forwarders/forwardmaps"
         label={$_t("Add a forward map")}
         none={$_t("The names stay as the device sends them.")}
+        order={$_t("When two of them rename the same value, the upper one counts.")}
       />
       {#if mapIds.length && !decoderIds.length}
         <p class="mt-2.5 text-[13px]/5 text-warn">
@@ -327,6 +329,7 @@
         href="/admin/forwarders/decoders"
         label={$_t("Add a decoder")}
         none={$_t("It is sent as it is after step 3.")}
+        order={$_t("From top to bottom. Each one gets what the one above it made.")}
       />
     </Panel>
     <Panel title={$_t("When sending fails")}>
