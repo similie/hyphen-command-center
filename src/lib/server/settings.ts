@@ -20,6 +20,10 @@ export const sessionSecret = () => {
   return secret;
 };
 
+/** Browsers only keep a Secure cookie, or remove one, over https. */
+export const secureCookies = () =>
+  process.env.NODE_ENV === "production" && process.env.SECURE_HOST === "true";
+
 /** Stops the app from starting without the settings that keep it safe. */
 export const checkSettings = () => {
   if (PUBLISHED.includes(sessionSecret())) {

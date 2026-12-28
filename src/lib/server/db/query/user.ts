@@ -46,6 +46,7 @@ import { error, type RequestEvent } from "@sveltejs/kit";
 import { SystemEmail } from "$lib/server/email";
 import { apiUrl } from "$lib/server/utils/api";
 import { personFields } from "$lib/server/utils/person-fields";
+import { secureCookies } from "$lib/server/settings";
 import { countTry, uncountTry } from "$lib/server/utils/tries";
 import { VerificationTokenQuery } from "$lib/server/db/query";
 import {
@@ -711,13 +712,10 @@ ORDER BY
   public get sessionUserCookieMeta(): SerializeOptions & {
     path: string;
   } {
-    const isSecure =
-      process.env.NODE_ENV === "production" &&
-      process.env.SECURE_HOST === "true";
     return {
       path: "/",
       httpOnly: true,
-      secure: isSecure,
+      secure: secureCookies(),
       maxAge: 60 * 60, // 1 hour
       sameSite: "strict",
     };
@@ -800,8 +798,28 @@ ORDER BY
     return true;
   }
 
-  public static logout(event: RequestEvent) {
-    event.cookies.delete(UserQuery.SESSION_COOKIE, { path: "/" });
+  /** Signs the person out here and on every other device. */
+  public static async logout(event: RequestEvent) {
+    const token = event.cookies.get(UserQuery.SESSION_COOKIE);
+    if (!token) {
+      return;
+    }
+    UserQuery.forgetSession(event);
+    try {
+      // One that was ended already has no say over newer ones.
+      const { uid } = await readSession(token, (key) => RedisCache.get(key));
+      await UserQuery.endSessions(uid);
+    } catch (e: any) {
+      console.warn("No sessions ended:", e.message);
+    }
+  }
+
+  /** Removes the session from this browser only. */
+  public static forgetSession(event: RequestEvent) {
+    event.cookies.delete(UserQuery.SESSION_COOKIE, {
+      path: "/",
+      secure: secureCookies(),
+    });
   }
 
   /** The next sign-in on this browser needs a code again. */
@@ -809,7 +827,10 @@ ORDER BY
     const token = event.cookies.get(UserQuery.TRUSTED_BROWSER);
     if (token) {
       await UserQuery.invalidateBrowserToken(token);
-      event.cookies.delete(UserQuery.TRUSTED_BROWSER, { path: "/" });
+      event.cookies.delete(UserQuery.TRUSTED_BROWSER, {
+        path: "/",
+        secure: secureCookies(),
+      });
     }
   }
 

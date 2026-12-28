@@ -208,7 +208,7 @@ export class UserApi extends ApiModel<UserModel> {
     return null;
   }
   async logout(): Promise<Response> {
-    return this.get(this.urlSet("logout"));
+    return this.post(this.urlSet("logout"));
   }
 
   public removeLoginCheck() {

@@ -30,8 +30,7 @@ export const POST: RequestHandler = async (event) => {
       return answer({ limited: true }, 429);
     }
     await new OtpQuery().loginOtp(user);
-    const { secure } = uQuery.sessionUserCookieMeta;
-    await startSignInStep(event, { uid: user.uid, issued }, !!secure);
+    await startSignInStep(event, { uid: user.uid, issued });
     return answer({ code: true });
   }
 

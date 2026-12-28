@@ -96,9 +96,12 @@ test("only a browser that really passed the code skips it", async () => {
   await sql`update verification_token set created_at = now() - interval '8 days' where token = ${renewed}`;
   assert.ok(await asked(renewed), "a week has passed");
 
-  const next = (await withCode(user)).cookies;
-  await get("/api/v1/users/logout", { cookies: next });
-  assert.ok(await asked(next[TRUSTED]), "after signing out");
+  const again = await createUser();
+  const first = (await withCode(again)).cookies;
+  const next = (await signIn(again, { cookies: { [TRUSTED]: first[TRUSTED] } })).cookies;
+  assert.deepEqual(await works(again, next.e_ses_val), [200, 200], "it skips the code");
+  assert.equal((await post("/api/v1/users/logout", {}, { cookies: next })).status, 200);
+  assert.deepEqual((await signIn(again, { cookies: { [TRUSTED]: next[TRUSTED] } })).json, { success: false, code: true }, "not after signing out");
 });
 
 test("a code ends after 5 wrong tries, and a new one works", async () => {

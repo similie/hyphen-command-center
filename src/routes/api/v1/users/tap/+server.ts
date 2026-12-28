@@ -11,7 +11,7 @@ export const GET: RequestHandler = async (event) => {
    * so the user can be redirected to the login page
    */
   if (new UserQuery().isTokenExpiring(session, 30)) {
-    UserQuery.logout(event);
+    UserQuery.forgetSession(event);
     return json({ ok: false });
   }
   return json({ ok: true });

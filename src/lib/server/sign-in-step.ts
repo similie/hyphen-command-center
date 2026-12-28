@@ -2,6 +2,7 @@ import type { UUID } from "$lib";
 import type { RequestEvent } from "@sveltejs/kit";
 import { randomBytes } from "node:crypto";
 import { RedisCache } from "$lib/server/cache/redis";
+import { secureCookies } from "$lib/server/settings";
 
 /**
  * Remembers, between the password and the emailed code, who is signing in. It
@@ -17,14 +18,13 @@ export type SignInStep = { uid: UUID; issued: number };
 export const startSignInStep = async (
   event: RequestEvent,
   step: SignInStep,
-  secure: boolean,
 ) => {
   const id = randomBytes(32).toString("base64url");
   await RedisCache.set(keyFor(id), step, SECONDS);
   event.cookies.set(COOKIE, id, {
     path: "/",
     httpOnly: true,
-    secure,
+    secure: secureCookies(),
     sameSite: "strict",
     maxAge: SECONDS,
   });
@@ -39,6 +39,6 @@ export const endSignInStep = async (event: RequestEvent) => {
   const id = event.cookies.get(COOKIE);
   if (id) {
     await RedisCache.del(keyFor(id));
-    event.cookies.delete(COOKIE, { path: "/" });
+    event.cookies.delete(COOKIE, { path: "/", secure: secureCookies() });
   }
 };
