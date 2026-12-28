@@ -77,3 +77,15 @@ export const neighbours = (
     ...nowhere.map((device) => ({ devices: [device], span: 0 })),
   ];
 };
+
+/** "8.600° S, 115.250° E" */
+export const inDegrees = ({ lat, lng }: Point) =>
+  [
+    [lat, "N", "S"],
+    [lng, "E", "W"],
+  ]
+    .map(
+      ([value, more, less]) =>
+        `${Math.abs(Number(value)).toFixed(3)}° ${Number(value) < 0 ? less : more}`,
+    )
+    .join(", ");

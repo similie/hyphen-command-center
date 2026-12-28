@@ -34,7 +34,8 @@
       .limit(1)
       .fetch();
     if (newest && !newest.lastTouched) {
-      sensors = (await api.sensors(newest)).sensors.length;
+      const [latest] = await api.latest({ device: String(newest.id) });
+      sensors = latest?.sensors.length ?? 0;
     }
     device = newest;
     starting = !newest?.lastTouched;

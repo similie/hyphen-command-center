@@ -2,12 +2,15 @@
   let {
     label,
     hint = "",
+    hideLabel = false,
     checked = $bindable(false),
     disabled = false,
     onchange,
   }: {
     label: string;
     hint?: string;
+    /** Only for a screen reader, when the row says it already. */
+    hideLabel?: boolean;
     checked?: boolean;
     disabled?: boolean;
     onchange?: (checked: boolean) => void;
@@ -20,7 +23,7 @@
     ? 'cursor-not-allowed opacity-45'
     : 'cursor-pointer'}"
 >
-  <span>
+  <span class={hideLabel ? "sr-only" : ""}>
     <span class="block text-sm font-medium">{label}</span>
     {#if hint}
       <span id={id} class="block text-[13px]/5 text-muted">{hint}</span>
@@ -34,7 +37,7 @@
       bind:checked
       {disabled}
       aria-describedby={hint ? id : undefined}
-      onchange={() => onchange?.(checked)}
+      onchange={(event) => onchange?.(event.currentTarget.checked)}
     />
     <span
       aria-hidden="true"

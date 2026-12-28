@@ -1,62 +1,48 @@
 <script lang="ts">
-  import { DeviceFirmwareEditor } from "$components";
-  import { BodyContainer } from "$layouts";
-  import { onEvent, _t, SourceRepository, type ISourceRepository } from "$lib";
-  import { Accordion, AccordionItem, Heading, P } from "flowbite-svelte";
-  import { onDestroy, onMount } from "svelte";
-  const api = new SourceRepository();
-  let repositories = $state<ISourceRepository[]>([]);
-  let loading = $state(true);
-
-  const findDeviceProfiles = async () => {
-    try {
-      loading = true;
-      repositories = await api.find().sort({ createdAt: "ASC" }).fetch();
-    } catch (e) {
-      console.error("Error fetching device profiles:", e);
-    } finally {
-      loading = false;
-    }
-  };
-
-  onMount(findDeviceProfiles);
-
-  onDestroy(
-    onEvent<ISourceRepository>("repository:created", (d: ISourceRepository) => {
-      const index = repositories.findIndex((x) => x.id === d.id);
-      if (index !== -1) {
-        repositories[index] = d;
-        return;
-      }
-      repositories.push(d);
-    }),
-  );
-
-  const onDelete = (val: ISourceRepository) => {
-    repositories = repositories.filter((f) => f.id !== val.id);
+  import RecordList from "$components/fleet/RecordList.svelte";
+  import { Button } from "$components/ui";
+  import { _t, DeviceProfile, SourceRepository, UserRoles } from "$lib";
+  const load = async () => {
+    const [records, profiles] = await Promise.all([
+      new SourceRepository().find().sort({ name: "ASC" }).fetch(),
+      new DeviceProfile().find().fetch(),
+    ]);
+    return { records, profiles };
   };
 </script>
 
-<BodyContainer>
-  {#if loading}
-    <P class="text-center">{$_t("Loading Device Profiles...")}</P>
-  {:else if repositories.length === 0}
-    <P class="text-center">{$_t("No Device Profiles found")}.</P>
-  {:else}
-    <Accordion flush={true} class="w-full">
-      {#each repositories as _repository, index}
-        <AccordionItem>
-          {#snippet header()}
-            <div class="flex space-x-2 items-center">
-              <Heading tag="h5">{_repository.name}</Heading>
-            </div>
-          {/snippet}
-          <DeviceFirmwareEditor
-            bind:repository={repositories[index]}
-            {onDelete}
-          />
-        </AccordionItem>
-      {/each}
-    </Accordion>
-  {/if}
-</BodyContainer>
+<RecordList
+  title={$_t("Firmware repositories")}
+  lead={$_t("The git repositories your firmware is built from.")}
+  create={{ label: $_t("Add a repository"), href: "/admin/devices/firmware/new" }}
+  role={UserRoles.ADMIN}
+  {load}
+  empty={{
+    title: $_t("There are no repositories yet"),
+    text: $_t("Without one, no firmware can be built. Devices keep running."),
+  }}
+>
+  {#snippet row(one, { profiles })}
+    {@const used = profiles.filter(({ repository }) => repository === one.id)}
+    <li class="item">
+      <div class="min-w-0">
+        <h3>
+          <a class="link" href="/admin/devices/firmware/{one.id}">{one.name}</a>
+        </h3>
+        <p class="text-[13px]/5 break-all text-muted">
+          <code>{one.url}</code>, <code>{one.branch}</code>
+        </p>
+        <p class="text-[13px]/5 text-muted">
+          {used.length
+            ? $_t("Used by {names}", {
+                values: { names: used.map(({ name }) => name).join(", ") },
+              })
+            : $_t("No profile uses it")}
+        </p>
+      </div>
+      <Button href="/admin/devices/firmware/{one.id}"
+        >{$_t("Open")}<span class="sr-only">&nbsp;{one.name}</span></Button
+      >
+    </li>
+  {/snippet}
+</RecordList>

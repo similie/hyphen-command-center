@@ -1,71 +1,65 @@
 <script lang="ts">
-  import { ForwarderTemplatesEditor, UserAvatar } from "$components";
-  import { BodyContainer } from "$layouts";
-  import {
-    onEvent,
-    _t,
-    ForwarderTemplatesModel,
-    type IForwarderTemplate,
-    ParameterValueOwnerBy,
-  } from "$lib";
-  import { Accordion, AccordionItem, Heading, P } from "flowbite-svelte";
-  import { onDestroy, onMount } from "svelte";
-  const api = new ForwarderTemplatesModel();
-  let templates = $state<IForwarderTemplate[]>([]);
-  let loading = $state(true);
-
-  const findForwarderTemplates = async () => {
-    try {
-      loading = true;
-      templates = await api.find().sort({ createdAt: "ASC" }).fetch();
-    } catch (e) {
-      console.error("Error fetching forward templates:", e);
-    } finally {
-      loading = false;
-    }
-  };
-
-  onMount(findForwarderTemplates);
-
-  onDestroy(
-    onEvent<IForwarderTemplate>(
-      "forwardTemplate:created",
-      (d: IForwarderTemplate) => {
-        const index = templates.findIndex((x) => x.id === d.id);
-        if (index !== -1) {
-          templates[index] = d;
-          return;
-        }
-        templates.push(d);
-      },
-    ),
-  );
-  const removeTemplate = (template: IForwarderTemplate) => {
-    templates = templates.filter((t) => t.id !== template.id);
+  import RecordList from "$components/fleet/RecordList.svelte";
+  import { Button } from "$components/ui";
+  import { _t, ForwardersModel, ForwarderTemplatesModel } from "$lib";
+  import { targetAddress, targetName, tidyTarget } from "$lib/forwarders";
+  const load = async () => {
+    const [records, forwarders] = await Promise.all([
+      new ForwarderTemplatesModel().find().sort({ name: "ASC" }).fetch(),
+      new ForwardersModel().find().fetch(),
+    ]);
+    return { records, forwarders };
   };
 </script>
 
-<BodyContainer>
-  {#if loading}
-    <P class="text-center">{$_t("Loading Forward Templates...")}</P>
-  {:else if templates.length === 0}
-    <P class="text-center">{$_t("No Forward Templates found")}.</P>
-  {:else}
-    <Accordion flush={true} class="w-full">
-      {#each templates as template}
-        <AccordionItem>
-          {#snippet header()}
-            <div class="flex items-center space-x-2">
-              <UserAvatar size="md" type="forwarder" avatar={template.avatar} />
-              <Heading tag="h5">{template.name}</Heading>
-            </div>
-          {/snippet}
-          <ForwarderTemplatesEditor
-            ondestroy={removeTemplate}
-            value={template}
-          />
-        </AccordionItem>
-      {/each}
-    </Accordion>
-  {/if}
-</BodyContainer>
+<RecordList
+  title={$_t("Templates")}
+  lead={$_t(
+    "Where a forwarder sends to, how the message is changed on its way, and what has to be known for it.",
+  )}
+  create={{
+    label: $_t("Create a template"),
+    href: "/admin/forwarders/templates/new",
+  }}
+  {load}
+  empty={{
+    title: $_t("There are no templates yet"),
+    text: $_t("Every forwarder starts from one. Create it once for each system."),
+  }}
+>
+  {#snippet row(template, { forwarders })}
+    <li class="item">
+      <div class="min-w-0 {template.enabled ? '' : 'opacity-65'}">
+        <h3>
+          <a class="link" href="/admin/forwarders/templates/{template.id}"
+            >{template.name}</a
+          >
+        </h3>
+        {#if template.description}
+          <p class="text-[13px]/5 text-muted">{template.description}</p>
+        {/if}
+        {#each template.targets.map(tidyTarget) as target, i (i)}
+          <p class="mt-1.5 text-[13px]/5 text-muted">
+            {targetName(target)}
+            <code class="break-all">{targetAddress(target)}</code>
+          </p>
+        {/each}
+        <p class="mt-1.5 text-[13px]/5 text-muted">
+          {$_t(
+            "{count, plural, =0 {No forwarder uses it} one {# forwarder uses it} other {# forwarders use it}}",
+            {
+              values: {
+                count: forwarders.filter((one) => one.template === template.id)
+                  .length,
+              },
+            },
+          )}{template.enabled ? "" : `, ${$_t("not offered for new ones")}`}
+        </p>
+      </div>
+      <Button href="/admin/forwarders/templates/{template.id}"
+        >{$_t("Configure")}<span class="sr-only">&nbsp;{template.name}</span
+        ></Button
+      >
+    </li>
+  {/snippet}
+</RecordList>

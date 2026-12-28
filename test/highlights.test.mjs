@@ -1,7 +1,7 @@
 // What the values in a message mean, and how that is shown. Nothing here knows any hardware.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { choicesFrom, formatNumber, mainReading, parametersIn, plainName, readNoReading, readingsOf, typedNoReading, valuesIn, withUnit, withoutMeaning } from "../src/lib/highlights.ts";
+import { choicesFrom, formatNumber, mainReading, parametersIn, pickedFirst, plainName, readNoReading, readingsOf, typedNoReading, valuesIn, withUnit, withoutMeaning } from "../src/lib/highlights.ts";
 import { distance, middle, neighbours } from "../src/lib/places.ts";
 import { offsetIn, timeIn, timeZones } from "../src/lib/time-zones.ts";
 
@@ -90,6 +90,9 @@ test("the first highlight in the list is the main reading, if the device sent it
   assert.equal(mainReading(readingsOf(device("p"), [a, b], { payload: { a: 1, b: 2 } })).label, "B");
   assert.equal(mainReading(readingsOf(device("p"), [a, b], { payload: { a: 1 } })).label, "A");
   assert.equal(mainReading([]), undefined);
+  const both = readingsOf(device("p"), [a, b], { payload: { a: 1, b: 2 } });
+  assert.equal(mainReading(both, both.at(-1).id).id, both.at(-1).id, "the one somebody picked");
+  assert.equal(mainReading(both, "gone").label, "B", "it was removed since");
 });
 
 test("what arrives without a meaning can be found", () => {
@@ -147,4 +150,12 @@ test("every time zone can be chosen, with the offsets that are not whole hours",
   const at = Date.UTC(2027, 0, 1, 12);
   assert.equal(offsetIn("Asia/Kathmandu", at), "GMT+5:45");
   assert.equal(timeIn("Asia/Kathmandu", at, "en"), "17:45");
+});
+
+test("the reading somebody picked comes first, the others keep their order", () => {
+  const all = [{ id: "a" }, { id: "b" }, { id: "c" }];
+  const ids = (picked) => pickedFirst(all, picked).map(({ id }) => id).join("");
+  assert.equal(ids("c"), "cab");
+  assert.equal(ids(undefined), "abc");
+  assert.equal(ids("gone"), "abc");
 });

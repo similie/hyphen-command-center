@@ -56,6 +56,7 @@
         ...one,
         main: mainReading(
           readingsOf(one, highlights, one.message?.content),
+          one.device.meta?.mainReading,
         ),
         sensorNames: [
           ...new Set(

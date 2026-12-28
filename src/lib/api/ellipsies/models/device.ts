@@ -2,8 +2,10 @@ import { type UUID } from "@similie/model-connect-entities";
 import { profileExpireTime } from "$lib/stores/deviceProfiles";
 import { HyphenModel } from "./base";
 import {
+  type DayOfReadings,
   type DeviceContentItems,
   type DeviceStatistics,
+  type ICommandDescription,
   type IDevice,
   type IDeviceCertificate,
   type IDeviceConfig,
@@ -12,8 +14,8 @@ import {
   type IDeviceStream,
   type IHeartbeat,
   type ISourceRepository,
-  type ISensorWithKey,
   type LatestReading,
+  type SensorSetting,
   HttpMethod,
 } from "../types";
 
@@ -40,28 +42,57 @@ export class DeviceModel extends HyphenModel<IDevice> {
     return this.connect<DeviceContentItems>(thisUrl);
   }
 
-  public async removeSensor(
-    model: IDevice,
-    sensorKey: string,
-  ): Promise<{ device: IDevice; sensor: ISensorWithKey }> {
-    const thisUrl = this.formatUrl("sensor");
-    return this.connect<{ device: IDevice; sensor: ISensorWithKey }>(
-      thisUrl,
-      HttpMethod.DELETE,
-      { deviceId: model.id, sensorKey },
+  /** Every reading of one device in the last 24 hours. */
+  public readings(device: IDevice["id"] | string): Promise<DayOfReadings> {
+    return this.ask<DayOfReadings>(
+      `readings?${new URLSearchParams({ device: String(device) })}`,
     );
   }
 
-  public async addSensor(
-    model: IDevice,
+  /** `command` is empty when this device doesn't take sensors from here. */
+  public addSensor(
+    device: IDevice["id"],
     identity: string,
-  ): Promise<{ device: IDevice; sensor: ISensorWithKey }> {
-    const thisUrl = this.formatUrl("sensor");
-    return this.connect<{ device: IDevice; sensor: ISensorWithKey }>(
-      thisUrl,
-      HttpMethod.POST,
-      { deviceId: model.id, identity },
-    );
+    pin?: string,
+  ): Promise<{ command: IDeviceConfig | null }> {
+    return this.ask("sensor", HttpMethod.POST, {
+      deviceId: device,
+      identity,
+      ...(pin && { pin }),
+    });
+  }
+
+  /** It stays on the list until the device confirms, unless `removed`. */
+  public removeSensor(
+    device: IDevice["id"],
+    sensorKey: string,
+    listOnly = false,
+  ): Promise<{ command: IDeviceConfig | null; removed: boolean }> {
+    return this.ask("sensor", HttpMethod.DELETE, {
+      deviceId: device,
+      sensorKey,
+      listOnly,
+    });
+  }
+
+  /** Asks the device which sensors it has. */
+  public refreshSensors(
+    device: IDevice["id"],
+  ): Promise<{ command: IDeviceConfig }> {
+    return this.ask("sensor", HttpMethod.PUT, { deviceId: device });
+  }
+
+  /** How this device shows one of its sensors. */
+  public saveSensorSetting(
+    device: IDevice["id"],
+    { key, nickname, overrides }: SensorSetting,
+  ): Promise<SensorSetting> {
+    return this.ask("sensor-setting", HttpMethod.PUT, {
+      deviceId: device,
+      key,
+      nickname,
+      overrides,
+    });
   }
 
   public async setTimezone(
@@ -73,22 +104,6 @@ export class DeviceModel extends HyphenModel<IDevice> {
       deviceId: model.id,
       tz,
     });
-  }
-
-  public async refreshSensors(model: IDevice): Promise<DeviceConfigModel> {
-    const thisUrl = this.formatUrl("sensor");
-    return this.connect<DeviceConfigModel>(thisUrl, HttpMethod.PUT, {
-      deviceId: model.id,
-    });
-  }
-
-  public async sensors(
-    model: IDevice,
-  ): Promise<{ device: IDevice; sensors: ISensorWithKey[] }> {
-    const thisUrl = this.formatUrl(`sensor/${model.id}`);
-    return this.connect<{ device: IDevice; sensors: ISensorWithKey[] }>(
-      thisUrl,
-    );
   }
 
   public override async toJson(model: IDevice): Promise<IDevice> {
@@ -166,6 +181,29 @@ export class DeviceConfigModel extends HyphenModel<IDeviceConfig> {
     super("devicesconfig");
   }
 
+  /** `wait` holds it until the device has sent its next message. */
+  public give(
+    command: Pick<IDeviceConfig, "identity" | "actionName" | "actionType"> & {
+      data?: string;
+      wait?: boolean;
+    },
+  ): Promise<IDeviceConfig> {
+    return this.ask("", HttpMethod.POST, command);
+  }
+
+  /** It can only be stopped before it leaves. */
+  public cancel(id: IDeviceConfig["id"]): Promise<IDeviceConfig> {
+    return this.ask("", HttpMethod.PUT, { query: { id } });
+  }
+
+  /** The newest first. */
+  public recent(identity: string, most = 200): Promise<IDeviceConfig[]> {
+    return this.find({ identity })
+      .sort({ createdAt: "DESC" })
+      .limit(most)
+      .fetch();
+  }
+
   public async publish(topic: string, message: string = "") {
     const thisUrl = this.formatUrl(`publish`);
     const results = await this.connectRaw(thisUrl, HttpMethod.POST, {
@@ -198,6 +236,15 @@ export class HeartbeatModel extends HyphenModel<IHeartbeat> {
 export class DeviceRegistration extends HyphenModel<IDeviceRegistration> {
   constructor() {
     super("registrations");
+  }
+}
+
+export class CommandDescriptionModel extends HyphenModel<ICommandDescription> {
+  constructor() {
+    super("commanddescriptions");
+  }
+  public all() {
+    return this.find().sort({ name: "ASC" }).fetch();
   }
 }
 

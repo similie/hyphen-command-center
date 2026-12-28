@@ -22,6 +22,10 @@ export const addProfileToStore = (updatedProfile: IDeviceProfile) => {
     return profiles;
   });
 };
+export const dropProfileFromStore = (id: unknown) =>
+  DeviceProfileStore.update((profiles) =>
+    profiles.filter((profile) => profile.id !== id),
+  );
 export const updateProfileInStore = (updatedProfile: IDeviceProfile) => {
   DeviceProfileStore.update((profiles) => {
     const index = profiles.findIndex(

@@ -1,56 +1,43 @@
 <script lang="ts">
-  import DecodeEditor from "$components/models/current/forwarders/DecodeEditor.svelte";
-  import BodyContainer from "$layouts/BodyContainer.svelte";
-  import { DecoderModel, onEvent, type IDecoder, _t } from "$lib";
-  import { Accordion, AccordionItem, Heading, P } from "flowbite-svelte";
-  import { onDestroy, onMount } from "svelte";
-  const api = new DecoderModel();
-  let decoders = $state<IDecoder[]>([]);
-  let loading = $state(true);
-
-  const findDecoders = async () => {
-    try {
-      loading = true;
-      decoders = await api.find().sort({ createdAt: "DESC" }).fetch();
-    } catch (e) {
-      console.error("Error fetching decoders:", e);
-    } finally {
-      loading = false;
-    }
-  };
-
-  onMount(findDecoders);
-
-  onDestroy(
-    onEvent<IDecoder>("decoder:created", (d: IDecoder) => {
-      const index = decoders.findIndex((x) => x.id === d.id);
-      if (index !== -1) {
-        decoders[index] = d;
-        return;
-      }
-      decoders.push(d);
-    }),
-  );
-  const onDelete = (decoder: IDecoder) => {
-    decoders = decoders.filter((d) => d.id !== decoder.id);
-  };
+  import RecordList from "$components/fleet/RecordList.svelte";
+  import { Button } from "$components/ui";
+  import { _t, DecoderModel, UserRoles } from "$lib";
+  const load = async () => ({
+    records: await new DecoderModel().find().sort({ name: "ASC" }).fetch(),
+  });
 </script>
 
-<BodyContainer>
-  {#if loading}
-    <P class="text-center">{$_t("Loading decoders...")}</P>
-  {:else if decoders.length === 0}
-    <P class="text-center">{$_t("No decoders found")}.</P>
-  {:else}
-    <Accordion flush={true} class="w-full">
-      {#each decoders as decoder}
-        <AccordionItem>
-          {#snippet header()}
-            <Heading tag="h5">{decoder.name}</Heading>
-          {/snippet}
-          <DecodeEditor {decoder} {onDelete} />
-        </AccordionItem>
-      {/each}
-    </Accordion>
-  {/if}
-</BodyContainer>
+<RecordList
+  title={$_t("Decoders")}
+  lead={$_t(
+    "How a message from a device becomes values. A decoder is code that runs on the server, so only an admin can change one.",
+  )}
+  create={{
+    label: $_t("Create a decoder"),
+    href: "/admin/forwarders/decoders/new",
+  }}
+  role={UserRoles.ADMIN}
+  {load}
+  empty={{
+    title: $_t("There are no decoders yet"),
+    text: $_t("Without one, a forwarder can't read what a device sends."),
+  }}
+>
+  {#snippet row(one)}
+    <li class="item">
+      <div class="min-w-0">
+        <h3>
+          <a class="link" href="/admin/forwarders/decoders/{one.id}"
+            >{one.name}</a
+          >
+        </h3>
+        <p class="text-[13px]/5 text-muted">
+          {one.description || $_t("No description")}
+        </p>
+      </div>
+      <Button href="/admin/forwarders/decoders/{one.id}"
+        >{$_t("Open")}<span class="sr-only">&nbsp;{one.name}</span></Button
+      >
+    </li>
+  {/snippet}
+</RecordList>

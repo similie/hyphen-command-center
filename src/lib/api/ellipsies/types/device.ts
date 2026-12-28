@@ -20,7 +20,23 @@ export type LatestReading = {
   device: IDevice;
   sensors: { key: string; sensor: string }[];
   settings: SensorSetting[];
-  message: { topic: string; receivedAt: string; content: unknown } | null;
+  message:
+    | ({ topic: string; receivedAt: string } & ReadingContent)
+    | null;
+};
+type ReadingContent = {
+  content: unknown;
+  /** The device says that nobody should act on it, such as after a repair. */
+  maintenance?: boolean;
+};
+
+export type DayOfReadings = {
+  from: number;
+  to: number;
+  /** False when there were too many, and only the newest are here. */
+  complete: boolean;
+  /** Oldest first. */
+  messages: ({ at: number } & ReadingContent)[];
 };
 
 export enum ConnectionType {
@@ -78,13 +94,62 @@ export interface IDeviceConfig extends IEntity {
   identity: string;
   state: DeviceConfigEnum;
   topic: string;
-  data: string;
-  value?: string;
+  /** Null when it holds a password. */
+  data: string | null;
+  /** What the device answered. */
+  value?: string | null;
   actionName: string;
   actionType: DeviceConfigActionType;
   user?: UUID;
-  meta: Record<string, any>;
+  meta: CommandMeta;
   noNullify: boolean;
+  /** Null until it was sent. */
+  sentAt: string | null;
+  sentCount: number;
+}
+
+/** What is known about one command. The API keeps it up to date. */
+export type CommandMeta = {
+  /** Sent again after the next message, until it is answered. */
+  repeat?: boolean;
+  secret?: boolean;
+  /** Not sent after this moment. */
+  until?: string;
+  /** Without an answer by then, nobody knows whether it worked. */
+  answerBy?: string;
+  /** Somebody described what its answers mean. */
+  described?: boolean;
+  /** Why the device refused it. */
+  reason?: string;
+};
+
+/** What to type for a function, or how to read a variable. */
+export type CommandInput = {
+  kind: "none" | "number" | "choice" | "text";
+  min?: number;
+  max?: number;
+  whole?: boolean;
+  unit?: string;
+  choices?: { value: string; label: string }[];
+  hint?: string;
+  secret?: boolean;
+};
+
+/** What a function or variable does, and what its answers mean. */
+export interface ICommandDescription extends IEntity {
+  type: DeviceConfigActionType;
+  /** As the device registers it. "level*" is every name that starts so. */
+  name: string;
+  /** Empty is for every device. */
+  profile?: string | null;
+  description?: string | null;
+  input: CommandInput;
+  /** Answers that mean the device didn't do it. */
+  refusals: { answer: string; reason?: string }[];
+  repeat: boolean;
+  confirm?: string | null;
+  /** False when another page takes care of it. */
+  listed: boolean;
 }
 export type DevicePayload = any;
 export type IPv4 = `${number}.${number}.${number}.${number}`;
@@ -168,6 +233,8 @@ export interface IDeviceProfile extends IEntity {
   partitions: { address: number; type: string }[];
   repository: UUID;
   cloudFlash: boolean;
+  /** The most sensors a device can hold. Empty is no limit. */
+  sensorLimit?: number | null;
 }
 
 export type DeviceContentItems = {

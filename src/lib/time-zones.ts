@@ -15,11 +15,17 @@ export const timeZones = (also?: string) => {
 export const ownTimeZone = () =>
   Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
 
-export const timeIn = (timeZone: string, at: number, locale?: string) =>
+export const timeIn = (
+  timeZone: string,
+  at: number,
+  locale?: string,
+  seconds = false,
+) =>
   new Intl.DateTimeFormat(locale, {
     timeZone,
     hour: "2-digit",
     minute: "2-digit",
+    ...(seconds && { second: "2-digit" }),
     hourCycle: "h23",
   }).format(at);
 
@@ -28,3 +34,28 @@ export const offsetIn = (timeZone: string, at: number) =>
   new Intl.DateTimeFormat("en", { timeZone, timeZoneName: "shortOffset" })
     .formatToParts(at)
     .find(({ type }) => type === "timeZoneName")?.value ?? "";
+
+/** Where a device is: the zone of its site, or else its own clock. */
+export const zoneOf = (site?: string, hours?: number | null) => {
+  if (site) return site;
+  // These names count the other way round, and only know whole hours.
+  if (hours === 0) return "UTC";
+  if (hours && Number.isInteger(hours) && hours >= -12 && hours <= 14)
+    return `Etc/GMT${hours > 0 ? "-" : "+"}${Math.abs(hours)}`;
+  return ownTimeZone();
+};
+
+/** "3 minutes ago" */
+export const ago = (then: string | number | Date, now: number, locale?: string) => {
+  const seconds = Math.min(0, (+new Date(then) - now) / 1000);
+  const steps = [
+    ["day", 86_400],
+    ["hour", 3600],
+    ["minute", 60],
+  ] as const;
+  const [unit, size] = steps.find(([, size]) => -seconds >= size) ?? ["minute", 60];
+  return new Intl.RelativeTimeFormat(locale, { numeric: "auto" }).format(
+    Math.trunc(seconds / size),
+    unit,
+  );
+};

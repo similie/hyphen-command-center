@@ -5,6 +5,7 @@
 <script lang="ts">
   import { _t } from "$lib";
   import { formatNumber, withUnit, type Reading } from "$lib/highlights";
+  import { timeIn } from "$lib/time-zones";
   import { locale } from "svelte-i18n";
   /** One value over time. Moments without a reading stay empty. */
   let {
@@ -12,24 +13,28 @@
     reading,
     from,
     to,
+    zone = "",
   }: {
     /** Oldest first. */
     points: Point[];
     reading: Pick<Reading, "label" | "unit" | "decimals" | "show">;
     from: number;
     to: number;
+    /** With a time zone it is taller, and shows the hours and the scale. */
+    zone?: string;
   } = $props();
 
   const WIDTH = 600;
   const HEIGHT = 110;
-  const known = $derived(
-    points.filter((p): p is { at: number; value: number } => p.value !== null),
-  );
+  type Known = { at: number; value: number };
+  const known = $derived(points.filter((p): p is Known => p.value !== null));
   const bars = $derived(reading.show === "bar");
   const low = $derived(Math.min(...known.map((p) => p.value)));
   const high = $derived(Math.max(...known.map((p) => p.value)));
-  const floor = $derived(bars ? Math.min(0, low) : low);
-  const range = $derived((bars ? Math.max(0, high) : high) - floor || 1);
+  const flat = $derived(!bars && low === high);
+  const floor = $derived(bars ? Math.min(0, low) : flat ? low - 1 : low);
+  const top = $derived(bars ? Math.max(0, high) : flat ? high + 1 : high);
+  const range = $derived(top - floor || 1);
   const x = (at: number) => ((at - from) / (to - from)) * WIDTH;
   const y = (value: number) =>
     HEIGHT - 6 - ((value - floor) / range) * (HEIGHT - 12);
@@ -40,7 +45,7 @@
     return steps.sort((a, b) => a - b)[Math.floor(steps.length / 2)] ?? 0;
   });
   const lines = $derived.by(() => {
-    const parts: { at: number; value: number }[][] = [[]];
+    const parts: Known[][] = [[]];
     let before: Point | undefined;
     for (const point of points) {
       const broken =
@@ -52,47 +57,119 @@
     }
     return parts.filter((part) => part.length);
   });
-  const words = (value: number) =>
-    withUnit(formatNumber(value, reading, $locale ?? undefined), reading.unit);
+  const along = (line: Known[]) =>
+    line.map((p) => `${x(p.at)},${y(p.value)}`).join("L");
+  const number = (value: number) =>
+    formatNumber(value, reading, $locale ?? undefined);
+  const words = (value: number) => withUnit(number(value), reading.unit);
   const thick = $derived(Math.max(1.5, Math.min(14, x(from + usual) * 0.7)));
+
+  const hours = $derived(
+    zone
+      ? [0, 0.25, 0.5, 0.75, 1].map((part) =>
+          timeIn(zone, from + (to - from) * part, $locale ?? undefined),
+        )
+      : [],
+  );
+  /** The reading under the pointer. */
+  let near = $state<Known>();
+  const point = (event: PointerEvent) => {
+    const box = (event.currentTarget as Element).getBoundingClientRect();
+    const at = from + ((event.clientX - box.left) / box.width) * (to - from);
+    near = known.reduce((best, one) =>
+      Math.abs(one.at - at) < Math.abs(best.at - at) ? one : best,
+    );
+  };
 </script>
 
 {#if known.length}
   {@const summary = $_t("Between {low} and {high} in the last 24 hours", {
     values: { low: words(low), high: words(high) },
   })}
-  <svg
-    viewBox="0 0 {WIDTH} {HEIGHT}"
-    preserveAspectRatio="none"
-    class="block h-[110px] w-full"
-    role="img"
-    aria-label="{reading.label}. {summary}"
-  >
-    {#if bars}
-      {#each known as point (point.at)}
-        <rect
-          x={x(point.at) - thick / 2}
-          width={thick}
-          y={Math.min(y(point.value), y(0))}
-          height={Math.abs(y(point.value) - y(0))}
-          class="fill-on"
-        />
-      {/each}
-    {:else}
-      {#each lines as line (line[0].at)}
-        <path
-          d="M{line.map((p) => `${x(p.at)},${y(p.value)}`).join('L')}{line.length ===
-          1
-            ? 'h.01'
-            : ''}"
-          class="fill-none stroke-on"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
+  <div class="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3">
+    <svg
+      viewBox="0 0 {WIDTH} {HEIGHT}"
+      preserveAspectRatio="none"
+      class="block w-full touch-pan-y {zone ? 'h-[180px]' : 'h-[110px]'}"
+      role="img"
+      aria-label="{reading.label}. {summary}"
+      onpointermove={zone ? point : undefined}
+      onpointerleave={() => (near = undefined)}
+    >
+      {#if zone}
+        {#each [6, HEIGHT / 2, HEIGHT - 6] as height (height)}
+          <line
+            x1="0"
+            x2={WIDTH}
+            y1={height}
+            y2={height}
+            class="stroke-hairline"
+            vector-effect="non-scaling-stroke"
+          />
+        {/each}
+      {/if}
+      {#if bars}
+        {#each known as point (point.at)}
+          <rect
+            x={x(point.at) - thick / 2}
+            width={thick}
+            y={Math.min(y(point.value), y(0))}
+            height={Math.abs(y(point.value) - y(0))}
+            class="fill-on"
+          />
+        {/each}
+      {:else}
+        {#each lines as line (line[0].at)}
+          {#if zone && line.length > 1}
+            <path
+              d="M{x(line[0].at)},{HEIGHT - 6}L{along(line)}L{x(
+                line.at(-1)!.at,
+              )},{HEIGHT - 6}Z"
+              class="fill-on/20"
+            />
+          {/if}
+          <path
+            d="M{along(line)}{line.length === 1 ? 'h.01' : ''}"
+            class="fill-none stroke-on"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            vector-effect="non-scaling-stroke"
+          />
+        {/each}
+      {/if}
+      {#if near}
+        <line
+          x1={x(near.at)}
+          x2={x(near.at)}
+          y1="0"
+          y2={HEIGHT}
+          class="stroke-border-strong"
           vector-effect="non-scaling-stroke"
         />
-      {/each}
+      {/if}
+    </svg>
+    {#if zone}
+      <div
+        aria-hidden="true"
+        class="flex flex-col justify-between text-right text-[13px]/5 text-muted"
+      >
+        <span>{number(flat ? high : top)}</span>
+        {#if !flat}<span>{number(floor)}</span>{/if}
+      </div>
+      <div
+        aria-hidden="true"
+        class="mt-1 flex justify-between text-[13px]/5 text-muted"
+      >
+        {#each hours as hour, i (i)}
+          <span class={i % 2 ? "max-[480px]:hidden" : ""}>{hour}</span>
+        {/each}
+      </div>
     {/if}
-  </svg>
-  <p class="mt-2 text-[13px]/5 text-muted" aria-hidden="true">{summary}</p>
+  </div>
+  <p class="mt-2 text-[13px]/5 text-muted" aria-hidden="true">
+    {near && zone
+      ? `${timeIn(zone, near.at, $locale ?? undefined)}, ${words(near.value)}`
+      : summary}
+  </p>
 {/if}

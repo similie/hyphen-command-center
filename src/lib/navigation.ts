@@ -29,6 +29,7 @@ export const NAVIGATION: NavLink[] = [
     role: UserRoles.USER_MANAGER,
     tabs: [
       { href: "/admin/devices", label: "Profiles" },
+      { href: "/admin/devices/commands", label: "Functions" },
       { href: "/admin/devices/firmware", label: "Firmware repositories" },
     ],
   },
@@ -47,6 +48,14 @@ export const NAVIGATION: NavLink[] = [
   { href: "/admin/settings", label: "Settings", role: UserRoles.ADMIN },
 ];
 
+/** The pages of one device, after its address. */
+export const DEVICE_TABS = [
+  { path: "", label: "Overview", role: UserRoles.USER },
+  { path: "sensors", label: "Sensors", role: UserRoles.USER },
+  { path: "forwarders", label: "Forwarders", role: UserRoles.MANAGER },
+  { path: "controls", label: "Controls", role: UserRoles.MANAGER },
+];
+
 const owns = (link: NavLink, path: string) =>
   link.href === path || !!link.tabs?.some((tab) => tab.href === path);
 const isInside = ({ href, tabs = [] }: NavLink, path: string) =>
@@ -63,4 +72,10 @@ export const linksFor = (role?: UserRoles) =>
   NAVIGATION.filter((link) => (role ?? UserRoles.BLOCKED) >= link.role);
 
 /** The role a page needs, if it is in the navigation or belongs to a page that is. */
-export const roleFor = (path: string) => currentLink(path)?.role;
+export const roleFor = (path: string) => {
+  const tab = /^\/devices\/[^/]+\/([^/]+)/.exec(path)?.[1];
+  return (
+    DEVICE_TABS.find((one) => tab && one.path === tab)?.role ??
+    currentLink(path)?.role
+  );
+};

@@ -1,57 +1,58 @@
 <script lang="ts">
-  import { ForwardMapEditor } from "$components";
-  import BodyContainer from "$layouts/BodyContainer.svelte";
-  import { ForwardMapModel, onEvent, type IForwardMap, _t } from "$lib";
-  import { Accordion, AccordionItem, Heading, P } from "flowbite-svelte";
-  import { onDestroy, onMount } from "svelte";
-  const api = new ForwardMapModel();
-  let maps = $state<IForwardMap[]>([]);
-  let loading = $state(true);
-
-  const findForwardMaps = async () => {
-    try {
-      loading = true;
-      maps = await api.find().sort({ createdAt: "ASC" }).fetch();
-    } catch (e) {
-      console.error("Error fetching forward maps:", e);
-    } finally {
-      loading = false;
-    }
-  };
-
-  onMount(findForwardMaps);
-
-  onDestroy(
-    onEvent<IForwardMap>("forwardMap:created", (d: IForwardMap) => {
-      const index = maps.findIndex((x) => x.id === d.id);
-      if (index !== -1) {
-        maps[index] = d;
-        return;
-      }
-      maps.push(d);
-    }),
-  );
-
-  const onDelete = (map: IForwardMap) => {
-    maps = maps.filter((m) => m.id !== map.id);
-  };
+  import RecordList from "$components/fleet/RecordList.svelte";
+  import { Button } from "$components/ui";
+  import { _t, ForwardMapModel } from "$lib";
+  const load = async () => ({
+    records: await new ForwardMapModel().find().sort({ name: "ASC" }).fetch(),
+  });
+  const MOST = 6;
 </script>
 
-<BodyContainer>
-  {#if loading}
-    <P class="text-center">{$_t("Loading Forward Maps...")}</P>
-  {:else if maps.length === 0}
-    <P class="text-center">{$_t("No Forward Maps found")}.</P>
-  {:else}
-    <Accordion flush={true} class="w-full">
-      {#each maps as map}
-        <AccordionItem>
-          {#snippet header()}
-            <Heading tag="h5">{map.name}</Heading>
-          {/snippet}
-          <ForwardMapEditor forwardMap={map} {onDelete} />
-        </AccordionItem>
-      {/each}
-    </Accordion>
-  {/if}
-</BodyContainer>
+<RecordList
+  title={$_t("Forward maps")}
+  lead={$_t("How the values of a device are named in another system.")}
+  create={{
+    label: $_t("Create a forward map"),
+    href: "/admin/forwarders/forwardmaps/new",
+  }}
+  {load}
+  empty={{
+    title: $_t("There are no forward maps yet"),
+    text: $_t("Without one, values are sent on with the names the device uses."),
+  }}
+>
+  {#snippet row(map)}
+    {@const pairs = Object.entries(map.values ?? {})}
+    <li class="item">
+      <div class="min-w-0">
+        <h3>
+          <a class="link" href="/admin/forwarders/forwardmaps/{map.id}"
+            >{map.name}</a
+          >
+        </h3>
+        {#if map.description}
+          <p class="text-[13px]/5 text-muted">{map.description}</p>
+        {/if}
+        <p class="mt-1.5 flex flex-wrap gap-x-[18px] gap-y-1 text-[13px]/5">
+          {#each pairs.slice(0, MOST) as [from, to] (from)}
+            <span class="text-muted"
+              ><code class="text-ink">{from}</code>
+              {$_t("becomes")}
+              <code class="text-ink">{to}</code></span
+            >
+          {/each}
+          {#if pairs.length > MOST}
+            <span class="text-muted"
+              >{$_t("and {count} more", {
+                values: { count: pairs.length - MOST },
+              })}</span
+            >
+          {/if}
+        </p>
+      </div>
+      <Button href="/admin/forwarders/forwardmaps/{map.id}"
+        >{$_t("Configure")}<span class="sr-only">&nbsp;{map.name}</span></Button
+      >
+    </li>
+  {/snippet}
+</RecordList>

@@ -1,11 +1,16 @@
-import { DeviceModel, type IHighlight, type LatestReading } from "$lib/api";
-import { lastDay, newest, type LastDay } from "$lib/fleet";
+import {
+  DeviceModel,
+  type DayOfReadings,
+  type IHighlight,
+  type LatestReading,
+} from "$lib/api";
+import { newest } from "$lib/fleet";
 import { readingsOf } from "$lib/highlights";
 
 /** What devices sent last, read once for each profile or sensor on a page. */
 export class Examples {
   private found = $state.raw<Record<string, LatestReading[]>>({});
-  private days = $state.raw<Record<string, LastDay>>({});
+  private days = $state.raw<Record<string, DayOfReadings>>({});
   private asked = new Set<string>();
 
   /** `from` is "profile <id>" or "sensor <id>". */
@@ -21,15 +26,15 @@ export class Examples {
       this.asked.delete(from);
     }
   }
-  public async readDay(identity: string) {
-    if (this.asked.has(identity)) return;
-    this.asked.add(identity);
+  public async readDay(device: string) {
+    if (this.asked.has(device)) return;
+    this.asked.add(device);
     try {
-      const day = await lastDay(identity);
-      this.days = { ...this.days, [identity]: day };
+      const day = await new DeviceModel().readings(device);
+      this.days = { ...this.days, [device]: day };
     } catch (error) {
       console.error("Error reading the last day:", error);
-      this.asked.delete(identity);
+      this.asked.delete(device);
     }
   }
 
@@ -37,8 +42,8 @@ export class Examples {
   public of(from: string): LatestReading[] | undefined {
     return this.found[from];
   }
-  public day(identity: string): LastDay | undefined {
-    return this.days[identity];
+  public day(device: string): DayOfReadings | undefined {
+    return this.days[device];
   }
 
   /**

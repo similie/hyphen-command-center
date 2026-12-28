@@ -3,6 +3,12 @@ import { Refused, type HyphenModel } from "$lib/api/ellipsies/models/base";
 import { t } from "$lib/i18n";
 import { changesTo, clashes } from "$lib/utils/clashes";
 
+/** The reason the API gave, or else these words. */
+export const whyNot = (error: unknown, otherwise: string) =>
+  error instanceof Refused && error.status < 500 && error.message
+    ? t(error.message)
+    : otherwise;
+
 /** Saves and deletes one record, and says why when that doesn't work. */
 export class Editing<T extends IEntity> {
   public busy = $state(false);
@@ -30,10 +36,10 @@ export class Editing<T extends IEntity> {
       return await work();
     } catch (error) {
       console.error("Error saving:", error);
-      this.problem =
-        error instanceof Refused && error.status < 500 && error.message
-          ? t(error.message)
-          : t("Nothing was changed. Try again in a moment.");
+      this.problem = whyNot(
+        error,
+        t("Nothing was changed. Try again in a moment."),
+      );
     } finally {
       this.busy = false;
     }

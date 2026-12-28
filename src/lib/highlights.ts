@@ -14,6 +14,8 @@ export type Reading = {
   /** The same for the same value of the same device, every time. */
   id: string;
   highlight: string;
+  /** What it is, without which sensor it comes from. */
+  name: string;
   label: string;
   unit: string;
   decimals: number;
@@ -198,6 +200,7 @@ export const readingsOf = (
       {
         id: [highlight.id, sensorKey ?? FROM_PROFILE, source.key].join(" "),
         highlight: String(highlight.id),
+        name,
         label: which ? `${name}, ${which}` : name,
         unit: highlight.unit,
         decimals: highlight.decimals,
@@ -216,9 +219,20 @@ export const readingsOf = (
   });
 };
 
-/** What a device is about, in one value. */
-export const mainReading = (readings: Reading[]) =>
-  readings.find(({ state }) => state !== "missing") ?? readings[0];
+/** What a device is about, in one value: the one somebody picked for it, or the first. */
+export const mainReading = (readings: Reading[], picked?: unknown) =>
+  readings.find(({ id }) => id === picked) ??
+  readings.find(({ state }) => state !== "missing") ??
+  readings[0];
+
+/** The reading somebody picked, then the others in the order they had. */
+export const pickedFirst = <R extends { id: string }>(
+  readings: R[],
+  picked?: unknown,
+): R[] => [
+  ...readings.filter(({ id }) => id === picked),
+  ...readings.filter(({ id }) => id !== picked),
+];
 
 /** Parameters in the message that no highlight uses. */
 export const withoutMeaning = (content: unknown, readings: Reading[]) =>

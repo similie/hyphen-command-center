@@ -31,7 +31,7 @@
       help: "Add its sensors. Highlights then say what their values mean.",
       done: sensors > 0,
       label: "Add sensors",
-      href: `${at}?open=integrations`,
+      href: `${at}/sensors`,
     },
     {
       title: "Place it on the map",

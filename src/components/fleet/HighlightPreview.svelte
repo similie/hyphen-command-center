@@ -14,15 +14,15 @@
     example?: { highlight: IHighlight; one: LatestReading; reading: Reading };
   } = $props();
 
-  const identity = $derived(
+  const from = $derived(
     example && example.reading.show !== "number"
-      ? example.one.device.identity
+      ? String(example.one.device.id)
       : undefined,
   );
   $effect(() => {
-    if (identity) examples.readDay(identity);
+    if (from) examples.readDay(from);
   });
-  const day = $derived(identity ? examples.day(identity) : undefined);
+  const day = $derived(from ? examples.day(from) : undefined);
   const points = $derived(
     example && day
       ? day.messages.map(({ at, content }) => ({

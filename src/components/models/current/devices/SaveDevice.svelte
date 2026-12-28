@@ -3,7 +3,7 @@
   export type DeviceChanges = Partial<
     Pick<
       IDevice,
-      "name" | "notes" | "profile" | "lat" | "lng" | "tzOffsetHours"
+      "name" | "notes" | "profile" | "site" | "lat" | "lng" | "tzOffsetHours"
     >
   >;
   type Name = keyof DeviceChanges;
@@ -11,7 +11,7 @@
 
 <script lang="ts">
   import { Button, Dialog } from "$components/ui";
-  import { _t, clashes, DeviceModel } from "$lib";
+  import { _t, clashes, DeviceModel, type ISite } from "$lib";
   import { DeviceProfileStore } from "$lib/stores/deviceProfiles";
   /**
    * Saves changes to a device. If someone else changed the same thing since
@@ -19,19 +19,22 @@
    */
   let {
     device,
+    sites = [],
     api = new DeviceModel(),
   }: {
     device: IDevice;
+    sites?: ISite[];
     api?: Pick<DeviceModel, "find" | "update" | "setTimezone">;
   } = $props();
 
   /** What is chosen as one. Half of someone else's location is nowhere. */
   const PARTS: { label: string; fields: Name[] }[] = [
-    { label: "Device Name", fields: ["name"] },
+    { label: "Name", fields: ["name"] },
     { label: "Notes", fields: ["notes"] },
-    { label: "Device Profile", fields: ["profile"] },
+    { label: "Device profile", fields: ["profile"] },
+    { label: "Site", fields: ["site"] },
     { label: "Location", fields: ["lat", "lng"] },
-    { label: "Timezone offset hours", fields: ["tzOffsetHours"] },
+    { label: "Clock of the device", fields: ["tzOffsetHours"] },
   ];
   const NAMES = PARTS.flatMap(({ fields }) => fields);
 
@@ -59,10 +62,10 @@
   const shown = (values: DeviceChanges, fields: Name[]) => {
     const words = fields.map((field) => {
       const value = values[field];
-      const profile =
-        field === "profile" &&
-        $DeviceProfileStore.find(({ id }) => id === value);
-      return profile ? profile.name : String(value ?? "");
+      const named = { profile: $DeviceProfileStore, site: sites }[
+        field as string
+      ]?.find(({ id }) => id === value);
+      return named ? named.name : String(value ?? "");
     });
     return words.filter(Boolean).join(", ") || $_t("Nothing");
   };

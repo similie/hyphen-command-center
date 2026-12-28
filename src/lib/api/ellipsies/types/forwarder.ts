@@ -6,6 +6,8 @@ export enum ParameterValueOwnerBy {
   APPLICATION = "application",
   INTEGRATION = "integration",
   DEVICE = "device",
+  SITE = "site",
+  SENSOR = "sensor",
 }
 
 export interface IParameters extends IEntity {
