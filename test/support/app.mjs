@@ -66,10 +66,15 @@ export const createUser = async (values = {}) => {
     role: ROLE.VISITOR,
     ...values,
   };
-  const [user] = await sql`insert into "user" ${sql(row)} returning *`;
-  return user;
+  return unseen(await sql`insert into "user" ${sql(row)} returning *`);
 };
-export const findUser = async (uid) => (await sql`select * from "user" where uid = ${uid}`)[0];
+/** Without when they were last seen, which any request of theirs can change. */
+const unseen = ([user]) => {
+  if (!user) return undefined;
+  const { last_seen_at, ...rest } = user;
+  return rest;
+};
+export const findUser = async (uid) => unseen(await sql`select * from "user" where uid = ${uid}`);
 
 /** The session the app itself would have issued for this person. */
 export const tokenFor = ({ password, ...user }, options = {}, claims = {}) =>

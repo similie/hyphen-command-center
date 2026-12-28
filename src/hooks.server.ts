@@ -9,6 +9,7 @@ import {
 import {
   UserQuery,
   ConfigQuery,
+  noteSeen,
   SiteRoutingQuery,
   SITE_KEY,
 } from "$lib/server/db/query";
@@ -60,6 +61,7 @@ export async function handle({ event, resolve }) {
     if (!session) {
       return null;
     }
+    noteSeen(session.uid);
     /**
      * If we have activity before the session expires then renew the session
      */

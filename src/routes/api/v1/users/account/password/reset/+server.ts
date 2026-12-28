@@ -1,4 +1,4 @@
-import { isEmail, VerificationContext } from "$lib";
+import { isEmail } from "$lib";
 import { SendJsonError, SendJson, siteUrl } from "$lib/server";
 import { countTry } from "$lib/server/utils/tries";
 import { UserQuery } from "$lib/server/db/query";
@@ -40,12 +40,7 @@ export const POST: RequestHandler = async (event) => {
     if (!config) {
       return SendJson({ ok: true });
     }
-    await uq.sendPasswordLink(
-      user,
-      config,
-      siteUrl(event, config),
-      VerificationContext.RESET_PASSWORD,
-    );
+    await uq.sendPasswordLink(user, config, siteUrl(event, config));
     return SendJson({ ok: true });
   } catch (e) {
     console.error("Error finding user", e);

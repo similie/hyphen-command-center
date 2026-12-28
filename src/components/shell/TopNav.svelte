@@ -9,6 +9,8 @@
 
   const user = $derived($siteUser ?? page.data.session?.user);
   const links = $derived(linksFor(user?.role));
+  /** People somebody still has to let in. */
+  const waiting = $derived(page.data.waiting ?? 0);
   const current = $derived(currentLink(page.url.pathname));
 </script>
 
@@ -32,10 +34,18 @@
         <a
           href={link.href}
           aria-current={here ? "page" : undefined}
-          class="flex flex-none items-center border-y-2 border-t-transparent text-sm font-medium whitespace-nowrap no-underline {here
+          class="relative flex flex-none items-center border-y-2 border-t-transparent text-sm font-medium whitespace-nowrap no-underline {here
             ? 'border-b-ink text-ink'
             : 'border-b-transparent text-muted hover:text-ink'}"
-          >{$_t(link.label)}</a
+          >{$_t(link.label)}{#if link.href === "/users" && waiting}<span
+              aria-hidden="true"
+              class="ml-1.5 min-w-5 rounded-full bg-brand px-1.5 text-center text-xs/5 text-on-brand tabular-nums"
+              >{waiting}</span
+            ><span class="sr-only"
+              >, {$_t("{count, plural, one {# person waits} other {# people wait}}", {
+                values: { count: waiting },
+              })}</span
+            >{/if}</a
         >
       {/each}
     </nav>

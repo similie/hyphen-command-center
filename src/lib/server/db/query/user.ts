@@ -1,5 +1,6 @@
 import {
   type UserModel,
+  type ChangedUser,
   type UserValidityCheck,
   type UserValidityCheckResponse,
   type UUID,
@@ -12,7 +13,7 @@ import {
 } from "$lib/types";
 import bcrypt from "bcryptjs";
 import { randomBytes, randomUUID } from "node:crypto";
-import { eq, and, gt, gte, lte, or, ilike } from "drizzle-orm";
+import { and, desc, eq, gt, gte, isNull, lte, or, type SQL } from "drizzle-orm";
 import {
   OtpTable,
   RegistrationTable,
@@ -20,6 +21,7 @@ import {
   UserTable,
   VerificationTokenTable,
 } from "../schema";
+import { InvitationQuery } from "./invitation";
 import { ModelQuery } from "./model-query";
 import jwt from "jsonwebtoken";
 import {
@@ -40,7 +42,6 @@ import {
   createCacheKey,
   EllipsiesConnector,
   emailRegex,
-  isUUID,
 } from "$lib";
 import { error, type RequestEvent } from "@sveltejs/kit";
 import { SystemEmail } from "$lib/server/email";
@@ -97,11 +98,10 @@ export class RegistrationQuery extends ModelQuery<Registration> {
         return false;
       }
 
-      const registration = await this.findOne({ uid: token });
-      if (!registration) {
-        return false;
-      }
-      return registration?.active;
+      return !!(
+        (await this.findActive(token)) ??
+        (await new InvitationQuery().findBySecret(token))
+      );
     } catch {}
   }
 
@@ -120,24 +120,40 @@ export class RegistrationQuery extends ModelQuery<Registration> {
     return (await this.count({ email, active: false })) > 0;
   }
 
-  public async findPending(email: string) {
-    return (await this.find({ email, active: true })).pop();
+  /** Somebody who signs up. An invitation is opened by its secret only. */
+  private async findSignUp(where: SQL | undefined, verified?: boolean) {
+    const [found] = await this.db
+      .select()
+      .from(RegistrationTable)
+      .where(
+        and(
+          where,
+          eq(RegistrationTable.active, true),
+          isNull(RegistrationTable.linkHash),
+          verified ? eq(RegistrationTable.verified, true) : undefined,
+        ),
+      )
+      .orderBy(desc(RegistrationTable.created_at))
+      .limit(1);
+    return found as Registration | undefined;
+  }
+
+  public findPending(email: string) {
+    return this.findSignUp(eq(RegistrationTable.email, email));
   }
 
   /** The registration, if its email address is confirmed and it isn't used. */
   public async findReady(uid: unknown) {
-    if (typeof uid !== "string" || !validate(uid)) {
-      return undefined;
-    }
-    return this.findOne({ uid: uid as UUID, active: true, verified: true });
+    return typeof uid === "string" && validate(uid)
+      ? this.findSignUp(eq(RegistrationTable.uid, uid), true)
+      : undefined;
   }
 
   /** A registration that isn't used yet. */
   public async findActive(uid: unknown) {
-    if (typeof uid !== "string" || !validate(uid)) {
-      return undefined;
-    }
-    return this.findOne({ uid: uid as UUID, active: true });
+    return typeof uid === "string" && validate(uid)
+      ? this.findSignUp(eq(RegistrationTable.uid, uid))
+      : undefined;
   }
 
   /**
@@ -146,14 +162,14 @@ export class RegistrationQuery extends ModelQuery<Registration> {
    */
   public async claim(uid: UUID) {
     const claimed = await this.update(
-      { active: false },
+      { active: false, usedAt: new Date() },
       { uid, active: true, verified: true },
     );
     return claimed.length === 1;
   }
 
   public release(uid: UUID) {
-    return this.update({ active: true }, { uid });
+    return this.update({ active: true, usedAt: null }, { uid });
   }
 
   public generate(values: Partial<Registration>) {
@@ -210,7 +226,7 @@ export class UserQuery extends ModelQuery<UserModel> {
   public static readonly KNOWN_BROWSER = "s-known-browser";
   private readonly passwordResetPath = "/account/forgot-password";
   private readonly saltRounds = 10;
-  public constructor(private userModel?: UserModel) {
+  public constructor() {
     super(UserTable);
   }
 
@@ -370,7 +386,12 @@ export class UserQuery extends ModelQuery<UserModel> {
           .select({ uid: UserTable.uid })
           .from(UserTable)
           .where(
-            and(eq(UserTable.role, UserRoles.ADMIN), eq(UserTable.active, true)),
+            and(
+              eq(UserTable.role, UserRoles.ADMIN),
+              eq(UserTable.active, true),
+              // Someone who never chose a password can't take over.
+              eq(UserTable.resetPassword, false),
+            ),
           )
           .orderBy(UserTable.uid)
           .for("update");
@@ -382,8 +403,16 @@ export class UserQuery extends ModelQuery<UserModel> {
     });
   }
 
-  /** Changes one person. Every rule about who may change what is here. */
-  public async changePerson(editor: UserModel, uid: unknown, body: unknown) {
+  /**
+   * Changes one person. Every rule about who may change what is here. Somebody
+   * who waited and may come in now gets an email, because nobody else says so.
+   */
+  public async changePerson(
+    editor: UserModel,
+    uid: unknown,
+    body: unknown,
+    site: { config: SiteConfig | null; url: string },
+  ): Promise<ChangedUser> {
     const { person, self } = await this.personFor(editor, uid);
     const values = personFields(body, UserQuery.isAdminUser(editor));
     if (!Object.keys(values).length) {
@@ -394,7 +423,7 @@ export class UserQuery extends ModelQuery<UserModel> {
       throw error(403, "Someone else has to change your role");
     }
     if (role !== person.role) {
-      this.checkRole(editor, role);
+      UserQuery.checkRole(editor, role);
     }
     await this.checkFree(values, person.uid);
 
@@ -402,7 +431,9 @@ export class UserQuery extends ModelQuery<UserModel> {
       a && r === UserRoles.ADMIN;
     const [updated] = await this.keepAnAdmin(
       person.uid,
-      isActiveAdmin(person.role, person.active) && !isActiveAdmin(role, active),
+      !person.resetPassword &&
+        isActiveAdmin(person.role, person.active) &&
+        !isActiveAdmin(role, active),
       (tx) =>
         tx
           .update(UserTable)
@@ -413,54 +444,62 @@ export class UserQuery extends ModelQuery<UserModel> {
     if (!updated) {
       throw error(404, "User not found");
     }
-    const user = updated as UserModel;
+    const user = this.omitPassword(updated as UserModel);
     await this.afterChange(user, person);
-    return this.omitPassword(user);
+    const letIn =
+      person.active &&
+      person.role === UserRoles.GUEST &&
+      user.active &&
+      user.role > UserRoles.GUEST;
+    return letIn && site.config
+      ? { ...user, told: await UserQuery.tellLetIn(user, site.config, site.url) }
+      : user;
   }
 
-  private checkRole(editor: UserModel, role: UserRoles) {
+  public static checkRole(editor: UserModel, role: UserRoles) {
     if (role >= UserRoles.ADMIN && editor.role < UserRoles.ADMIN) {
       throw error(403, "Only an admin can make an admin");
     }
   }
 
-  /** Adds a person, who then chooses a password from an emailed link. */
-  public async createPerson(
-    editor: UserModel,
-    body: unknown,
-    config: SiteConfig,
-  ) {
-    const values = personFields(body, true);
-    const { name, username, email } = values;
-    if (!name || !username || !email) {
-      throw error(400, "A name, username and email address are needed");
-    }
-    const role = values.role ?? UserQuery.signUpRole(config);
-    this.checkRole(editor, role);
-    await this.checkFree(values);
-    return this.createOne({ ...values, role, password: randomPassword() });
-  }
-
+  /**
+   * Removes someone who is blocked, or who was never let in. Blocking first
+   * keeps a wrong click from being final.
+   */
   public async removePerson(editor: UserModel, uid: unknown) {
     const { person, self } = await this.personFor(editor, uid);
     if (self) {
       throw error(403, "Someone else has to remove your account");
     }
+    const outside = or(
+      lte(UserTable.role, UserRoles.GUEST),
+      eq(UserTable.active, false),
+    );
     try {
-      await this.keepAnAdmin(
-        person.uid,
-        person.role === UserRoles.ADMIN && person.active,
-        async (tx) => {
-          for (const table of [
-            VerificationTokenTable,
-            OtpTable,
-            UserConfigTable,
-          ]) {
-            await tx.delete(table).where(eq(table.userId, person.uid));
-          }
-          await tx.delete(UserTable).where(eq(UserTable.uid, person.uid));
-        },
-      );
+      await this.db.transaction(async (tx) => {
+        const [found] = await tx
+          .select({ uid: UserTable.uid })
+          .from(UserTable)
+          .where(and(eq(UserTable.uid, person.uid), outside))
+          .for("update");
+        if (!found) {
+          throw error(409, "Block them first");
+        }
+        for (const table of [
+          VerificationTokenTable,
+          OtpTable,
+          UserConfigTable,
+        ]) {
+          await tx.delete(table).where(eq(table.userId, person.uid));
+        }
+        await tx.delete(UserTable).where(eq(UserTable.uid, person.uid));
+        if (person.active && person.role === UserRoles.GUEST) {
+          // Declined, not blocked, so the address may be used to ask again.
+          await tx
+            .delete(RegistrationTable)
+            .where(eq(RegistrationTable.uid, person.uid));
+        }
+      });
     } catch (e: any) {
       if ((e.cause ?? e).code === FOREIGN_KEY_VIOLATION) {
         throw error(409, "Other records belong to this person. Block them instead");
@@ -471,6 +510,16 @@ export class UserQuery extends ModelQuery<UserModel> {
     return this.omitPassword(person);
   }
 
+  /**
+   * For a lost phone or laptop. Ends every session, and no browser may skip
+   * the emailed code any more.
+   */
+  public async signOutPerson(editor: UserModel, uid: unknown) {
+    const { person } = await this.personFor(editor, uid);
+    await UserQuery.invalidateBrowserSessions(person);
+    await UserQuery.endSessions(person.uid);
+  }
+
   /** Emails a link to choose a new password. */
   public async sendResetLink(
     editor: UserModel,
@@ -479,12 +528,7 @@ export class UserQuery extends ModelQuery<UserModel> {
     url: string,
   ) {
     const { person } = await this.personFor(editor, uid);
-    return this.sendPasswordLink(
-      person,
-      config,
-      url,
-      VerificationContext.RESET_PASSWORD,
-    );
+    return this.sendPasswordLink(person, config, url);
   }
 
   public async getCounts() {
@@ -634,78 +678,6 @@ ORDER BY
     }
 
     return validityCheck;
-  }
-
-  private processSearchParams(
-    search: string = "",
-    active = true,
-    role?: number,
-  ) {
-    if (!this.userModel) {
-      throw new Error("User not found");
-    }
-
-    // is search is a url get the last slash part
-    if (search && search.match(/^https?:\/\//)) {
-      const parts = search.split("/");
-      search = parts.pop() || "";
-    }
-
-    const searchConditions = search
-      ? [
-          ilike(UserTable.email, `%${search.toLowerCase()}%`),
-          ilike(UserTable.username, `%${search.toLowerCase()}%`),
-          ilike(UserTable.name, `%${search.toLowerCase()}%`),
-
-          // cast uid to text so ilike works
-        ]
-      : [];
-    if (search && isUUID(search)) {
-      searchConditions.length = 0;
-      searchConditions.push(eq(UserTable.uid, search));
-    }
-
-    const searchRole =
-      typeof role !== "undefined" && role > -1 && role < this.userModel.role
-        ? eq(UserTable.role, role)
-        : lte(UserTable.role, this.userModel.role);
-
-    return and(
-      searchRole,
-      eq(UserTable.active, active),
-      searchConditions.length > 0 ? or(...searchConditions) : undefined,
-    );
-  }
-
-  async countAllSearchUsers(search: string = "", active = true, role?: number) {
-    const count = await this.db.$count(
-      UserTable,
-      this.processSearchParams(search, active, role),
-    );
-    return count;
-  }
-
-  async all(
-    skip = 0,
-    limit = 0,
-    active = true,
-    search?: string,
-    role?: number,
-  ) {
-    const query = this.select()
-      .where(this.processSearchParams(search, active, role))
-      .orderBy(UserTable.name);
-
-    if (skip) {
-      query.offset(skip);
-    }
-
-    if (limit) {
-      query.limit(limit);
-    }
-
-    const users = (await query.execute()) as UserModel[];
-    return this.filterAllPasswords(users);
   }
 
   public isEmailVerified(identifier: string) {
@@ -926,30 +898,35 @@ ORDER BY
   }
 
   /**
-   * Sends someone a link to choose their password. Earlier links of the same
-   * kind stop working. The caller gets the link too, for when email fails.
+   * Sends someone a link to choose a new password. Earlier ones stop working.
+   * The caller gets the link too, for when email fails.
    */
   public async sendPasswordLink(
     user: UserModel,
     config: SiteConfig,
     url: string,
-    context: VerificationContext,
-    invitedBy?: string,
   ) {
+    const context = VerificationContext.RESET_PASSWORD;
     await UserQuery.invalidateBrowserSessions(user, context);
     const token = await UserQuery.buildUserToken(user, context);
     const link = this.buildPasswordChangeHref(token, url);
-    const { username, role } = user;
-    const sent = await SystemEmail.send(
-      user.email,
-      context === VerificationContext.INVITATION
-        ? {
-            templateName: "account",
-            data: { href: link, config, username, role, invitedBy },
-          }
-        : { templateName: "password", data: { href: link, config } },
-    );
+    const sent = await SystemEmail.send(user.email, {
+      templateName: "password",
+      data: { href: link, config },
+    });
     return { sent: !!sent, link };
+  }
+
+  private static async tellLetIn(
+    { email, role }: UserModel,
+    config: SiteConfig,
+    url: string,
+  ) {
+    const href = `${url.replace(/\/$/, "")}/signin`;
+    return !!(await SystemEmail.send(email, {
+      templateName: "approved",
+      data: { config, href, role },
+    }));
   }
 
   /** Tells someone that their password changed, in case it wasn't them. */
@@ -1000,12 +977,7 @@ ORDER BY
       VerificationContext.NOT_ME,
     );
     await this.updatePassword(randomPassword(), user.uid);
-    const { sent } = await this.sendPasswordLink(
-      user,
-      config,
-      url,
-      VerificationContext.RESET_PASSWORD,
-    );
+    const { sent } = await this.sendPasswordLink(user, config, url);
     return { sent };
   }
 

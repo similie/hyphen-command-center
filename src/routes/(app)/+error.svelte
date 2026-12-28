@@ -11,15 +11,11 @@
     UserRolesStringsNames,
   } from "$lib";
   import { roleFor } from "$lib/navigation";
+  import { FOR_ROLE } from "$lib/roles";
 
   type Part = "fleet" | "devices" | "retry" | "reference" | "signin";
   type Problem = { title: string; text: string; actions: Part[] };
 
-  const FOR: Partial<Record<UserRoles, string>> = {
-    [UserRoles.MANAGER]: "It is for managers, user managers and admins.",
-    [UserRoles.USER_MANAGER]: "It is for user managers and admins.",
-    [UserRoles.ADMIN]: "It is for admins.",
-  };
   const BROKEN: Problem = {
     title: "Something broke on our side",
     text: "Your devices are still recording. Try again, and if it keeps happening, send us the reference.",
@@ -33,7 +29,7 @@
     ],
   );
   const needed = $derived(
-    FOR[roleFor(page.url.searchParams.get("for") ?? "") ?? UserRoles.GUEST],
+    FOR_ROLE[roleFor(page.url.searchParams.get("for") ?? "") ?? UserRoles.GUEST],
   );
   const reference = $derived(page.error?.reference);
 

@@ -17,7 +17,7 @@ export const PATCH: RequestHandler = async (event) => {
     throw error(400, "A password needs at least 8 characters");
   }
 
-  const query = new UserQuery(session.user);
+  const query = new UserQuery();
   if (await query.validPassword(password, session.user.uid)) {
     throw error(400, "Please choose a different password");
   }
@@ -40,7 +40,7 @@ export const POST: RequestHandler = async (event) => {
   if (!session || !config) {
     throw error(401, "Unauthorized");
   }
-  const { sent, link } = await new UserQuery(session.user).sendResetLink(
+  const { sent, link } = await new UserQuery().sendResetLink(
     session.user,
     event.params.uid,
     config,

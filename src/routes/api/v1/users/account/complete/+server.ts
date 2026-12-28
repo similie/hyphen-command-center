@@ -1,6 +1,10 @@
 import { isPassword, UserRoles, type UserModel } from "$lib";
 import { SendJsonError } from "$lib/server";
-import { UserQuery, RegistrationQuery } from "$lib/server/db/query";
+import {
+  InvitationQuery,
+  RegistrationQuery,
+  UserQuery,
+} from "$lib/server/db/query";
 import { error, json, type RequestHandler } from "@sveltejs/kit";
 
 const isText = (value: unknown) =>
@@ -19,15 +23,20 @@ const chosenDetails = (body: any): Partial<UserModel> | null => {
   return valid ? { name, username, password, phone, bio, avatar } : null;
 };
 
+/** Finishes an account, after signing up or with the link of an invitation. */
 export const POST: RequestHandler = async (event) => {
+  const body = await event.request.json().catch(() => null);
+  const invited = body?.token !== undefined;
   const session = await event.locals.auth();
-  if (session?.user && session.user.role !== UserRoles.ADMIN) {
+  if (!invited && session?.user && session.user.role !== UserRoles.ADMIN) {
     throw error(403, "Unauthorized");
   }
 
-  const body = await event.request.json().catch(() => null);
   const rq = new RegistrationQuery();
-  const registration = await rq.findReady(body?.uid);
+  const iq = new InvitationQuery();
+  const registration = invited
+    ? await iq.findBySecret(body.token)
+    : await rq.findReady(body?.uid);
   if (!registration) {
     throw error(401, "Unauthorized");
   }
@@ -40,8 +49,14 @@ export const POST: RequestHandler = async (event) => {
   if (await query.count({ username: details.username })) {
     return SendJsonError(400, "This username is taken");
   }
+  if (await iq.hasAccount(registration.email)) {
+    return SendJsonError(400, "This email address has an account already");
+  }
 
-  if (!(await rq.claim(registration.uid))) {
+  const claimed = invited
+    ? await iq.claim(body.token)
+    : await rq.claim(registration.uid);
+  if (!claimed) {
     throw error(401, "Unauthorized");
   }
   try {
@@ -51,10 +66,15 @@ export const POST: RequestHandler = async (event) => {
         // Files added while signing up belong to this id already.
         uid: registration.uid,
         email: registration.email,
-        role: UserQuery.signUpRole(await event.locals.config()),
+        role: invited
+          ? registration.role!
+          : UserQuery.signUpRole(await event.locals.config()),
       },
       false,
     );
+    await iq
+      .closeOthers(registration.email, registration.uid)
+      .catch((e) => console.error("Other invitations stay open:", e.message));
     // Opening the emailed link proved the address, like a code would.
     const started = await query.startSession(event, user, {
       code: true,

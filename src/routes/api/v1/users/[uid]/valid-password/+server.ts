@@ -16,7 +16,7 @@ export const POST: RequestHandler = async (event) => {
     throw error(429, "Too many tries. Please wait 15 minutes");
   }
   const { password } = await event.request.json();
-  const valid = await new UserQuery(session.user).validPassword(password, uid);
+  const valid = await new UserQuery().validPassword(password, uid);
   if (valid) {
     await uncountTry(event, "sign-in", uid);
   }

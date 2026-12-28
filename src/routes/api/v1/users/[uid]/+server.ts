@@ -13,7 +13,7 @@ export const GET: RequestHandler = async (event) => {
     if (!uid || !isUUID(uid)) {
       throw error(400, "Invalid user");
     }
-    const query = new UserQuery(sessionUser);
+    const query = new UserQuery();
     const user = await query.findOne({ uid });
     if (!user) {
       throw error(400, "Invalid User");

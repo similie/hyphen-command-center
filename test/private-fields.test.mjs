@@ -17,16 +17,20 @@ test("a password hash never leaves the server, whoever asks", async () => {
     const one = await get(`/api/v1/users/${user.uid}`, { as });
     assert.equal(one.json.username, user.username);
     clean("one user", one);
-    clean("the list", await get("/api/v1/users", { as }));
+    const list = await get(`/api/v1/users/people?list=people&search=${user.username}`, { as });
+    assert.equal(list.json.count, 1);
+    clean("the list", list);
     clean("the page", await get("/users", { as }));
-    clean("the search", await get(`/api/v1/users/search?search=${user.username}`, { as }));
     clean("a change", await put("/api/v1/users", { values: { name: "New name" }, where: { uid: user.uid } }, { as }));
     clean("a profile change", await patch(`/api/v1/users/${user.uid}/profile`, { name: "Again" }, { as }));
   }
   clean("your own record", await get(`/api/v1/users/${user.uid}`, { as: user }));
   clean("your own profile", await patch(`/api/v1/users/${user.uid}/profile`, { name: "Mine" }, { as: user }));
   clean("signing in", await post("/api/v1/users/login", { identifier: user.username, password: PASSWORD }));
-  clean("removing someone", await del("/api/v1/users", { uid: user.uid }, { as: admin }));
+  await put("/api/v1/users", { values: { role: ROLE.BLOCKED }, where: { uid: user.uid } }, { as: admin });
+  const removed = await del("/api/v1/users", { uid: user.uid }, { as: admin });
+  assert.equal(removed.status, 200);
+  clean("removing someone", removed);
 });
 
 const settings = async () => (await sql`select * from config where key = 'Similie'`)[0];

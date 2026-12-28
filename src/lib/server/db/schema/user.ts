@@ -18,6 +18,13 @@ export const RegistrationTable = pgTable("registration", {
   verified: boolean("verified").notNull().default(false),
   active: boolean("active").notNull().default(true),
   emailSent: timestamp("email_sent").notNull().defaultNow(),
+  usedAt: timestamp("used_at", { withTimezone: true }),
+  // An invitation has all of these, somebody who signs up has none.
+  role: integer("role"),
+  invitedBy: uuid("invited_by"),
+  expiresAt: timestamp("expires_at", { withTimezone: true }),
+  /** SHA-256 of the secret in the link. The secret is only in the email. */
+  linkHash: varchar("link_hash", { length: 64 }),
   created_at: timestamp("created_at").notNull().defaultNow(),
   updated_at: timestamp("updated_at")
     .notNull()
@@ -43,6 +50,8 @@ export const UserTable = pgTable("user", {
     () => ApplicationSubmissionTable.uid,
   ),
   applicationComplete: boolean("application_complete").notNull().default(false),
+  /** Written every few minutes while someone is here. */
+  lastSeenAt: timestamp("last_seen_at", { withTimezone: true }),
   created_at: timestamp("created_at").notNull().defaultNow(),
   updated_at: timestamp("updated_at")
     .notNull()

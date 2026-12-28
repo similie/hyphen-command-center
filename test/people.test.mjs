@@ -55,7 +55,7 @@ test("only an admin can change, reset or remove an admin", async () => {
   });
   assert.equal((await mailTo(admin.email, { wait: 200 })).length, 0);
   const other = await createUser({ role: ROLE.ADMIN });
-  assert.equal((await change(other, admin.uid, { name: "Changed" })).status, 200);
+  for (const values of [{ name: "Changed" }, { role: ROLE.BLOCKED }]) assert.equal((await change(other, admin.uid, values)).status, 200);
   assert.equal((await remove(other, { uid: admin.uid })).status, 200);
 });
 
@@ -73,8 +73,8 @@ test("nobody changes their own role or switches themselves off", async () => {
 
 for (const [what, act] of [
   ["demoting", (as, uid) => change(as, uid, { role: ROLE.VISITOR })],
-  ["blocking", (as, uid) => change(as, uid, { active: false })],
-  ["removing", (as, uid) => remove(as, { uid })],
+  ["switching off", (as, uid) => change(as, uid, { active: false })],
+  ["blocking", (as, uid) => change(as, uid, { role: ROLE.BLOCKED })],
 ]) {
   test(`two admins ${what} each other at the same moment leaves one`, async () => {
     const others = (await sql`update "user" set active = false where role = ${ROLE.ADMIN} and active returning uid`).map((u) => u.uid);
@@ -168,7 +168,7 @@ test("people still manage their own profile and password, and managers manage ot
   await refused(stranger, { "signed out": () => change(undefined, stranger.uid, { name: "x" }), "signed out remove": () => remove(undefined, { uid: stranger.uid }) });
 
   const manager = await createUser({ role: ROLE.USER_MANAGER });
-  for (const values of [{ role: ROLE.MANAGER }, { role: ROLE.USER_MANAGER }, { role: ROLE.BLOCKED }, { active: false }, { active: true, role: ROLE.VISITOR }])
+  for (const values of [{ role: ROLE.MANAGER }, { role: ROLE.USER_MANAGER }, { role: ROLE.BLOCKED }, { active: false }, { active: true, role: ROLE.VISITOR }, { role: ROLE.BLOCKED }])
     assert.equal((await change(manager, stranger.uid, values)).status, 200, JSON.stringify(values));
   assert.equal((await remove(manager, { uid: stranger.uid })).status, 200);
 });

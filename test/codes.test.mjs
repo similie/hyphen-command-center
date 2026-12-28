@@ -40,7 +40,7 @@ test("the right password alone opens nothing", async () => {
 
   for (const cookies of [{ [STEP]: step }, { e_ses_val: step }, { e_ses_val: step, [TRUSTED]: step }, { [TRUSTED]: step }]) {
     for (const path of ["/about", "/users", "/admin/settings"]) assert.equal((await get(path, { cookies })).location, "/signin", path);
-    for (const path of ["/api/v1/users", `/api/v1/users/${user.uid}`, "/api/v1/users/search?search=a"]) assert.equal((await get(path, { cookies })).status, 401, path);
+    for (const path of ["/api/v1/users/people?list=people", `/api/v1/users/${user.uid}`]) assert.equal((await get(path, { cookies })).status, 401, path);
     for (const path of ["session", "tap"]) assert.deepEqual((await get(`/api/v1/users/${path}`, { cookies })).json, { ok: false });
     assert.equal((await patch(`/api/v1/users/${user.uid}/reset-password`, { password: "another long password" }, { cookies })).status, 401);
   }

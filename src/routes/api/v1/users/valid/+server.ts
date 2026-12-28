@@ -27,7 +27,7 @@ export const POST: RequestHandler = async (event) => {
   }
 
   try {
-    const query = new UserQuery(session!);
+    const query = new UserQuery();
     const valid = await query.valid(body);
     return SendJson(valid);
   } catch (e: any) {

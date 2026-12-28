@@ -2,8 +2,11 @@ import { ApiModel } from "../base";
 import {
   isUUID,
   type CartItem,
-  type InvitedUser,
+  type ChangedUser,
+  type InvitationResponse,
   type PasswordLinkResponse,
+  type PeopleList,
+  type PeoplePage,
   type LoginResponse,
   type ProductsModel,
   type Registration,
@@ -86,15 +89,44 @@ export class UserApi extends ApiModel<UserModel> {
     return body;
   }
 
-  public override async create(content: Partial<UserModel>) {
-    const results = await this.post(this.urlSet(""), this.parseBody(content));
-    return this.answer<InvitedUser>(results);
+  /** One page of a list on the Users page. A search can also be one id. */
+  public async people(list: PeopleList, search = "", page = 1) {
+    const query = new URLSearchParams({ list, search, page: String(page) });
+    const results = await this.get(this.urlSet(`people?${query}`));
+    return this.answer<PeoplePage>(results);
+  }
+
+  /** Emails someone a link to join with. */
+  public async invite(person: Pick<UserModel, "name" | "email" | "role">) {
+    const results = await this.post(this.urlSet(""), this.parseBody(person));
+    return this.answer<InvitationResponse>(results);
+  }
+
+  public async inviteAgain(uid: UUID) {
+    const path = this.urlSet(`invitations/${uid}`);
+    return this.answer<InvitationResponse>(
+      await this.post(path, this.parseBody({})),
+    );
+  }
+
+  public async withdraw(uid: UUID) {
+    const path = this.urlSet(`invitations/${uid}`);
+    return this.answer<{ uid: UUID }>(
+      await this.delete(path, this.parseBody({})),
+    );
+  }
+
+  public async signOutEverywhere(uid: UUID) {
+    const path = this.urlSet(`${uid}/sign-out`);
+    return this.answer<{ ok: boolean }>(
+      await this.post(path, this.parseBody({})),
+    );
   }
 
   public override async update(values: Partial<UserModel>, where: any) {
     const body = this.parseBody({ values, where });
     const results = await this.put(this.urlSet(""), body);
-    const [user] = await this.answer<UserModel[]>(results);
+    const [user] = await this.answer<ChangedUser[]>(results);
     return user;
   }
 
@@ -139,28 +171,6 @@ export class UserApi extends ApiModel<UserModel> {
     if (!results.ok) {
       throw new RequestError(results.status);
     }
-    return results.json();
-  }
-
-  async all() {
-    const results = await this.get(this.urlSet(""));
-    return results.json();
-  }
-
-  async search(
-    search: string,
-    skip = 0,
-    limit = 30,
-    role?: number,
-  ): Promise<{
-    users: UserModel[];
-    count: number;
-  }> {
-    let queryString = `search=${search}&skip=${skip}&limit=${limit}`;
-    if (typeof role !== "undefined") {
-      queryString += `&role=${role}`;
-    }
-    const results = await this.get(this.urlSet(`search?${queryString}`));
     return results.json();
   }
 
@@ -220,10 +230,10 @@ export class UserApi extends ApiModel<UserModel> {
   }
 
   async accountCreate(
-    registration: Partial<UserModel & Registration>,
+    account: Partial<Omit<UserModel, "uid">> & { uid?: string; token?: string },
   ) {
     const results = await this.post(this.urlSet("account/complete"), {
-      ...this.parseBody(registration),
+      ...this.parseBody(account),
       headers: {
         "Content-Type": "application/json",
       },

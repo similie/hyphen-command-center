@@ -3,16 +3,32 @@
   import { page } from "$app/state";
   import { Toast, Toasts } from "$components";
   import { SessionEnded } from "$components/account";
+  import { NotForThem } from "$components/shell";
   import { Primary } from "$layouts";
-  import { outage, siteUser, t, userConfig, watchConnection } from "$lib";
+  import {
+    outage,
+    seenAs,
+    siteUser,
+    t,
+    userConfig,
+    viewAs,
+    watchConnection,
+  } from "$lib";
   import { flowbite } from "$lib/flowbite";
+  import { roleFor } from "$lib/navigation";
   import { DeviceProfileStore } from "$lib/stores/deviceProfiles";
   import { ThemeProvider } from "flowbite-svelte";
   import { onMount } from "svelte";
   let { children } = $props();
+  const real = $derived(page.data?.session?.user);
+  const seen = $derived(seenAs(real, $viewAs));
+  /** The server goes by the real role, so it did send this page. */
+  const hidden = $derived(
+    !!seen && seen !== real && (roleFor(page.url.pathname) ?? 0) > seen.role,
+  );
+  $effect(() => siteUser.set(seen));
   $effect(() => {
     const data = page.data;
-    siteUser.set(data?.session?.user);
     if (data?.userConfig && !$userConfig) {
       userConfig.set(data.userConfig);
     }
@@ -36,7 +52,7 @@
 <Toasts />
 <ThemeProvider theme={flowbite}>
   <Primary>
-    {@render children()}
+    {#if hidden}<NotForThem />{:else}{@render children()}{/if}
   </Primary>
   <SessionEnded />
 </ThemeProvider>

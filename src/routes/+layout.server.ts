@@ -7,9 +7,9 @@ import {
   DeviceProfile,
   UserRoles,
 } from "$lib";
-import { UserQuery } from "$lib/server/db/query";
+import { countWaiting, UserQuery } from "$lib/server/db/query";
 import { redirect } from "@sveltejs/kit";
-import type { RequestEvent } from "@sveltejs/kit";
+import type { RequestEvent, ServerLoadEvent } from "@sveltejs/kit";
 import { roleFor } from "$lib/navigation";
 import type { IDeviceProfile } from "$lib";
 import { LicenseAgreementQuery } from "$lib/server";
@@ -64,7 +64,9 @@ const fulfillPublicPaths = async (
   return { session, config, userConfig };
 };
 
-export const load = async (event: RequestEvent) => {
+export const load = async (event: ServerLoadEvent) => {
+  // The Users page asks again when somebody was let in.
+  event.depends("app:waiting");
   const method = event.request.method;
   const path = event.url.pathname;
   const settings = await event.locals.config();
@@ -111,6 +113,8 @@ export const load = async (event: RequestEvent) => {
   try {
     const userConfig = await event.locals.userConfig(session.uid);
     return {
+      waiting:
+        session.user.role >= UserRoles.USER_MANAGER ? await countWaiting() : 0,
       session,
       config,
       userConfig,

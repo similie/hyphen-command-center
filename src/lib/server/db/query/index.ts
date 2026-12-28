@@ -1,5 +1,7 @@
 export * from "./db.server";
 export * from "./user";
+export * from "./invitation";
+export * from "./people";
 export * from "./config";
 export * from "./otp";
 export * from "./mail";

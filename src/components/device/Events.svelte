@@ -7,7 +7,9 @@
     decodeBufferJson,
     DeviceStream,
     LocalSocket,
+    siteUser,
     t,
+    UserRoles,
     type FireHoseEvent,
     type SocketMessage,
   } from "$lib";
@@ -22,7 +24,15 @@
   type Message = { id: string; topic: string; text: string; at: number };
   const PAGE = 50;
   const MOST = 1000;
-  let messages = $state.raw<Message[]>([]);
+  let received = $state.raw<Message[]>([]);
+  /** Commands can hold passwords. The API keeps them from visitors as well. */
+  const isCommand = ({ topic }: Message) =>
+    /\/Post\/(Function|Variable)\//.test(topic);
+  const messages = $derived(
+    ($siteUser?.role ?? UserRoles.BLOCKED) >= UserRoles.MANAGER
+      ? received
+      : received.filter((message) => !isCommand(message)),
+  );
   let picked = $state<string>();
   let loading = $state(true);
   let failed = $state(false);
@@ -34,7 +44,7 @@
   const read = async () => {
     loading = true;
     failed = false;
-    const last = messages.at(-1);
+    const last = received.at(-1);
     try {
       const rows = await new DeviceStream()
         .find({
@@ -46,7 +56,7 @@
         .sort({ createdAt: "DESC" })
         .limit(PAGE)
         .fetch();
-      const known = new Set(messages.map(({ id }) => id));
+      const known = new Set(received.map(({ id }) => id));
       const older = rows
         .filter(({ id }) => !known.has(String(id)))
         .map((row) => ({
@@ -55,7 +65,7 @@
           text: decodeBufferJson(row.payload as any),
           at: +new Date(row.createdAt as unknown as string),
         }));
-      messages = [...messages, ...older];
+      received = [...received, ...older];
       more = rows.length === PAGE && older.length > 0;
     } catch (error) {
       console.error("Error reading the messages:", error);
@@ -70,7 +80,7 @@
       text: String(event.message),
       at: Date.now(),
     };
-    messages = [message, ...messages].slice(0, MOST);
+    received = [message, ...received].slice(0, MOST);
   };
   onMount(() => {
     read();

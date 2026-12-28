@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ROLE, PASSWORD, createUser, findUser, get, mailTo, patch, post, setConfig, sql } from "./support/app.mjs";
+import { ROLE, PASSWORD, createUser, findUser, get, mailTo, patch, post, put, setConfig, sql } from "./support/app.mjs";
 
 const NEW = "a brand new password";
 const signIn = (user, password = PASSWORD) => post("/api/v1/users/login", { identifier: user.username, password });
@@ -23,6 +23,8 @@ const everyEmail = async () => {
   const forgetful = await createUser();
   await post("/api/v1/users/account/password/reset", { identifier: forgetful.email });
   await setConfig({ two_factor_auth: false });
+  const guest = await createUser({ role: ROLE.GUEST });
+  assert.equal((await put("/api/v1/users", { values: { role: ROLE.VISITOR }, where: { uid: guest.uid } }, { as: admin })).status, 200);
   const careful = await createUser();
   assert.equal((await patch(`/api/v1/users/${careful.uid}/reset-password`, { password: NEW }, { as: careful })).status, 200);
   const first = async (address) => (await mailTo(address))[0];
@@ -32,6 +34,7 @@ const everyEmail = async () => {
     code,
     reset: await first(forgetful.email),
     changed: await first(careful.email),
+    approved: await first(guest.email),
   };
 };
 
@@ -80,9 +83,9 @@ test("choosing a first password is not a change", async () => {
 
   const admin = await createUser({ role: ROLE.ADMIN });
   const email = `first-${admin.username}@example.test`;
-  const invited = (await post("/api/v1/users", { name: "New", username: `new-${admin.username}`, email, role: ROLE.VISITOR }, { as: admin })).json;
-  const [{ token }] = await tokensOf(invited, "invitation");
-  assert.deepEqual((await post("/api/v1/users/account/password/change", { token, password: NEW })).json, { ok: true });
+  assert.equal((await post("/api/v1/users", { name: "New", email, role: ROLE.VISITOR }, { as: admin })).status, 200);
+  const token = (await mailTo(email))[0].body.match(/account\/invitation\/([\w-]+)/)[1];
+  assert.equal((await post("/api/v1/users/account/complete", { token, name: "New", username: `new-${admin.username}`, password: NEW })).status, 200);
   assert.equal((await mailTo(email, { count: 2, wait: 700 })).length, 1, "only the invitation");
 });
 

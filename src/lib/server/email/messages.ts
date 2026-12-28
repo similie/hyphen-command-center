@@ -37,6 +37,11 @@ const JOINS_AS: Partial<Record<UserRoles, string>> = {
   [UserRoles.ADMIN]: "You'll be able to change everything, the settings too.",
 };
 
+const joinsAs = (role: UserRoles) => {
+  const line = JOINS_AS[role];
+  return line ? [t(line)] : [];
+};
+
 const shortDate = (date: Date) => ({
   date: new Intl.DateTimeFormat("en-GB", {
     day: "numeric",
@@ -52,11 +57,9 @@ export const MESSAGES = {
   account: ({
     config,
     href,
-    username,
     role,
     invitedBy,
   }: Link & {
-    username: string;
     role: UserRoles;
     invitedBy?: string;
   }): Message => ({
@@ -67,17 +70,31 @@ export const MESSAGES = {
       ? t("{name} invited you", { values: { name: invitedBy } })
       : t("You're invited"),
     lines: [
-      t(
-        JOINS_AS[role] ??
-          "You can look around once someone who manages users approves you.",
-      ),
-      t("Your username is {username}. Choose your own password to start.", {
-        values: { username },
-      }),
+      ...joinsAs(role),
+      t("Choose your own username and password to start."),
     ],
     button: { label: t("Accept the invitation"), href },
     note: t(
       "The link works for 7 days. If you weren't expecting this, you can ignore it.",
+    ),
+  }),
+
+  approved: ({
+    config,
+    href,
+    role,
+  }: Link & { role: UserRoles }): Message => ({
+    subject: t("You can sign in to {site}", {
+      values: { site: siteName(config) },
+    }),
+    heading: t("You can sign in now"),
+    lines: [
+      t("Someone who manages users let you in."),
+      ...joinsAs(role),
+    ],
+    button: { label: t("Sign in"), href },
+    note: t(
+      "Use the username and password you chose when you made your account.",
     ),
   }),
 

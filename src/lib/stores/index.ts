@@ -9,3 +9,4 @@ export * from "./persistent";
 export * from "./clock";
 export * from "./connection";
 export * from "./fleet";
+export * from "./view-as";

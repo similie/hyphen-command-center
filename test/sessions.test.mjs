@@ -47,7 +47,10 @@ for (const [what, act] of [
   ["blocked", change({ role: ROLE.BLOCKED })],
   ["switched off", change({ active: false })],
   ["given another role", change({ role: ROLE.VISITOR })],
-  ["removed", async (user, admin) => assert.equal((await del("/api/v1/users", { uid: user.uid }, { as: admin })).status, 200)],
+  ["blocked and removed", async (user, admin) => {
+    await change({ role: ROLE.BLOCKED })(user, admin);
+    assert.equal((await del("/api/v1/users", { uid: user.uid }, { as: admin })).status, 200);
+  }],
 ]) {
   test(`someone who is ${what} is signed out everywhere on the next request`, async () => {
     const admin = await createUser({ role: ROLE.ADMIN });

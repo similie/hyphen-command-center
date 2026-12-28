@@ -82,6 +82,7 @@ export interface UserModel extends BaseUIDModel {
   registered?: boolean;
   applicationComplete?: boolean;
   application?: UUID;
+  lastSeenAt?: Date | null;
 }
 
 export type Session = {
@@ -113,7 +114,32 @@ export type PasswordLinkResponse = {
   link?: string;
 };
 
-export type InvitedUser = UserModel & { invited: boolean; link?: string };
+/** An invitation that was made or sent again. */
+export type InvitationResponse = PasswordLinkResponse & { uid: UUID };
+
+/** Somebody after a change. `told` is only there for who was just let in. */
+export type ChangedUser = UserModel & { told?: boolean };
+
+export type PeopleList = "waiting" | "people" | "invited" | "blocked";
+
+/** Someone on the Users page, or an invitation. */
+export type ListedPerson = {
+  uid: UUID;
+  name: string;
+  email: string;
+  role: UserRoles;
+  /** When they were last here, asked, were invited or were blocked. */
+  at: string | null;
+  /** Not for an invitation: they choose it themselves. */
+  username?: string;
+  /** Whether they ever chose a password. */
+  started?: boolean;
+  /** Until when an invitation works, and who sent it. */
+  until?: string;
+  invitedBy?: string | null;
+};
+
+export type PeoplePage = { people: ListedPerson[]; count: number };
 
 export interface Registration extends BaseUIDModel {
   name: string;
@@ -121,6 +147,12 @@ export interface Registration extends BaseUIDModel {
   verified: boolean;
   emailSent: Date;
   active: boolean;
+  usedAt?: Date | null;
+  /** These are only there for an invitation. */
+  role?: UserRoles | null;
+  invitedBy?: UUID | null;
+  expiresAt?: Date | null;
+  linkHash?: string | null;
 }
 export interface LicenseAgreementModel extends BaseUIDModel {
   name: string;

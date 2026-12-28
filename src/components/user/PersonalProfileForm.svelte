@@ -1,8 +1,17 @@
 <script lang="ts">
-  import { PasswordInput, UsernameGen, PasswordGen, Toast } from "$components";
+  import { PasswordInput, PasswordGen, Toast } from "$components";
+  import UsernameField from "$components/account/UsernameField.svelte";
   import InputItemsRow from "$components/input/InputItemsRow.svelte";
   import StyleWriter from "$components/input/StyleWriter.svelte";
-  import { _t, siteUser, UserApi, Debounce, type UserModel } from "$lib";
+  import {
+    _t,
+    siteUser,
+    t,
+    UserApi,
+    Debounce,
+    type RequestError,
+    type UserModel,
+  } from "$lib";
   import { Label, Input, Button, Modal } from "flowbite-svelte";
   import { Switch } from "$components/ui";
   export let model: UserModel | Partial<UserModel>;
@@ -17,16 +26,16 @@
   let checkPassword = "";
   let passwordChange = false;
   let allRequired = false;
+  let nameFine = true;
 
   const debounce = new Debounce();
-  const requiredFields = ["name", "username"];
 
   const onInput = debounce.bounce(() => {
     if (!model) {
       return (allRequired = true);
     }
     dirty = true;
-    allRequired = UserApi.fieldValidator(model, requiredFields);
+    allRequired = !!model.name?.trim();
   }, 300);
 
   const checkValidity = () => {
@@ -50,19 +59,27 @@
       if (!result || result.uid !== $siteUser.uid) {
         return Toast.error("Profile update error");
       }
-      siteUser.set(result);
+      // Someone who looks at Hyphen as another role keeps doing that.
+      siteUser.update((me) => ({ ...result, role: me?.role ?? result.role }));
+      Toast.success(t("Profile saved"), 4000);
       dirty = false;
       allRequired = false;
     } catch (error) {
       console.error(error);
-      Toast.error("Profile update error");
+      const { status, message } = error as RequestError;
+      Toast.error(
+        status === 409 && message
+          ? t(message)
+          : t("Your profile was not saved. Try again in a moment."),
+      );
     } finally {
       saving = false;
     }
   };
 
   $: action = saveChanges;
-  $: disabled = saving || !dirty || !allRequired || passwordChange;
+  $: disabled =
+    saving || !dirty || !allRequired || !nameFine || passwordChange;
   $: disabledForm = saving || passwordChange;
   // trigger if we need to check the validity of the form
   $: if (dirty && !passwordChange && !allRequired) {
@@ -85,14 +102,12 @@
         />
       </div>
     </div>
-    <div class="flex flex-col space-y-2">
-      <Label for="username" class="mb-2"
-        >{$_t("Username")}
-        <small class="text-gray-500">({$_t("Minimum eight characters")})</small
-        ></Label
-      >
-      <UsernameGen disabled={disabledForm} bind:user={model} />
-    </div>
+    <UsernameField
+      bind:value={() => model.username ?? "", (name) => (model.username = name)}
+      own={$siteUser?.username}
+      disabled={disabledForm}
+      bind:fine={nameFine}
+    />
 
     <!-- <div class="flex flex-col space-y-2">
       <Label>{$_t("Your Bio")}</Label>

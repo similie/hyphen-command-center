@@ -39,10 +39,17 @@ export const load = async (event) => {
         data: {
           config,
           href,
-          username: "sampleperson",
           role: UserRoles.MANAGER,
           invitedBy: "Site administrator",
         },
+      },
+    },
+    {
+      name: "Let in",
+      when: "When someone who asked to join is let in",
+      template: {
+        templateName: "approved",
+        data: { config, href, role: UserRoles.USER },
       },
     },
     {

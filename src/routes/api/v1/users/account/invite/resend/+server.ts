@@ -14,9 +14,9 @@ export const POST: RequestHandler = async (event) => {
     return SendJsonError(429, "Too many tries. Please wait an hour");
   }
   const rq = new RegistrationQuery();
-  const registration = await rq.findOne({ uid: token });
+  const registration = await rq.findActive(token);
 
-  if (!registration || !registration.active) {
+  if (!registration) {
     return SendJsonError(403, "Invalid registration");
   }
 
