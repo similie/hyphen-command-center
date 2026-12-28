@@ -61,6 +61,8 @@ export interface IHighlight extends IEntity {
   decimals: number;
   show: HighlightDisplay;
   position: number;
+  /** Offered on the map, estimated between the devices that measure it. */
+  onMap: boolean;
   sources: HighlightSource[];
 }
 

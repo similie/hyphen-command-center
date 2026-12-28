@@ -17,6 +17,7 @@ const FIELDS = [
   "defaultTheme",
   "defaultRole",
   "googleMapsKey",
+  "mapSource",
   "applicationURL",
   "applicationApi",
   "apiBaseUrl",
@@ -24,6 +25,11 @@ const FIELDS = [
   "location",
   "coordinates",
 ] as const satisfies (keyof SiteConfig)[];
+
+const isAddress = (value: string) => {
+  const url = URL.canParse(value) && new URL(value);
+  return url && /^https?:$/.test(url.protocol) && value.length <= 512;
+};
 
 export const PUT: RequestHandler = async (event) => {
   const body = (await readBody(event)) as PutQueryModel<SiteConfig> | undefined;
@@ -43,6 +49,14 @@ export const PUT: RequestHandler = async (event) => {
   );
   if (!Object.keys(values).length) {
     throw error(400, "Nothing to change");
+  }
+
+  if ("mapSource" in values) {
+    const address = String(values.mapSource ?? "").trim();
+    if (address && !isAddress(address)) {
+      throw error(400, "Nothing was saved. The map source must be a web address.");
+    }
+    values.mapSource = address;
   }
 
   const query = new ConfigQuery();

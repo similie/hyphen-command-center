@@ -15,6 +15,8 @@ export interface SiteConfig extends BaseModel {
   location?: string;
   coordinates?: Record<string, string>;
   googleMapsKey?: string;
+  /** A map in the OpenMapTiles format. Empty for the usual one. */
+  mapSource?: string | null;
   applicationURL: string;
   twoFactorAuth: boolean;
 }

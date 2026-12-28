@@ -79,3 +79,26 @@ test("the API service is told where this site lives", async () => {
   assert.equal(await told(), "https://moved.example.test");
   await setConfig({ application_url });
 });
+
+test("the address of the map can hold a key, so only people who signed in get it", async () => {
+  const as = await createUser({ role: ROLE.ADMIN });
+  const { id } = await settings();
+  const change = (mapSource) => put("/api/v1/config/site", { values: { mapSource }, where: { id } }, { as });
+  const address = "https://maps.example.test/tiles.json?key=ours";
+  try {
+    const res = await change(` ${address} `);
+    assert.equal(res.status, 200, res.text);
+    assert.equal((await settings()).map_source, address);
+    const visitor = await createUser({ role: ROLE.VISITOR });
+    assert.ok((await get("/", { as: visitor })).text.includes("maps.example.test"));
+    for (const path of ["/signin", "/signin/__data.json", "/api/v1/users/tap"])
+      assert.ok(!(await get(path)).text.includes("maps.example.test"), path);
+    for (const wrong of ["javascript:alert(1)", "tiles.json", "ftp://maps.example.test", 5, `https://a.test/${"x".repeat(600)}`])
+      assert.equal((await change(wrong)).status, 400, String(wrong));
+    assert.equal((await settings()).map_source, address);
+    assert.equal((await change("")).status, 200);
+    assert.equal((await settings()).map_source, "");
+  } finally {
+    await setConfig({ map_source: null });
+  }
+});

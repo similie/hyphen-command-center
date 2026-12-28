@@ -14,6 +14,7 @@
     from,
     to,
     zone = "",
+    mark,
   }: {
     /** Oldest first. */
     points: Point[];
@@ -22,6 +23,8 @@
     to: number;
     /** With a time zone it is taller, and shows the hours and the scale. */
     zone?: string;
+    /** A moment to point at. */
+    mark?: number;
   } = $props();
 
   const WIDTH = 600;
@@ -137,6 +140,17 @@
             vector-effect="non-scaling-stroke"
           />
         {/each}
+      {/if}
+      {#if mark !== undefined}
+        <line
+          x1={x(mark)}
+          x2={x(mark)}
+          y1="0"
+          y2={HEIGHT}
+          class="stroke-ink"
+          stroke-width="1.5"
+          vector-effect="non-scaling-stroke"
+        />
       {/if}
       {#if near}
         <line

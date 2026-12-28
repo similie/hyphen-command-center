@@ -139,6 +139,9 @@
               : $_t("No devices here yet.")}
           {/snippet}
           {#snippet actions()}
+            {#if here.some(({ device }) => isPlaced(device))}
+              <Button href="/?site={site.id}">{$_t("Show on map")}</Button>
+            {/if}
             {#if editable}
               <Button onclick={() => (changing = true)}
                 >{$_t("Edit site")}</Button

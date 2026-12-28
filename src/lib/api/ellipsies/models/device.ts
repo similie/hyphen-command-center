@@ -3,7 +3,6 @@ import { profileExpireTime } from "$lib/stores/deviceProfiles";
 import { HyphenModel } from "./base";
 import {
   type DayOfReadings,
-  type DeviceContentItems,
   type DeviceStatistics,
   type ICommandDescription,
   type IDevice,
@@ -17,6 +16,8 @@ import {
   type LatestReading,
   type SensorSetting,
   HttpMethod,
+  type Measured,
+  type Replay,
 } from "../types";
 
 export class DeviceModel extends HyphenModel<IDevice> {
@@ -37,15 +38,21 @@ export class DeviceModel extends HyphenModel<IDevice> {
     return this.ask<LatestReading[]>(`latest?${new URLSearchParams(of)}`);
   }
 
-  public async deviceDetails(device: IDevice): Promise<DeviceContentItems> {
-    const thisUrl = this.formatUrl(`details/${device.identity}`);
-    return this.connect<DeviceContentItems>(thisUrl);
-  }
-
   /** Every reading of one device in the last 24 hours. */
   public readings(device: IDevice["id"] | string): Promise<DayOfReadings> {
     return this.ask<DayOfReadings>(
       `readings?${new URLSearchParams({ device: String(device) })}`,
+    );
+  }
+
+  /** How many seconds every device was silent, at each half hour of the last day. */
+  public heard() {
+    return this.ask<Replay<number>>("heard");
+  }
+  /** What one highlight was at each half hour of the last day. */
+  public measured(highlight: string) {
+    return this.ask<Replay<Measured>>(
+      `measured?${new URLSearchParams({ highlight })}`,
     );
   }
 

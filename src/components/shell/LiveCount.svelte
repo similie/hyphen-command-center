@@ -3,18 +3,17 @@
     _t,
     clock,
     DeviceModel,
+    fleetCount,
     fleetQuiet,
     outage,
     quietSince,
     returned,
-    type DeviceStatistics,
   } from "$lib";
   import { profileExpireTime } from "$lib/stores/deviceProfiles";
   /** How many devices are online, from the same numbers as the fleet page. */
   const MINUTE = 60_000;
   const NEWEST = 50;
   const api = new DeviceModel();
-  let numbers = $state<DeviceStatistics>();
   let asked = 0;
 
   const findSilence = async () => {
@@ -36,8 +35,10 @@
     asked = Date.now();
     api
       .pullStatistics()
-      .then((result) => (numbers = result))
-      .catch(() => (numbers = undefined));
+      .then(({ onlineDevices: online, totalDevices: total }) =>
+        fleetCount.set({ online, total }),
+      )
+      .catch(() => fleetCount.set(undefined));
     findSilence().catch(() => fleetQuiet.set(null));
   };
 
@@ -55,7 +56,7 @@
 
 <svelte:document onvisibilitychange={() => (hidden = document.hidden)} />
 
-{#if numbers?.totalDevices}
+{#if $fleetCount?.total}
   <span
     class="hidden items-center gap-2 text-sm font-medium whitespace-nowrap text-muted sm:inline-flex"
   >
@@ -71,7 +72,7 @@
       {$_t("No messages")}
     {:else}
       {$_t("{online} of {total} online", {
-        values: { online: numbers.onlineDevices, total: numbers.totalDevices },
+        values: { online: $fleetCount.online, total: $fleetCount.total },
       })}
     {/if}
   </span>

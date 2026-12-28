@@ -1,8 +1,10 @@
 <script lang="ts">
-  import { PageEditor } from "$components";
+  import { PageEditor, Toast } from "$components";
+  import { whyNot } from "$lib/editing.svelte";
 
   import {
     siteConfig,
+    t,
     UserRoles,
     UserRolesStrings,
     SiteConfigApi,
@@ -56,6 +58,14 @@
       type: "text",
       value: $siteConfig.googleMapsKey,
       required: false,
+    },
+    {
+      name: "mapSource",
+      label: "Map source (OpenMapTiles)",
+      type: "text",
+      value: $siteConfig.mapSource ?? "",
+      required: false,
+      placeholder: "https://tiles.openfreemap.org/planet",
     },
     {
       name: "defaultTheme",
@@ -157,8 +167,10 @@
       // Convert the data to the correct types if necessary
       const stored = await api.update(data, { id: $siteConfig.id });
       siteConfig.set(stored);
-    } catch (e) {
-      console.error("Config save error");
+      Toast.success(t("The settings were saved"), 5000);
+    } catch (error) {
+      console.error("Error saving the settings:", error);
+      Toast.error(whyNot(error, t("Nothing was saved. Try again in a moment.")));
     }
   };
 </script>

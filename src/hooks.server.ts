@@ -20,6 +20,9 @@ import { bootstrap } from "$lib/server/db/bootstrap";
 RedisCache.init().catch(console.error);
 bootstrap().catch(console.error);
 
+/** What Postgres answers when a table is older than this version. */
+const UNKNOWN_COLUMN = "42703";
+
 /**
  * Browsers say which site a request comes from. Another site may link to us,
  * but only our own pages may change something.
@@ -65,6 +68,12 @@ export async function handle({ event, resolve }) {
       return config;
     } catch (e: any) {
       console.error("Failed to get site config", e.message);
+      const { code } = e.cause ?? e;
+      if (code === UNKNOWN_COLUMN) {
+        console.error(
+          "The database needs an update. Make a backup, then run: npm run migrate",
+        );
+      }
     }
     return null;
   };

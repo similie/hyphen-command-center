@@ -225,6 +225,47 @@ export const mainReading = (readings: Reading[], picked?: unknown) =>
   readings.find(({ state }) => state !== "missing") ??
   readings[0];
 
+/**
+ * What a device sent last before a moment. Some send every value in a message
+ * of its own, so what isn't in the last one can be in an earlier one.
+ */
+export const readingsBefore = (
+  latest: Pick<LatestReading, "device" | "sensors" | "settings">,
+  highlights: IHighlight[],
+  /** The oldest first. */
+  messages: { at: number; content: unknown }[],
+  at: number,
+  most = 40,
+): Reading[] => {
+  let found: Reading[] = [];
+  let last = messages.length - 1;
+  while (last >= 0 && messages[last].at > at) last--;
+  for (let i = last; i >= 0 && i > last - most; i--) {
+    const readings = readingsOf(latest, highlights, messages[i].content);
+    found = found.length
+      ? found.map((one) =>
+          one.state === "missing"
+            ? (readings.find(({ id }) => id === one.id) ?? one)
+            : one,
+        )
+      : readings;
+    if (found.every(({ state }) => state !== "missing")) break;
+  }
+  return found;
+};
+
+/** For a device on the map that shows nothing but its name. */
+export const ONLY_NAME = "none";
+/** What the map shows next to a device: the main reading, or another choice. */
+export const onMap = (
+  readings: Reading[],
+  meta: Record<string, unknown> = {},
+) =>
+  meta.mapReading === ONLY_NAME
+    ? undefined
+    : (readings.find(({ id }) => id === meta.mapReading) ??
+      mainReading(readings, meta.mainReading));
+
 /** The reading somebody picked, then the others in the order they had. */
 export const pickedFirst = <R extends { id: string }>(
   readings: R[],

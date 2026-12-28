@@ -216,10 +216,20 @@
                       {/if}
                     </p>
                   </div>
-                  <Button href="/sites/{site.id}"
-                    >{$_t("Open")}<span class="sr-only">&nbsp;{site.name}</span
-                    ></Button
-                  >
+                  <div class="flex flex-wrap gap-2.5">
+                    {#if devices.some(isPlaced)}
+                      <Button href="/?site={site.id}"
+                        >{$_t("Show on map")}<span class="sr-only"
+                          >&nbsp;{site.name}</span
+                        ></Button
+                      >
+                    {/if}
+                    <Button href="/sites/{site.id}"
+                      >{$_t("Open")}<span class="sr-only"
+                        >&nbsp;{site.name}</span
+                      ></Button
+                    >
+                  </div>
                 </li>
               {/each}
             </ul>

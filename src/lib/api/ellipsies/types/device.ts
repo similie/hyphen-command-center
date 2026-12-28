@@ -39,6 +39,18 @@ export type DayOfReadings = {
   messages: ({ at: number } & ReadingContent)[];
 };
 
+/** The last 24 hours of the fleet, at every half hour. The last one is now. */
+export type Replay<T> = {
+  moments: number[];
+  /** By the id of the device, one for each moment. */
+  devices: Record<string, (T | null)[]>;
+};
+export type Measured = {
+  /** Seconds since the device sent it. */
+  ago: number;
+  values: Record<string, unknown>;
+};
+
 export enum ConnectionType {
   WIFI_PREFERRED,
   CELLULAR_PREFERRED,

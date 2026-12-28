@@ -67,17 +67,20 @@ const fulfillPublicPaths = async (
 export const load = async (event: RequestEvent) => {
   const method = event.request.method;
   const path = event.url.pathname;
-  const config = await event.locals.config();
+  const settings = await event.locals.config();
   const routing = APPLICATION_ROUTING();
 
-  if (!config) {
+  if (!settings) {
     // Nothing on any page works without them, so say so instead.
     throw new Error("The site settings could not be read");
   }
+  const forStrangers = { ...settings, mapSource: undefined };
   if (path === routing.USERS.tap) {
-    return { config, session: null };
+    return { config: forStrangers, session: null };
   }
   const session = await event.locals.auth();
+  // The address of the map can hold a key.
+  const config = session ? settings : forStrangers;
   const publicPaths = await event.locals.publicPaths(config);
   const unrestricted = findUnrestrictedPath(path, publicPaths, method);
   if (unrestricted) {

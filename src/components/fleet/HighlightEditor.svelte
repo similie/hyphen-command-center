@@ -2,7 +2,7 @@
   import { goto } from "$app/navigation";
   import { Toast } from "$components";
   import DestroyModelModal from "$components/models/destroy/DestroyModelModal.svelte";
-  import { Button, Field, Panel } from "$components/ui";
+  import { Button, Field, Panel, Switch } from "$components/ui";
   import { Columns, Page } from "$layouts";
   import {
     _t,
@@ -58,6 +58,7 @@
   let unit = $state(highlight?.unit ?? "");
   let decimals = $state(highlight?.decimals ?? 1);
   let show = $state<HighlightDisplay>(highlight?.show ?? "line");
+  let onMap = $state(highlight?.onMap ?? false);
   let sources = $state<SourceDraft[]>([
     ...(highlight?.sources ?? []).map((source) => toDraft(rows++, source)),
     ...(extra ? [toDraft(rows++, extra)] : []),
@@ -91,6 +92,7 @@
         unit: unit.trim(),
         decimals: Math.min(10, Math.max(0, Math.round(decimals) || 0)),
         show,
+        onMap,
         position: 0,
         sources: [source],
       } as IHighlight;
@@ -113,6 +115,7 @@
         unit: unit.trim(),
         decimals,
         show,
+        onMap,
         sources: sources.map(toSource),
       },
       evenSo,
@@ -230,6 +233,16 @@
                 />
               {/snippet}
             </Field>
+          </div>
+          <div class="mt-4 border-t border-hairline pt-2">
+            <Switch
+              label={$_t("Offer as a map layer")}
+              hint={$_t(
+                "The map then estimates it between devices. That works for weather, and not for a battery.",
+              )}
+              disabled={!editable || leaving}
+              bind:checked={onMap}
+            />
           </div>
         </Panel>
         <Panel title={$_t("Where it comes from")} flush>

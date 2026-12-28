@@ -65,6 +65,8 @@ export const ConfigTable = pgTable("config", {
   twoFactorAuth: boolean("two_factor_auth").default(true),
   coordinates: jsonb("coordinates").default({}),
   googleMapsKey: varchar("google_maps_key", { length: 128 }),
+  /** Where the Fleet map gets its background. Empty for the usual one. */
+  mapSource: varchar("map_source", { length: 512 }),
   created_at: timestamp("created_at").notNull().defaultNow(),
   updated_at: timestamp("updated_at")
     .notNull()
