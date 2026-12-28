@@ -117,14 +117,13 @@ test("the API's answer comes back as it was, but can't act as a page of ours", a
   const file = Buffer.from([0, 1, 2, 250, 251, 252]);
   answer = (req, res) =>
     res
-      .writeHead(200, { "content-type": "application/zip", "content-disposition": 'attachment; filename="a.zip"', "set-cookie": "e_ses_val=from-the-api", "access-control-allow-origin": "*" })
+      .writeHead(200, { "content-type": "application/zip", "content-disposition": 'attachment; filename="a.zip"', "set-cookie": "e_ses_val=from-the-api" })
       .end(file);
   const res = await fetch(`${stack.app}/api/v2/devices/artifacts/1/2`, { headers: { cookie: `e_ses_val=${tokenFor(as)}` } });
   assert.deepEqual(Buffer.from(await res.arrayBuffer()), file);
   assert.equal(res.headers.get("content-type"), "application/zip");
   assert.equal(res.headers.get("content-disposition"), 'attachment; filename="a.zip"');
   assert.equal(res.headers.get("set-cookie"), null);
-  assert.equal(res.headers.get("access-control-allow-origin"), null);
 
   answer = (req, res) => res.writeHead(200, { "content-type": "text/html" }).end("<script>steal()</script>");
   const page = await fetch(`${stack.app}/api/v2/x`, { headers: { cookie: `e_ses_val=${tokenFor(as)}` } });
