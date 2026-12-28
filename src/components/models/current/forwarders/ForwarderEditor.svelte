@@ -265,7 +265,7 @@
                 {@const mqttTemplate = targetTemplate as MqttTargetTemplate}
                 {@const templateParams = mqttTemplate.payloadTemplate || []}
                 {#if templateParams.length === 0}
-                  <Card class="p-2 dark:bg-gray-950">
+                  <Card class="p-2">
                     <P class="text-center"
                       >{$_t("No body parameters required for this target.")}</P
                     >
@@ -293,7 +293,7 @@
                 {@const templateBody = httpTemplate.bodyTemplate || []}
 
                 {#if templateHeaders.length === 0}
-                  <Card class="p-2 dark:bg-gray-950">
+                  <Card class="p-2">
                     <P class="text-center"
                       >{$_t(
                         "No header parameters required for this target.",
@@ -316,7 +316,7 @@
                   />
                 {/if}
                 {#if templateBody.length === 0}
-                  <Card class=" p-2 dark:bg-gray-950">
+                  <Card class=" p-2">
                     <P class="text-center"
                       >{$_t("No body parameters required for this target.")}</P
                     >

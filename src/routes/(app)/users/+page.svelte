@@ -1,20 +1,12 @@
 <script lang="ts">
   import { page } from "$app/state";
-  import {
-    BasicModelPage,
-    BodyContainer,
-    HeaderContentWrapper,
-  } from "$layouts";
-  import { Button } from "flowbite-svelte";
-  import { _t, type UserModel } from "$lib";
-  import { AdminUserTable, CreatePopOutDetails, Navbar } from "$components";
-  import { PlusOutline } from "flowbite-svelte-icons";
+  import { AdminUserTable } from "$components";
+  import { Button, Drawer } from "$components/ui";
   import UserAccountForm from "$components/user/UserAccountForm.svelte";
-  let openDrawer = $state(true);
+  import { Page } from "$layouts";
+  import { _t, type UserModel } from "$lib";
+  let adding = $state(false);
   let reload = $state<(() => void) | undefined>(undefined);
-  const openKeyDrawer = async () => {
-    openDrawer = !openDrawer;
-  };
 
   const addedUser = (user: UserModel) => {
     if (!page.data.users) {
@@ -26,38 +18,21 @@
   };
 </script>
 
-<BasicModelPage bind:openDrawer>
-  {#snippet header()}
-    <CreatePopOutDetails
-      name="User Accounts"
-      message="You can add students and contributors to this portal."
-    />
+<Page title={$_t("Users")}>
+  {#snippet lead()}{$_t("Who can sign in, and what they can do.")}{/snippet}
+  {#snippet actions()}
+    <Button kind="main" onclick={() => (adding = true)}
+      >{$_t("Add a user")}</Button
+    >
   {/snippet}
+  <AdminUserTable
+    bind:reload
+    users={page.data.users}
+    count={page.data.count}
+    limit={page.data.limit}
+  />
+</Page>
 
-  {#snippet body()}
-    <HeaderContentWrapper>
-      <UserAccountForm autoClear={true} oncomplete={addedUser} />
-    </HeaderContentWrapper>
-  {/snippet}
-
-  {#snippet bodyContent()}
-    <BodyContainer width={7}>
-      <AdminUserTable
-        bind:reload
-        users={page.data.users}
-        count={page.data.count}
-        limit={page.data.limit}
-      />
-    </BodyContainer>
-  {/snippet}
-
-  {#snippet headerContent()}
-    <Navbar title="User Accounts">
-      {#snippet createSection()}
-        <Button onclick={openKeyDrawer}
-          >{$_t("Add User")} <PlusOutline /></Button
-        >
-      {/snippet}
-    </Navbar>
-  {/snippet}
-</BasicModelPage>
+<Drawer bind:open={adding} wide title={$_t("Add a user")}>
+  <UserAccountForm autoClear={true} oncomplete={addedUser} />
+</Drawer>

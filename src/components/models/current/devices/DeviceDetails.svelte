@@ -137,7 +137,7 @@
 {/if}
 
 <Card
-  class="w-full dark:bg-gray-950 flex flex-col p-6 max-w-full overflow-hidden  space-y-4"
+  class="w-full flex flex-col p-6 max-w-full overflow-hidden  space-y-4"
 >
   <InputItemsRow>
     <InputFormItem>

@@ -100,13 +100,13 @@
 </script>
 
 <div class="flex flex-col w-full h-full">
-  <Card class="w-full  dark:bg-gray-950 flex flex-col p-2 pt-6 pb-6 max-w-full">
+  <Card class="w-full  flex flex-col p-2 pt-6 pb-6 max-w-full">
     {#if !events || !events.length}
       <div
-        class="p-2 rounded-2xl border-primary-100 border inset-2 shadow shadow-primary-600"
+        class="p-2"
       >
         <Heading tag="h5" class="text-center "
-          >{$_t("Waiting For Events")} <Spinner size={"4"} /></Heading
+          >{$_t("Waiting for messages")} <Spinner size={"4"} /></Heading
         >
       </div>
     {:else}
@@ -133,7 +133,7 @@
               <TableBodyRow
                 color={active ? "primary" : undefined}
                 onclick={() => setSelected(event)}
-                class="hover:cursor-pointer dark:border-primary-200 border-primary-700  {active
+                class="hover:cursor-pointer border-hairline  {active
                   ? 'text-white dark:text-white'
                   : ''}"
               >

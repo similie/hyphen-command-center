@@ -27,7 +27,7 @@
 </script>
 
 <Card
-  class="w-full dark:bg-gray-950 flex flex-col p-6 max-w-full overflow-hidden"
+  class="w-full flex flex-col p-6 max-w-full overflow-hidden"
 >
   {#if loading}
     <Skeleton />

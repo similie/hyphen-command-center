@@ -328,7 +328,7 @@
         <div
           id="field-{id}"
           class={sideLabels
-            ? "grid grid-cols-2 justify-center"
+            ? "grid gap-x-4 [overflow-wrap:anywhere] sm:grid-cols-2 sm:justify-center"
             : edit
               ? "flex flex-col"
               : "flex flex-col space-x-2"}

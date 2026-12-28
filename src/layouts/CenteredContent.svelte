@@ -1,4 +1,3 @@
-<script lang="ts">
-</script>
-
-<div class="flex justify-center items-center h-screen"><slot /></div>
+<div class="flex min-h-[70vh] flex-1 items-center justify-center px-4 py-10">
+  <slot />
+</div>

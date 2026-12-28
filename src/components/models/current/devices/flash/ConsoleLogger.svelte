@@ -29,7 +29,7 @@
 
 <div
   bind:this={container}
-  class="h-96 overflow-y-auto rounded-2xl dark:bg-gray-950 shadow p-2"
+  class="h-96 overflow-y-auto rounded-2xl shadow p-2"
   onscroll={onScroll}
 >
   <code class=" dark:text-gray-100">

@@ -1,7 +1,6 @@
 <script lang="ts">
   import { PageEditor } from "$components";
 
-  import { BodyContainer } from "$layouts";
   import {
     siteConfig,
     UserRoles,
@@ -164,6 +163,4 @@
   };
 </script>
 
-<BodyContainer>
-  <PageEditor title="Site Administration" on:submit={onSubmit} {tabs} />
-</BodyContainer>
+<PageEditor title="Settings" on:submit={onSubmit} {tabs} />

@@ -3,7 +3,7 @@ export * from "./user";
 export * from "./toasts";
 export * from "./form";
 export * from "./scroll";
-export * from "./headings";
 export * from "./products";
 export * from "./applications";
 export * from "./persistent";
+export * from "./clock";

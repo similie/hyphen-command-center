@@ -1,31 +1,24 @@
 <script lang="ts">
-  import { DeviceModel, _t, type IDevice } from "$lib";
-  import { onMount } from "svelte";
-  let { device, text } = $props<{ device: IDevice; text?: boolean }>();
-  let isOnline = $state(false);
-  onMount(async () => {
-    isOnline = await DeviceModel.isDeviceOnline(device);
+  import { Status } from "$components/ui";
+  import { _t, clock, DeviceModel, type IDevice } from "$lib";
+  import { profileExpireTime } from "$lib/stores/deviceProfiles";
+  let { device }: { device: IDevice } = $props();
+
+  // How long this kind of device may be quiet and still count as online.
+  let minutes = $state<number>();
+  $effect(() => {
+    profileExpireTime(device).then((time) => (minutes = time));
+  });
+  const online = $derived.by(() => {
+    $clock;
+    return DeviceModel.isOnline(device.lastTouched, minutes);
   });
 </script>
 
-{#if text}
-  {#if !device.lastTouched}
-    <span class="text-gray-500 font-bold">{$_t("Never Connected")}</span>
-  {:else if isOnline}
-    <span class="text-primary-600 font-bold">{$_t("Online")}</span>
-  {:else}
-    <span class="font-bold">{$_t("Offline")}</span>
-  {/if}
+{#if !device.lastTouched}
+  <Status kind="new">{$_t("Never connected")}</Status>
+{:else if online}
+  <Status kind="online">{$_t("Online")}</Status>
 {:else}
-  <!-- Primary flashing dot -->
-  <div class="relative inline-flex h-3 w-3">
-    <span
-      class={`absolute inset-0 rounded-full ${isOnline ? "animate-breathe-dot bg-gray-400" : "bg-gray-400"}`}
-    ></span>
-    {#if isOnline}
-      <span
-        class="absolute inset-0 rounded-full bg-[var(--color-primary-600)] opacity-50 animate-ping [animation-duration:2s]"
-      ></span>
-    {/if}
-  </div>
+  <Status kind="offline">{$_t("Offline")}</Status>
 {/if}

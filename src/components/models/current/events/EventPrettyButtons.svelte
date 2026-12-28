@@ -1,38 +1,21 @@
 <script lang="ts">
-  import { GradientButton, Button } from "flowbite-svelte";
   import { _t } from "$lib";
-
-  let { pretty = $bindable() } = $props<{ pretty: boolean }>();
+  let { pretty = $bindable(true) } = $props<{ pretty: boolean }>();
+  const look =
+    "min-h-11 border border-hairline px-3.5 text-sm font-medium aria-pressed:border-border-strong aria-pressed:bg-tint aria-pressed:text-ink text-muted hover:text-ink";
 </script>
 
-{#if pretty}
-  <GradientButton
+<div class="inline-flex" role="group" aria-label={$_t("How to show messages")}>
+  <button
     type="button"
-    onclick={() => (pretty = true)}
-    outline
-    color="cyanToBlue"
-    pill>{$_t("Pretty")}</GradientButton
+    aria-pressed={pretty}
+    class="{look} rounded-l-lg"
+    onclick={() => (pretty = true)}>{$_t("Pretty")}</button
   >
-  <Button
+  <button
     type="button"
-    onclick={() => (pretty = false)}
-    outline
-    color={"alternative"}
-    pill>{$_t("Raw")}</Button
+    aria-pressed={!pretty}
+    class="{look} -ml-px rounded-r-lg"
+    onclick={() => (pretty = false)}>{$_t("Raw")}</button
   >
-{:else}
-  <Button
-    type="button"
-    onclick={() => (pretty = true)}
-    outline
-    color={"alternative"}
-    pill>{$_t("Pretty")}</Button
-  >
-  <GradientButton
-    type="button"
-    onclick={() => (pretty = false)}
-    outline
-    color="cyanToBlue"
-    pill>{$_t("Raw")}</GradientButton
-  >
-{/if}
+</div>

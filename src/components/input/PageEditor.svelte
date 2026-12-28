@@ -1,11 +1,9 @@
 <script lang="ts">
-  import { Button, NavLi } from "flowbite-svelte";
-  import { Navbar } from "$components";
+  import { Button, Panel, Tabs } from "$components/ui";
+  import { Page } from "$layouts";
   import { type ModelTab, _t } from "$lib";
   import { createEventDispatcher, onMount } from "svelte";
   import ModelEditor from "./ModelEditor.svelte";
-  // export let title: string = "";
-  // export let tabs: ModelTab[] = [];
   let {
     title = "",
     tabs,
@@ -37,51 +35,38 @@
     dispatch("submit", e.detail);
   };
 
-  let headings = $state(tabs.length ? tabs[0].headings : []);
-  const changeTab = (tab: ModelTab) => {
-    headings = tab.headings;
+  const changeTab = (name: string) => {
     edit = false;
-    siteName = tab.name;
+    siteName = name;
   };
 
   onMount(() => {
     if (!tabs.length) {
       return;
     }
-    headings = tabs[0].headings;
     siteName = tabs[0].name;
   });
-
-  //   export let headings: { title: string; href?: string }[] = [];
 </script>
 
-<div class="flex flex-col w-full">
-  <Navbar {headings} {title}>
-    {#snippet createSection()}
-      <Button
-        color={edit ? "alternative" : "primary"}
-        outline={false}
-        onclick={onEdit}>{$_t(edit ? "Cancel" : "Edit")}</Button
-      >
-    {/snippet}
-
-    {#snippet navLi()}
-      {#if tabs.length > 1}
-        {#each tabs as tab}
-          <NavLi
-            href="#"
-            onclick={(e) => {
-              e.preventDefault();
-              changeTab(tab);
-            }}>{tab.heading}</NavLi
-          >
-        {/each}
-      {/if}
-    {/snippet}
-  </Navbar>
-  <div class="justify-center">
-    {#each tabs as tab}
-      {#if tab.active && siteName === tab.name}
+<Page title={$_t(title)}>
+  {#snippet actions()}
+    <Button kind={edit ? "plain" : "main"} onclick={onEdit}
+      >{$_t(edit ? "Cancel" : "Edit")}</Button
+    >
+  {/snippet}
+  {#if tabs.length > 1}
+    <Tabs
+      label={$_t(title)}
+      tabs={tabs.map((tab: ModelTab) => ({
+        label: $_t(tab.heading),
+        value: tab.name,
+      }))}
+      bind:current={() => siteName, changeTab}
+    />
+  {/if}
+  {#each tabs as tab}
+    {#if tab.active && siteName === tab.name}
+      <Panel title={$_t(tab.heading)}>
         <ModelEditor
           on:submit={onSubmit}
           bind:model={tab.model}
@@ -92,7 +77,7 @@
           name={tab.name}
           bind:edit
         />
-      {/if}
-    {/each}
-  </div>
-</div>
+      </Panel>
+    {/if}
+  {/each}
+</Page>

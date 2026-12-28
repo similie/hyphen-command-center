@@ -3,6 +3,7 @@
   import { Chart } from "@flowbite-svelte-plugins/chart";
   import type { DeviceStatistics, WeekStreamCount } from "$lib";
   import { onMount } from "svelte";
+  import { CHART_FONT, chartColours } from "./look";
 
   // WeekStreamCount
   let { statistics } = $props<{ statistics: DeviceStatistics }>();
@@ -10,7 +11,7 @@
     chart: {
       height: "300px",
       type: "line",
-      fontFamily: "Inter, sans-serif",
+      fontFamily: CHART_FONT,
       dropShadow: {
         enabled: false,
       },
@@ -57,8 +58,8 @@
       labels: {
         show: true,
         style: {
-          fontFamily: "Inter, sans-serif",
-          cssClass: "text-xs font-normal fill-gray-500 dark:fill-gray-400",
+          fontFamily: CHART_FONT,
+          cssClass: "text-xs font-normal fill-muted",
         },
       },
       axisBorder: {
@@ -83,28 +84,7 @@
       groupedData[item.week_label].push(item);
     }
 
-    /**  {
-        name: "Clicks",
-        data: [6500, 6418, 6456, 6526, 6356, 6456],
-        color: "#1A56DB",
-      },
-      {
-        name: "CPC",
-        data: [6456, 6356, 6526, 6332, 6418, 6500],
-        color: "#7E3AF2",
-      },
-     */
-    const colors = [
-      "#06c4de",
-      //   "#ff637e",
-      "#1A56DB",
-      //   "#f6339a",
-      "#7E3AF2",
-      "#5ee9b5",
-      "#F59E0B",
-      "#EF4444",
-      "#10B981",
-    ];
+    const colors = chartColours();
     for (const name in groupedData) {
       const data: number[] = groupedData[name].map((item) => item.stream_count);
       if (!(options.series as ApexAxisChartSeries[] | undefined)) {
@@ -113,7 +93,7 @@
       (options.series as ApexAxisChartSeries[] | undefined)?.push({
         name,
         data,
-        color: colors.shift() || "#000000",
+        color: colors.shift() ?? "currentColor",
       });
     }
   });

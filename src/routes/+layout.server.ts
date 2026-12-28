@@ -5,21 +5,14 @@ import {
   type SiteConfig,
   type Session,
   DeviceProfile,
+  UserRoles,
 } from "$lib";
 import { UserQuery } from "$lib/server/db/query";
 import { redirect } from "@sveltejs/kit";
 import type { RequestEvent } from "@sveltejs/kit";
-import { loadLinks } from "$components/sidebar/sidebarLinks";
-import type { IDeviceProfile, SidebarLink } from "$lib";
+import { roleFor } from "$lib/navigation";
+import type { IDeviceProfile } from "$lib";
 import { LicenseAgreementQuery } from "$lib/server";
-const links = (() => {
-  const locals = loadLinks();
-  const linkValues: Record<string, SidebarLink> = {};
-  for (const link of locals.links) {
-    linkValues[link.href] = link;
-  }
-  return linkValues;
-})();
 
 const unrestrictedPaths: RegExp[] = [
   /^\/error/,
@@ -100,8 +93,7 @@ export const load = async (event: RequestEvent) => {
   const licenseAgreement = await lq.mostRecent(config!);
   UserQuery.applyHyphenApiBase(event, config);
   // Check if the user is allowed to access the requested path
-  const linkPath = links[path];
-  if (linkPath && linkPath.role > session?.user.role) {
+  if ((roleFor(path) ?? UserRoles.UNRESTRICTED) > session.user.role) {
     throw redirect(303, routing.ERRORS[401]);
   }
 

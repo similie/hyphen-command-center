@@ -1,33 +1,13 @@
 <script lang="ts">
   import { Heading, P, Button } from "flowbite-svelte";
-  import {
-    _t,
-    addNavbarCrumb,
-    removeNavbarCrumb,
-    type CrumbHeading,
-  } from "$lib";
+  import { _t } from "$lib";
   import BodyContainer from "$layouts/BodyContainer.svelte";
-  import { onDestroy, onMount } from "svelte";
-  const headings: CrumbHeading[] = [
-    //{ title: $_t("Courses"), href: "/courses" },
-    { title: "About" },
-  ];
-  onMount(() => {
-    addNavbarCrumb(headings);
-  });
-
-  onDestroy(() => {
-    removeNavbarCrumb(headings.map((h) => h.title));
-  });
 </script>
 
 <BodyContainer class="mb-6">
   <!-- Hero / Intro -->
   <div class="space-y-16">
     <section class=" space-y-6">
-      <Heading tag="h1" class="text-primary-600 dark:text-primary-600 font-bold"
-        >{$_t("About Similie")}</Heading
-      >
       <P class="text-lg">
         {$_t(
           "Similie is a climate technology company driven by one mission: to build open, accessible, and impactful technological solutions that make communities safer, more resilient, and better prepared for the challenges of a changing planet",
@@ -40,7 +20,7 @@
       <div class="space-y-4 mt-6">
         <Heading
           tag="h2"
-          class="font-semibold text-primary-600 dark:text-primary-600"
+          class="font-semibold"
         >
           {$_t("Building for Global Impact")}
         </Heading>
@@ -74,7 +54,7 @@
       <div class="space-y-4">
         <Heading
           tag="h2"
-          class="font-semibold text-primary-600 dark:text-primary-600"
+          class="font-semibold"
           >{$_t("Our Mission")}</Heading
         >
         <P class=" leading-relaxed">

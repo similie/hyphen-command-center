@@ -47,14 +47,14 @@
 </script>
 
 <Card
-  class="w-full dark:bg-gray-950 flex flex-col p-6 max-w-full overflow-hidden"
+  class="w-full flex flex-col p-6 max-w-full overflow-hidden"
 >
   <div class="w-full flex flex-col h-full">
     {#if !event}
       <div
-        class="p-2 rounded-2xl border-primary-100 border shadow inset-2 shadow-primary-600"
+        class="p-2"
       >
-        <Heading tag="h5" class="text-center ">{$_t("Select an Event")}</Heading
+        <Heading tag="h5" class="text-center ">{$_t("Choose a message to read it")}</Heading
         >
       </div>
     {:else}

@@ -1,80 +1,59 @@
 <script lang="ts">
   import { page } from "$app/state";
-  import {
-    Navbar,
-    PageFooter,
-    CreatePopOutDetails,
-    DeviceCreateElements,
-  } from "$components";
-
-  import BasicModelPage from "$layouts/BasicModelPage.svelte";
+  import { DeviceCreateElements } from "$components";
+  import { Button, Drawer } from "$components/ui";
+  import { Page } from "$layouts";
   import { _t, siteUser, UserRoles } from "$lib";
-  import { NavLi, Button } from "flowbite-svelte";
-  import { PlusOutline } from "flowbite-svelte-icons";
-  import { type Snippet } from "svelte";
+  import { currentLink } from "$lib/navigation";
+  import type { Snippet } from "svelte";
   let { children } = $props<{ children: Snippet }>();
 
-  let openDrawer = $state(true);
-  let activeUrl = $derived(page.url.pathname);
-  let canCreate = $derived(
-    ($siteUser?.role ?? UserRoles.BLOCKED) >=
-      (activeUrl.includes("devices/firmware")
-        ? UserRoles.ADMIN
-        : UserRoles.USER_MANAGER),
+  type About = { title: string; lead: string; create: string; role: UserRoles };
+  const first: About = {
+  title: "Profiles",
+  lead: "The hardware and firmware of a kind of device.",
+  create: "Create a profile",
+  role: UserRoles.USER_MANAGER,
+  };
+  const others: Record<string, About> = {
+    "/admin/devices/firmware": {
+      title: "Firmware repositories",
+      lead: "The git repositories your firmware is built from.",
+      create: "Add a repository",
+      role: UserRoles.ADMIN,
+    },
+    "/admin/devices/sensors": {
+      title: "Sensors",
+      lead: "The sensors you can add to a device.",
+      create: "Create a sensor",
+      role: UserRoles.USER_MANAGER,
+    },
+  };
+  const about = $derived(others[page.url.pathname] ?? first);
+  const tabs = $derived(
+    currentLink(page.url.pathname)?.tabs?.map((tab) => ({
+      ...tab,
+      label: $_t(tab.label),
+    })),
   );
+  const canCreate = $derived(
+    ($siteUser?.role ?? UserRoles.BLOCKED) >= about.role,
+  );
+  let creating = $state(false);
 </script>
 
-<BasicModelPage open={false} bind:openDrawer>
-  {#snippet header()}
-    {#if activeUrl.includes("devices/firmware")}
-      <CreatePopOutDetails
-        name="Firmware Repositories"
-        message="Create a new connect your git repository that contains device firmware"
-      />
-    {:else if activeUrl.includes("devices/sensors")}
-      <CreatePopOutDetails
-        name="Sensors"
-        message="Create a new sensor for your device"
-      />
-    {:else}
-      <CreatePopOutDetails
-        name="Device Profiles"
-        message="Create a new device profile that defines device capabilities"
-      />
+<Page title={$_t(about.title)} {tabs}>
+  {#snippet lead()}{$_t(about.lead)}{/snippet}
+  {#snippet actions()}
+    {#if canCreate}
+      <Button kind="main" onclick={() => (creating = true)}
+        >{$_t(about.create)}</Button
+      >
     {/if}
   {/snippet}
+  {@render children()}
+</Page>
 
-  {#snippet body()}
-    <DeviceCreateElements />
-  {/snippet}
-  {#snippet headerContent()}
-    <Navbar title="Devices"
-      >{#snippet createSection()}
-        {#if canCreate}
-          <Button type="button" onclick={() => (openDrawer = !openDrawer)}
-            ><PlusOutline />
-            {#if activeUrl.includes("devices/firmware")}
-              {$_t("Create Repository")}
-            {:else if activeUrl.includes("devices/sensors")}
-              {$_t("Create a Sensor")}
-            {:else}
-              {$_t("Create a Profile")}
-            {/if}
-          </Button>
-        {/if}
-      {/snippet}
-      {#snippet navLi()}
-        <NavLi href="/admin/devices">{$_t("Profiles")}</NavLi>
-        <NavLi href="/admin/devices/firmware"
-          >{$_t("Firmware Repositories")}</NavLi
-        >
-        <NavLi href="/admin/devices/sensors">{$_t("Sensors")}</NavLi>
-      {/snippet}
-    </Navbar>
-  {/snippet}
-  {#snippet bodyContent()}
-    {@render children()}
-  {/snippet}
-</BasicModelPage>
-
-<PageFooter />
+<Drawer bind:open={creating} wide title={$_t(about.create)}>
+  <DeviceCreateElements />
+</Drawer>

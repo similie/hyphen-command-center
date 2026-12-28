@@ -83,7 +83,7 @@
   {/if}
 
   <div class="grid grid-cols-1 md:grid-cols-2 mt-4 gap-1 w-full justify-center">
-    <Card class="p-1 max-w-full dark:bg-gray-950 flex flex-col overflow-hidden">
+    <Card class="p-1 max-w-full flex flex-col overflow-hidden">
       {#if socketItems.length}
         <Listgroup>
           {#each socketItems as item, index}
@@ -111,7 +111,7 @@
         <P class="text-center">{$_t("No artifacts received yet")}</P>
       {/if}
     </Card>
-    <Card class="p-1 max-w-full dark:bg-gray-950 flex flex-col overflow-hidden">
+    <Card class="p-1 max-w-full flex flex-col overflow-hidden">
       {#if selectedSocket}
         <MarkdownContentRender
           content={`\`\`\`json\n${derivedContent()}\n\`\`\``}

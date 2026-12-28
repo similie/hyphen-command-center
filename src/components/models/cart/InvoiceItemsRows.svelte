@@ -67,7 +67,6 @@
     body={$_t(
       "By selecting this payment open, you confirm that the student has actively accepted the scholarship as payment. You understand that user details are captured and that the account balance will match our records. Any violation will result in termination.",
     )}
-    btnColor={"primary"}
     btnText={$_t("I confirm scholarship acceptance")}
     onDestroy={onConfirmedScholarship}
   >
@@ -81,7 +80,6 @@
     body={$_t(
       "By selecting this payment, you confirm that you have actively taken payment for this transaction. You understand that user details are captured and that the account balance will match our records. Any violation will result in termination. Payments are non-refundable",
     )}
-    btnColor={"primary"}
     btnText={$_t("I confirm that valid payment")}
     onDestroy={onConfirmedInvoice}
   >

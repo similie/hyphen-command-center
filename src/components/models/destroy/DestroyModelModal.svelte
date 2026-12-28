@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Button, Modal, P } from "flowbite-svelte";
+  import { Button, Dialog } from "$components/ui";
   import { _t } from "$lib";
   import type { Snippet } from "svelte";
   let {
@@ -10,7 +10,6 @@
     onDestroy,
     onCancel,
     btnText,
-    btnColor = "rose",
     children,
   } = $props<{
     open: boolean;
@@ -21,61 +20,29 @@
     body?: string;
     btnText?: string;
     children?: Snippet;
-    btnColor?:
-      | "rose"
-      | "primary"
-      | "dark"
-      | "alternative"
-      | "light"
-      | "secondary"
-      | "gray"
-      | "red"
-      | "orange"
-      | "amber"
-      | "yellow"
-      | "lime"
-      | "green"
-      | "emerald"
-      | "teal"
-      | "cyan"
-      | "sky"
-      | "blue"
-      | "indigo";
   }>();
 </script>
 
-<Modal
-  oncancel={() => onCancel && onCancel(model)}
-  title={title || "Destroy this Content"}
-  onclick={(e) => e.stopPropagation()}
+<Dialog
   bind:open
+  title={title || $_t("Delete this?")}
+  onclose={() => onCancel?.(model)}
 >
-  <P>{body ? $_t(body) : $_t("Are you sure to delete this content?")}</P>
-
+  <p>{body ? $_t(body) : $_t("Are you sure to delete this content?")}</p>
   {@render children?.()}
-
   {#snippet footer()}
-    <div class="flex w-full">
-      <Button
-        size="xs"
-        outline={true}
-        onclick={() => {
-          open = false;
-          onCancel && onCancel(model);
-        }}
-      >
-        {$_t("Cancel")}
-      </Button>
-      <Button
-        color={btnColor}
-        class="ml-auto"
-        onclick={() => {
-          onDestroy && onDestroy(model);
-          open = false;
-        }}
-      >
-        {$_t(btnText || "Delete")}
-      </Button>
-    </div>
+    <Button
+      onclick={() => {
+        open = false;
+        onCancel?.(model);
+      }}>{$_t("Cancel")}</Button
+    >
+    <Button
+      kind="destructive"
+      onclick={() => {
+        open = false;
+        onDestroy?.(model);
+      }}>{$_t(btnText || "Delete")}</Button
+    >
   {/snippet}
-</Modal>
+</Dialog>

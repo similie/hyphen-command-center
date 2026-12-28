@@ -1,38 +1,26 @@
 <script lang="ts">
-  import { Sidebar } from "$components";
+  import { PageFooter, TopNav } from "$components/shell";
   import { ScrollTopValue } from "$lib";
-  import { onMount, type Snippet } from "svelte";
-  import { afterNavigate } from "$app/navigation";
+  import type { Snippet } from "svelte";
   let { children } = $props<{ children: Snippet }>();
-  onMount(() => {
-    const container = document.getElementById("main-body-content");
-    if (!container) {
-      console.error("Container element not found");
-      return;
-    }
-    container.addEventListener("scroll", () => {
-      ScrollTopValue.set({
-        top: container.scrollTop,
-        height: container.scrollHeight,
-      });
-    });
-  });
 
-  afterNavigate(() => {
-    setTimeout(
-      () => document.getElementById("main-body-content")?.scrollTo({ top: 0 }),
-      1,
-    );
-  });
+  const scrolled = () =>
+    ScrollTopValue.set({
+      top: window.scrollY,
+      height: document.documentElement.scrollHeight,
+    });
 </script>
 
-<div class=" min-h-screen flex flex-row">
-  <Sidebar />
+<svelte:window onscroll={scrolled} />
 
+<div class="flex min-h-dvh flex-col">
+  <TopNav />
   <main
     id="main-body-content"
-    class="h-screen max-h-[100dvh] w-full flex flex-col overflow-y-auto"
+    tabindex="-1"
+    class="flex min-w-0 flex-1 flex-col outline-none!"
   >
     {@render children()}
   </main>
+  <PageFooter />
 </div>

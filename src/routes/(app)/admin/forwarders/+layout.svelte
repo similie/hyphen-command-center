@@ -1,86 +1,65 @@
 <script lang="ts">
   import { page } from "$app/state";
-  import {
-    Navbar,
-    PageFooter,
-    CreatePopOutDetails,
-    ForwardCreateElements,
-  } from "$components";
-
-  import BasicModelPage from "$layouts/BasicModelPage.svelte";
+  import { ForwardCreateElements } from "$components";
+  import { Button, Drawer } from "$components/ui";
+  import { Page } from "$layouts";
   import { _t, siteUser, UserRoles } from "$lib";
-  import { NavLi, Button } from "flowbite-svelte";
-  import { PlusOutline } from "flowbite-svelte-icons";
-  import { type Snippet } from "svelte";
+  import { currentLink } from "$lib/navigation";
+  import type { Snippet } from "svelte";
   let { children } = $props<{ children: Snippet }>();
-  let openDrawer = $state(true);
-  let activeUrl = $derived(page.url.pathname);
-  let canCreate = $derived(
-    ($siteUser?.role ?? UserRoles.BLOCKED) >=
-      (activeUrl.includes("forwarders/decoders")
-        ? UserRoles.ADMIN
-        : UserRoles.USER_MANAGER),
+
+  type About = { title: string; lead: string; create: string; role: UserRoles };
+  const first: About = {
+  title: "Forwarders",
+  lead: "Where device data is sent besides Hyphen.",
+  create: "Create a forwarder",
+  role: UserRoles.USER_MANAGER,
+  };
+  const others: Record<string, About> = {
+    "/admin/forwarders/templates": {
+      title: "Templates",
+      lead: "A starting point for forwarders you set up often.",
+      create: "Create a template",
+      role: UserRoles.USER_MANAGER,
+    },
+    "/admin/forwarders/forwardmaps": {
+      title: "Forward maps",
+      lead: "How the values of a device are named in another system.",
+      create: "Create a forward map",
+      role: UserRoles.USER_MANAGER,
+    },
+    "/admin/forwarders/decoders": {
+      title: "Decoders",
+      lead: "How a message from a device becomes values.",
+      create: "Create a decoder",
+      role: UserRoles.ADMIN,
+    },
+  };
+  const about = $derived(others[page.url.pathname] ?? first);
+  const tabs = $derived(
+    currentLink(page.url.pathname)?.tabs?.map((tab) => ({
+      ...tab,
+      label: $_t(tab.label),
+    })),
   );
+  const canCreate = $derived(
+    ($siteUser?.role ?? UserRoles.BLOCKED) >= about.role,
+  );
+  let creating = $state(false);
 </script>
 
-<BasicModelPage open={false} bind:openDrawer>
-  {#snippet header()}
-    {#if activeUrl.includes("forwarders/decoders")}
-      <CreatePopOutDetails
-        name="Decoders"
-        message="Create a new decoder that converts incoming data to a different format"
-      />
-    {:else if activeUrl.includes("forwarders/templates")}
-      <CreatePopOutDetails
-        name="Templates"
-        message="Create a new template that makes it easier to set up forwarders"
-      />
-    {:else if activeUrl.includes("forwarders/forwardmaps")}
-      <CreatePopOutDetails
-        name="Forward Maps"
-        message="Create a new forward map that converts incoming data to a different format"
-      />
-    {:else}
-      <CreatePopOutDetails
-        name="Forwarders"
-        message="Create a new forwarder that delivers data to an external system"
-      />
+<Page title={$_t(about.title)} {tabs}>
+  {#snippet lead()}{$_t(about.lead)}{/snippet}
+  {#snippet actions()}
+    {#if canCreate}
+      <Button kind="main" onclick={() => (creating = true)}
+        >{$_t(about.create)}</Button
+      >
     {/if}
   {/snippet}
+  {@render children()}
+</Page>
 
-  {#snippet body()}
-    <ForwardCreateElements />
-  {/snippet}
-  {#snippet headerContent()}
-    <Navbar title="Forwarders"
-      >{#snippet createSection()}
-        {#if canCreate}
-          <Button type="button" onclick={() => (openDrawer = !openDrawer)}
-            ><PlusOutline />
-            {#if activeUrl.includes("forwarders/decoders")}
-              {$_t("Create a decoder")}
-            {:else if activeUrl.includes("forwarders/forwardmaps")}
-              {$_t("Create a forward map")}
-            {:else if activeUrl.includes("forwarders/templates")}
-              {$_t("Create a template")}
-            {:else}
-              {$_t("Create a forwarder")}
-            {/if}
-          </Button>
-        {/if}
-      {/snippet}
-      {#snippet navLi()}
-        <NavLi href="/admin/forwarders">{$_t("Forwarder")}</NavLi>
-        <NavLi href="/admin/forwarders/templates">{$_t("Templates")}</NavLi>
-        <NavLi href="/admin/forwarders/forwardmaps">{$_t("Forward Maps")}</NavLi
-        >
-        <NavLi href="/admin/forwarders/decoders">{$_t("Decoders")}</NavLi>
-      {/snippet}
-    </Navbar>
-  {/snippet}
-  {#snippet bodyContent()}
-    {@render children()}
-  {/snippet}
-</BasicModelPage>
-
-<PageFooter />
+<Drawer bind:open={creating} wide title={$_t(about.create)}>
+  <ForwardCreateElements />
+</Drawer>

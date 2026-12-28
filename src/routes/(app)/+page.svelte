@@ -1,37 +1,17 @@
 <script lang="ts">
-  import {
-    Navbar,
-    PageFooter,
-    DeviceFleetMap,
-    DeviceIndexPage,
-  } from "$components";
-
-  import { BasicModelPage } from "$layouts";
-
-  let openDrawer = $state(true);
+  import { DeviceFleetMap, DeviceIndexPage } from "$components";
+  import { Panel } from "$components/ui";
+  import { Columns, Page } from "$layouts";
+  import { _t } from "$lib";
 </script>
 
-<div
-  class="flex w-full flex-wrap md:flex-nowrap overflow-y-auto md:overflow-y-clip- h-[calc(100vh-4rem)]"
->
-  <div class="flex w-full">
-    <BasicModelPage open={false} {openDrawer}>
-      {#snippet header()}{/snippet}
-
-      {#snippet body()}{/snippet}
-      {#snippet headerContent()}
-        <Navbar title="Hyphen Command Center"
-          >{#snippet createSection()}{/snippet}</Navbar
-        >
-      {/snippet}
-      {#snippet bodyContent()}
-        <DeviceIndexPage />
-      {/snippet}
-    </BasicModelPage>
-  </div>
-  <div class="w-full h-full md:p-0 p-8">
-    <DeviceFleetMap />
-  </div>
-</div>
-
-<PageFooter />
+<Page title={$_t("Fleet")}>
+  <Columns>
+    {#snippet main()}
+      <Panel flush class="overflow-hidden">
+        <div class="h-[min(680px,70vh)] min-h-80"><DeviceFleetMap /></div>
+      </Panel>
+    {/snippet}
+    {#snippet side()}<DeviceIndexPage />{/snippet}
+  </Columns>
+</Page>

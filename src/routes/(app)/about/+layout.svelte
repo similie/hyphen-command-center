@@ -1,33 +1,10 @@
 <script lang="ts">
-  import { _t, NavbarCrumbs } from "$lib";
-  import { Navbar } from "$components";
-  import { onDestroy, type Snippet } from "svelte";
-  import { BasicModelPage } from "$layouts";
-
-  let { children } = $props<{
-    children: Snippet;
-  }>();
-
-  let openDrawer = $state(true);
-  onDestroy(() => {
-    openDrawer = true;
-  });
+  import { Page } from "$layouts";
+  import { _t } from "$lib";
+  import type { Snippet } from "svelte";
+  let { children } = $props<{ children: Snippet }>();
 </script>
 
-<BasicModelPage bind:openDrawer>
-  {#snippet header()}{/snippet}
-
-  {#snippet body()}{/snippet}
-
-  {#snippet bodyContent()}
-    {@render children()}
-  {/snippet}
-
-  {#snippet headerContent()}
-    <Navbar headings={$NavbarCrumbs} title="Similie">
-      {#snippet createSection()}
-        <!-- <CallToActionButton /> -->
-      {/snippet}
-    </Navbar>
-  {/snippet}
-</BasicModelPage>
+<Page title={$_t("About Similie")}>
+  {@render children()}
+</Page>

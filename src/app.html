@@ -16,7 +16,14 @@
       content="Similie, Hyphen, IoT, Command Center, MQTT, firmware, telemetry, climate resilience, SvelteKit, Drizzle ORM, Ellipsies, PostgreSQL, Redis"
     />
     <meta name="author" content="Similie" />
-    <meta name="theme-color" content="#06c4de" />
+    <meta name="theme-color" content="#0b1014" />
+    <script>
+      // Before the first paint. Night is the default; src/lib/theme.ts saves another choice.
+      try {
+        if (localStorage.getItem("THEME_PREFERENCE_KEY") === "light")
+          document.documentElement.classList.remove("dark");
+      } catch {}
+    </script>
 
     <!-- 📱 Open Graph / Facebook -->
     <meta property="og:type" content="website" />
@@ -83,12 +90,9 @@
 
     %sveltekit.head%
   </head>
-  <body
-    data-sveltekit-preload-data
-    class="bg-white dark:bg-gray-950 text-gray-600 dark:text-gray-100 antialiased"
-  >
+  <body data-sveltekit-preload-data>
     <div id="toast-root"></div>
-    <div id="svelte" class="max-h-screen overflow-auto relative w-full">
+    <div id="svelte">
       %sveltekit.body%
     </div>
   </body>

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { appFileBase, type IForwarderTemplate, _t } from "$lib";
-  import { Card, GradientButton, Heading, Hr, P } from "flowbite-svelte";
+  import { Card, Button, Heading, Hr, P } from "flowbite-svelte";
   import { CheckOutline, PlusOutline } from "flowbite-svelte-icons";
 
   let { value, onSelect, active } = $props<{
@@ -26,11 +26,10 @@
     </P>
     <div class="flex flex-col w-full mt-auto-">
       <Hr class="my-4" />
-      <GradientButton
+      <Button
         disabled={active}
         onclick={() => onSelect(value)}
-        outline
-        color={active ? "purpleToPink" : "cyanToBlue"}
+        color="alternative"
       >
         {#if !active}
           <PlusOutline />
@@ -38,7 +37,7 @@
           <CheckOutline />
         {/if}&nbsp;
         {$_t("Use Template")}
-      </GradientButton>
+      </Button>
     </div>
   </div>
 </Card>

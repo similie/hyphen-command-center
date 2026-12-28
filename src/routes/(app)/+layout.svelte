@@ -3,7 +3,9 @@
   import { Toasts } from "$components";
   import { Primary } from "$layouts";
   import { siteUser, userConfig, UserApi } from "$lib";
+  import { flowbite } from "$lib/flowbite";
   import { DeviceProfileStore } from "$lib/stores/deviceProfiles";
+  import { ThemeProvider } from "flowbite-svelte";
   import { onDestroy, onMount } from "svelte";
   let { children } = $props();
   const userApi = new UserApi();
@@ -26,6 +28,8 @@
 </script>
 
 <Toasts />
-<Primary>
-  {@render children()}
-</Primary>
+<ThemeProvider theme={flowbite}>
+  <Primary>
+    {@render children()}
+  </Primary>
+</ThemeProvider>

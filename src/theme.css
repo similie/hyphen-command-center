@@ -1,0 +1,462 @@
+/* Colours, type and base styles. docs/design-brief.md says what each colour means.
+   Day values are the theme; night values replace them under .dark.
+   The numbered scales give flowbite-svelte the same colours: its light classes use one end of
+   a scale and its dark classes the other, so both ends hold what that theme needs. */
+@theme static {
+  --font-sans: "Geist", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --color-ground: #f5f7f7;
+  --color-surface: #f5f7f7;
+  --color-raised: #ffffff;
+  --color-hairline: #dbe3e6;
+  --color-border-strong: #788f98;
+  --color-tint: #e6f0f2;
+  --color-ink: #12303c;
+  --color-muted: #526b76;
+  --color-brand: #003245;
+  --color-on-brand: #ffffff;
+  --color-brand-text: #1c6b7b;
+  --color-on: #2f8b9b;
+  --color-offline: #a8405a;
+  --color-warn: #8a5a12;
+  --color-fill: #8fbcc7;
+  --color-logo: #003245;
+
+  --color-gray-50: #f5f7f7;
+  --color-gray-100: #e6f0f2;
+  --color-gray-200: #dbe3e6;
+  --color-gray-300: #dbe3e6;
+  --color-gray-400: #788f98;
+  --color-gray-500: #526b76;
+  --color-gray-600: #526b76;
+  --color-gray-700: #2f4a56;
+  --color-gray-800: #12303c;
+  --color-gray-900: #12303c;
+  --color-gray-950: #0b2430;
+
+  --color-primary-50: #eef6f7;
+  --color-primary-100: #e6f0f2;
+  --color-primary-200: #cfe6ec;
+  --color-primary-300: #8fbcc7;
+  --color-primary-400: #2f8b9b;
+  --color-primary-500: #2f8b9b;
+  --color-primary-600: #1c6b7b;
+  --color-primary-700: #003245;
+  --color-primary-800: #00283a;
+  --color-primary-900: #001f2c;
+
+  --color-red-50: #fbeff2;
+  --color-red-100: #f6dfe5;
+  --color-red-200: #ebc0cb;
+  --color-red-300: #d98fa1;
+  --color-red-400: #a8405a;
+  --color-red-500: #a8405a;
+  --color-red-600: #a8405a;
+  --color-red-700: #a8405a;
+  --color-red-800: #8a3049;
+  --color-red-900: #6d2439;
+
+  --color-yellow-50: #fbf4e6;
+  --color-yellow-100: #f6e8cb;
+  --color-yellow-200: #ecd3a0;
+  --color-yellow-300: #d3a659;
+  --color-yellow-400: #8a5a12;
+  --color-yellow-500: #8a5a12;
+  --color-yellow-600: #8a5a12;
+  --color-yellow-700: #8a5a12;
+  --color-yellow-800: #6f470c;
+  --color-yellow-900: #573808;
+
+  --color-rose-50: #fbeff2;
+  --color-rose-100: #f6dfe5;
+  --color-rose-200: #ebc0cb;
+  --color-rose-300: #d98fa1;
+  --color-rose-400: #a8405a;
+  --color-rose-500: #a8405a;
+  --color-rose-600: #a8405a;
+  --color-rose-700: #a8405a;
+  --color-rose-800: #8a3049;
+  --color-rose-900: #6d2439;
+
+  --color-amber-50: #fbf4e6;
+  --color-amber-100: #f6e8cb;
+  --color-amber-200: #ecd3a0;
+  --color-amber-300: #d3a659;
+  --color-amber-400: #8a5a12;
+  --color-amber-500: #8a5a12;
+  --color-amber-600: #8a5a12;
+  --color-amber-700: #8a5a12;
+  --color-amber-800: #6f470c;
+  --color-amber-900: #573808;
+
+  --color-orange-50: #fbf4e6;
+  --color-orange-100: #f6e8cb;
+  --color-orange-200: #ecd3a0;
+  --color-orange-300: #d3a659;
+  --color-orange-400: #8a5a12;
+  --color-orange-500: #8a5a12;
+  --color-orange-600: #8a5a12;
+  --color-orange-700: #8a5a12;
+  --color-orange-800: #6f470c;
+  --color-orange-900: #573808;
+
+  --color-green-50: #eef6f7;
+  --color-green-100: #e6f0f2;
+  --color-green-200: #cfe6ec;
+  --color-green-300: #8fbcc7;
+  --color-green-400: #2f8b9b;
+  --color-green-500: #2f8b9b;
+  --color-green-600: #1c6b7b;
+  --color-green-700: #003245;
+  --color-green-800: #00283a;
+  --color-green-900: #001f2c;
+
+  --color-blue-50: #eef6f7;
+  --color-blue-100: #e6f0f2;
+  --color-blue-200: #cfe6ec;
+  --color-blue-300: #8fbcc7;
+  --color-blue-400: #2f8b9b;
+  --color-blue-500: #2f8b9b;
+  --color-blue-600: #1c6b7b;
+  --color-blue-700: #003245;
+  --color-blue-800: #00283a;
+  --color-blue-900: #001f2c;
+
+  --color-cyan-50: #eef6f7;
+  --color-cyan-100: #e6f0f2;
+  --color-cyan-200: #cfe6ec;
+  --color-cyan-300: #8fbcc7;
+  --color-cyan-400: #2f8b9b;
+  --color-cyan-500: #2f8b9b;
+  --color-cyan-600: #1c6b7b;
+  --color-cyan-700: #003245;
+  --color-cyan-800: #00283a;
+  --color-cyan-900: #001f2c;
+
+  --color-teal-50: #eef6f7;
+  --color-teal-100: #e6f0f2;
+  --color-teal-200: #cfe6ec;
+  --color-teal-300: #8fbcc7;
+  --color-teal-400: #2f8b9b;
+  --color-teal-500: #2f8b9b;
+  --color-teal-600: #1c6b7b;
+  --color-teal-700: #003245;
+  --color-teal-800: #00283a;
+  --color-teal-900: #001f2c;
+}
+
+.dark {
+  color-scheme: dark;
+  --color-ground: #0b1014;
+  --color-surface: #0f161b;
+  --color-raised: #151d23;
+  --color-hairline: #2a363f;
+  --color-border-strong: #8398a3;
+  --color-tint: #21323b;
+  --color-ink: #f7fafb;
+  --color-muted: #c3d0d6;
+  --color-brand: #5fd0e6;
+  --color-on-brand: #06212b;
+  --color-brand-text: #9be3f0;
+  --color-on: #5fd0e6;
+  --color-offline: #ff9eae;
+  --color-warn: #ffcf70;
+  --color-fill: #2f7485;
+  --color-logo: #06c4de;
+
+  --color-gray-50: #f7fafb;
+  --color-gray-100: #f7fafb;
+  --color-gray-200: #e4ebee;
+  --color-gray-300: #d5dfe3;
+  --color-gray-400: #c3d0d6;
+  --color-gray-500: #8398a3;
+  --color-gray-600: #2a363f;
+  --color-gray-700: #21323b;
+  --color-gray-800: #151d23;
+  --color-gray-900: #0f161b;
+  --color-gray-950: #0b1014;
+
+  --color-primary-50: #e9f9fc;
+  --color-primary-100: #d3f3f9;
+  --color-primary-200: #9be3f0;
+  --color-primary-300: #9be3f0;
+  --color-primary-400: #5fd0e6;
+  --color-primary-500: #5fd0e6;
+  --color-primary-600: #5fd0e6;
+  --color-primary-700: #5fd0e6;
+  --color-primary-800: #2f7485;
+  --color-primary-900: #21323b;
+
+  --color-red-50: #ffe9ed;
+  --color-red-100: #ffd9e0;
+  --color-red-200: #ffc4cf;
+  --color-red-300: #ff9eae;
+  --color-red-400: #ff9eae;
+  --color-red-500: #ff9eae;
+  --color-red-600: #ff9eae;
+  --color-red-700: #ff9eae;
+  --color-red-800: #47262f;
+  --color-red-900: #38202a;
+
+  --color-yellow-50: #fff4da;
+  --color-yellow-100: #ffedc4;
+  --color-yellow-200: #ffe2a1;
+  --color-yellow-300: #ffcf70;
+  --color-yellow-400: #ffcf70;
+  --color-yellow-500: #ffcf70;
+  --color-yellow-600: #ffcf70;
+  --color-yellow-700: #ffcf70;
+  --color-yellow-800: #443619;
+  --color-yellow-900: #352a14;
+
+  --color-rose-50: #ffe9ed;
+  --color-rose-100: #ffd9e0;
+  --color-rose-200: #ffc4cf;
+  --color-rose-300: #ff9eae;
+  --color-rose-400: #ff9eae;
+  --color-rose-500: #ff9eae;
+  --color-rose-600: #ff9eae;
+  --color-rose-700: #ff9eae;
+  --color-rose-800: #47262f;
+  --color-rose-900: #38202a;
+
+  --color-amber-50: #fff4da;
+  --color-amber-100: #ffedc4;
+  --color-amber-200: #ffe2a1;
+  --color-amber-300: #ffcf70;
+  --color-amber-400: #ffcf70;
+  --color-amber-500: #ffcf70;
+  --color-amber-600: #ffcf70;
+  --color-amber-700: #ffcf70;
+  --color-amber-800: #443619;
+  --color-amber-900: #352a14;
+
+  --color-orange-50: #fff4da;
+  --color-orange-100: #ffedc4;
+  --color-orange-200: #ffe2a1;
+  --color-orange-300: #ffcf70;
+  --color-orange-400: #ffcf70;
+  --color-orange-500: #ffcf70;
+  --color-orange-600: #ffcf70;
+  --color-orange-700: #ffcf70;
+  --color-orange-800: #443619;
+  --color-orange-900: #352a14;
+
+  --color-green-50: #e9f9fc;
+  --color-green-100: #d3f3f9;
+  --color-green-200: #9be3f0;
+  --color-green-300: #9be3f0;
+  --color-green-400: #5fd0e6;
+  --color-green-500: #5fd0e6;
+  --color-green-600: #5fd0e6;
+  --color-green-700: #5fd0e6;
+  --color-green-800: #2f7485;
+  --color-green-900: #21323b;
+
+  --color-blue-50: #e9f9fc;
+  --color-blue-100: #d3f3f9;
+  --color-blue-200: #9be3f0;
+  --color-blue-300: #9be3f0;
+  --color-blue-400: #5fd0e6;
+  --color-blue-500: #5fd0e6;
+  --color-blue-600: #5fd0e6;
+  --color-blue-700: #5fd0e6;
+  --color-blue-800: #2f7485;
+  --color-blue-900: #21323b;
+
+  --color-cyan-50: #e9f9fc;
+  --color-cyan-100: #d3f3f9;
+  --color-cyan-200: #9be3f0;
+  --color-cyan-300: #9be3f0;
+  --color-cyan-400: #5fd0e6;
+  --color-cyan-500: #5fd0e6;
+  --color-cyan-600: #5fd0e6;
+  --color-cyan-700: #5fd0e6;
+  --color-cyan-800: #2f7485;
+  --color-cyan-900: #21323b;
+
+  --color-teal-50: #e9f9fc;
+  --color-teal-100: #d3f3f9;
+  --color-teal-200: #9be3f0;
+  --color-teal-300: #9be3f0;
+  --color-teal-400: #5fd0e6;
+  --color-teal-500: #5fd0e6;
+  --color-teal-600: #5fd0e6;
+  --color-teal-700: #5fd0e6;
+  --color-teal-800: #2f7485;
+  --color-teal-900: #21323b;
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+    scrollbar-gutter: stable;
+  }
+  html.dark {
+    color-scheme: dark;
+  }
+  body {
+    background: var(--color-ground);
+    color: var(--color-ink);
+    font: 400 15px/24px var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    overflow-x: clip;
+  }
+  h1 {
+    font: 500 clamp(30px, 4vw, 44px) / 1.05 var(--font-sans);
+    letter-spacing: -0.035em;
+    overflow-wrap: anywhere;
+  }
+  h2 {
+    font: 500 20px/28px var(--font-sans);
+    letter-spacing: -0.01em;
+  }
+  h3 {
+    font: 500 16px/24px var(--font-sans);
+  }
+  code,
+  pre {
+    font-family: var(--font-mono);
+    font-size: 13px;
+    line-height: 20px;
+  }
+  dialog::backdrop {
+    background: rgb(8 20 26 / 0.55);
+  }
+}
+
+/* Outside the layers, so flowbite's own focus classes don't win. */
+:focus-visible {
+  outline: 2px solid var(--color-brand-text) !important;
+  outline-offset: 2px;
+}
+
+/* Flowbite's plain textarea doesn't read the theme in src/lib/flowbite.ts. */
+textarea.bg-gray-50 {
+  background: var(--color-surface);
+  border-color: var(--color-hairline);
+}
+
+/* Flowbite buttons. The blue is light at night, so its text is dark; destructive buttons are an outline. */
+:is(a, button):is(.bg-primary-700, .bg-green-700, .bg-blue-700, .bg-cyan-700, .bg-teal-700) {
+  background: var(--color-brand);
+  color: var(--color-on-brand);
+}
+:is(a, button):is(.bg-red-700, .bg-rose-700, .bg-pink-700, .bg-yellow-400) {
+  background: transparent;
+  border: 1px solid var(--color-offline);
+  color: var(--color-offline);
+}
+:is(a, button):is(.bg-primary-700, .bg-green-700, .bg-blue-700, .bg-cyan-700, .bg-teal-700):hover {
+  filter: brightness(1.08);
+}
+:is(a, button).bg-transparent.border:is(.text-primary-700, .text-gray-900, .text-gray-700) {
+  border-color: var(--color-hairline);
+  background: var(--color-raised);
+  color: var(--color-ink);
+}
+:is(a, button).bg-transparent.border:is(.text-primary-700, .text-gray-900, .text-gray-700):hover {
+  border-color: var(--color-border-strong);
+}
+:is(a, button):is(.bg-red-700, .bg-rose-700, .bg-pink-700):hover {
+  background: color-mix(in srgb, var(--color-offline) 12%, transparent);
+}
+
+/* Flowbite switches: the knob has to show on a light blue track. */
+.dark .peer:checked + span::after,
+.dark .peer:checked ~ span::after {
+  background: var(--color-on-brand);
+  border-color: var(--color-on-brand);
+}
+
+/* Text fields and lists in the shared components. */
+.control {
+  width: 100%;
+  min-height: 44px;
+  padding: 9px 12px;
+  border: 1px solid var(--color-hairline);
+  border-radius: 8px;
+  background-color: var(--color-surface);
+  color: var(--color-ink);
+  font-size: 16px;
+}
+.control::placeholder {
+  color: var(--color-muted);
+  opacity: 0.8;
+}
+.control:hover {
+  border-color: var(--color-border-strong);
+}
+.control[aria-invalid] {
+  border-color: var(--color-offline);
+}
+
+/* Tables become a list of labelled lines on a phone. Cells carry their column in data-label. */
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+.data-table th {
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--color-hairline);
+  color: var(--color-muted);
+  font: 500 13px/20px var(--font-sans);
+  text-align: left;
+  white-space: nowrap;
+}
+.data-table td {
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--color-hairline);
+  vertical-align: middle;
+}
+.data-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+@media (max-width: 700px) {
+  .data-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .data-table,
+  .data-table tbody,
+  .data-table tr,
+  .data-table td {
+    display: block;
+  }
+  .data-table tr {
+    padding: 10px 0;
+    border-bottom: 1px solid var(--color-hairline);
+  }
+  .data-table tbody tr:last-child {
+    border-bottom: 0;
+  }
+  .data-table td {
+    position: relative;
+    min-height: 32px;
+    padding: 4px 14px 4px 8.5em;
+    border: 0;
+    overflow-wrap: anywhere;
+  }
+  .data-table td[data-label]::before {
+    content: attr(data-label);
+    position: absolute;
+    left: 14px;
+    color: var(--color-muted);
+    font-size: 13px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

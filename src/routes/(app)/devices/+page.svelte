@@ -1,62 +1,36 @@
 <script lang="ts">
-  import { CreateNewDevice, CreatePopOutDetails } from "$components";
-  import DevicesTable from "$components/models/current/devices/DevicesTable.svelte";
-  import Navbar from "$components/navbar/Navbar.svelte";
-  import { HeaderContentWrapper } from "$layouts";
-  import BasicModelPage from "$layouts/BasicModelPage.svelte";
-  import BodyContainer from "$layouts/BodyContainer.svelte";
-  import {
-    type CrumbHeading,
-    _t,
-    addNavbarCrumb,
-    removeNavbarCrumb,
-    NavbarCrumbs,
-    siteUser,
-    UserRoles,
-  } from "$lib";
-  import { Button } from "flowbite-svelte";
-  import { PlusOutline } from "flowbite-svelte-icons";
-  import { onDestroy, onMount } from "svelte";
-  let closeNav = $state(true);
-  const headings: CrumbHeading[] = [{ title: "Devices" }];
+  import { CreateNewDevice, DevicesTable } from "$components";
+  import { Button, Drawer } from "$components/ui";
+  import { Page } from "$layouts";
+  import { _t, siteUser, UserRoles } from "$lib";
 
-  onMount(() => {
-    addNavbarCrumb(headings);
-  });
-
-  onDestroy(() => {
-    removeNavbarCrumb(headings.map((h) => h.title));
-  });
-  let editable = $derived($siteUser && $siteUser.role >= UserRoles.MANAGER);
+  let creating = $state(false);
+  let count = $state<number>();
+  const editable = $derived(
+    !!$siteUser && $siteUser.role >= UserRoles.MANAGER,
+  );
 </script>
 
-<BasicModelPage bind:openDrawer={closeNav}>
-  {#snippet header()}
-    <CreatePopOutDetails
-      name="Devices"
-      message="Create a new device to connect to Hyphen Command Center"
-    />
+<Page title={$_t("Devices")}>
+  {#snippet lead()}
+    {#if count === undefined}
+      {$_t("Every logger, station and gauge you connect.")}
+    {:else}
+      {$_t("{count, plural, one {# device} other {# devices}}", {
+        values: { count },
+      })}
+    {/if}
   {/snippet}
+  {#snippet actions()}
+    {#if editable}
+      <Button kind="main" onclick={() => (creating = true)}
+        >{$_t("Create a device")}</Button
+      >
+    {/if}
+  {/snippet}
+  <DevicesTable {editable} bind:count oncreate={() => (creating = true)} />
+</Page>
 
-  {#snippet body()}
-    <HeaderContentWrapper>
-      <CreateNewDevice />
-    </HeaderContentWrapper>
-  {/snippet}
-  {#snippet headerContent()}
-    <Navbar title="Devices" headings={$NavbarCrumbs}
-      >{#snippet createSection()}
-        {#if editable}
-          <Button type="button" onclick={() => (closeNav = false)}
-            ><PlusOutline /> {$_t("Create a device")}</Button
-          >
-        {/if}
-      {/snippet}
-    </Navbar>
-  {/snippet}
-  {#snippet bodyContent()}
-    <BodyContainer width={8}>
-      <DevicesTable {editable} />
-    </BodyContainer>
-  {/snippet}
-</BasicModelPage>
+<Drawer bind:open={creating} wide title={$_t("Create a device")}>
+  <CreateNewDevice />
+</Drawer>
