@@ -434,12 +434,19 @@ export class UserQuery extends ModelQuery<UserModel> {
       !person.resetPassword &&
         isActiveAdmin(person.role, person.active) &&
         !isActiveAdmin(role, active),
-      (tx) =>
-        tx
+      async (tx) => {
+        if (role === UserRoles.BLOCKED || !active) {
+          // One of them may be for another address of their own.
+          await tx
+            .delete(RegistrationTable)
+            .where(InvitationQuery.openFrom(person.uid));
+        }
+        return tx
           .update(UserTable)
           .set(values as Partial<typeof UserTable.$inferInsert>)
           .where(eq(UserTable.uid, person.uid))
-          .returning(),
+          .returning();
+      },
     );
     if (!updated) {
       throw error(404, "User not found");

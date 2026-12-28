@@ -28,6 +28,12 @@ const sameEmail = (
   email: string,
 ) => eq(sql`lower(${column})`, email.toLowerCase());
 
+/** Not used yet, and not withdrawn. The link may have run out. */
+const OPEN = and(
+  eq(RegistrationTable.active, true),
+  isNotNull(RegistrationTable.linkHash),
+);
+
 /**
  * Invitations. They are registrations with a role and the secret of a link.
  * Their id is in the list of people, so an id alone never opens one.
@@ -37,10 +43,10 @@ export class InvitationQuery extends ModelQuery<Registration> {
     super(RegistrationTable);
   }
 
-  private readonly open = and(
-    eq(RegistrationTable.active, true),
-    isNotNull(RegistrationTable.linkHash),
-  );
+  /** The open ones that someone sent. */
+  public static openFrom(uid: UUID) {
+    return and(OPEN, eq(RegistrationTable.invitedBy, uid));
+  }
 
   private newLink(url: string) {
     const secret = randomBytes(32).toString("base64url");
@@ -93,7 +99,7 @@ export class InvitationQuery extends ModelQuery<Registration> {
     if (await this.db.$count(UserTable, sameEmail(UserTable.email, email))) {
       throw error(409, "Someone with this email address is here already");
     }
-    const invited = and(this.open, sameEmail(RegistrationTable.email, email));
+    const invited = and(OPEN, sameEmail(RegistrationTable.email, email));
     if (await this.db.$count(RegistrationTable, invited)) {
       throw error(409, "This email address is invited already");
     }
@@ -115,7 +121,7 @@ export class InvitationQuery extends ModelQuery<Registration> {
         ? await this.db
             .select()
             .from(RegistrationTable)
-            .where(and(this.open, eq(RegistrationTable.uid, uid)))
+            .where(and(OPEN, eq(RegistrationTable.uid, uid)))
         : [];
     if (!found) {
       throw error(404, "This invitation was used or withdrawn");
@@ -152,7 +158,7 @@ export class InvitationQuery extends ModelQuery<Registration> {
   private usable(secret: unknown) {
     return typeof secret === "string" && secret.length < 200
       ? and(
-          this.open,
+          OPEN,
           eq(RegistrationTable.linkHash, hashOf(secret)),
           gt(RegistrationTable.expiresAt, new Date()),
         )

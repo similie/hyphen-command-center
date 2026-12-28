@@ -108,9 +108,14 @@
   const QUESTIONS = $derived({
     block: {
       title: $_t("Block {name}?", { values: { name } }),
-      body: $_t(
-        "They are signed out now and can't sign in again until you unblock them.",
-      ),
+      body:
+        person.role >= UserRoles.USER_MANAGER
+          ? $_t(
+              "They are signed out now and can't sign in again until you unblock them. Invitations they sent and nobody used stop working.",
+            )
+          : $_t(
+              "They are signed out now and can't sign in again until you unblock them.",
+            ),
       button: "Block",
       yes: () =>
         act(async () => {

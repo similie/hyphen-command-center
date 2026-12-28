@@ -267,6 +267,33 @@ test("signing someone out ends every session, and their browsers need the code a
   }
 });
 
+test("blocking someone withdraws the invitations they sent, and only those", async () => {
+  const admin = await createUser({ role: ROLE.ADMIN });
+  const [leaving, staying] = [await createUser({ role: ROLE.USER_MANAGER }), await createUser({ role: ROLE.USER_MANAGER })];
+  const theirs = [address("open"), address("used"), address("other")];
+  for (const [i, by] of [leaving, leaving, staying].entries()) assert.equal((await invite(by, { email: theirs[i] })).status, 200);
+  const tokens = await Promise.all(theirs.map(async (to) => secretIn((await mailTo(to))[0].body)));
+  const join = (token, username) => post("/api/v1/users/account/complete", { token, name: "New Person", username, password: CHOSEN });
+  assert.equal((await join(tokens[1], `used-${randomUUID().slice(0, 8)}`)).status, 200);
+
+  // Another role alone doesn't withdraw anything.
+  assert.equal((await change(admin, leaving.uid, { role: ROLE.MANAGER })).status, 200);
+  assert.equal((await list(admin, "invited", theirs[0])).json.count, 1);
+
+  assert.equal((await change(admin, leaving.uid, { role: ROLE.BLOCKED })).status, 200);
+  assert.equal((await list(admin, "invited", theirs[0])).json.count, 0);
+  assert.equal((await join(tokens[0], `open-${randomUUID().slice(0, 8)}`)).status, 401);
+  // Who joined before stays, and so does what others sent.
+  assert.equal((await list(admin, "people", theirs[1])).json.count, 1);
+  assert.equal((await list(admin, "invited", theirs[2])).json.count, 1);
+
+  // The same when an account is switched off.
+  const off = await createUser({ role: ROLE.USER_MANAGER }), last = address("off");
+  assert.equal((await invite(off, { email: last })).status, 200);
+  assert.equal((await change(admin, off.uid, { active: false })).status, 200);
+  assert.equal((await list(admin, "invited", last)).json.count, 0);
+});
+
 test("only someone who is blocked, or waits, can be deleted", async () => {
   const admin = await createUser({ role: ROLE.ADMIN });
   for (const role of [ROLE.VISITOR, ROLE.MANAGER, ROLE.USER_MANAGER, ROLE.ADMIN]) {
