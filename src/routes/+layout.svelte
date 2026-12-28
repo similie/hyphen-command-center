@@ -1,5 +1,10 @@
 <script lang="ts">
-  import { EllipsiesConnector, loadI18n, siteConfig } from "$lib";
+  import {
+    EllipsiesConnector,
+    loadI18n,
+    localTarget,
+    siteConfig,
+  } from "$lib";
   import { onMount } from "svelte";
   import { page } from "$app/state";
   import { browser } from "$app/environment";
@@ -34,12 +39,10 @@
     await loadI18n();
     setGtag();
 
-    const url = new URL(window.location.href);
-    // Look for the force-reload param
-    const reloadTo = url.searchParams.get("force-reload"); //  [oai_citation:0‡MDN Web Docs](https://developer.mozilla.org/en-US/docs/Learn_web_development/Core/Frameworks_libraries/Svelte_stores?utm_source=chatgpt.com)
+    const { searchParams, origin } = new URL(window.location.href);
+    const reloadTo = localTarget(searchParams.get("force-reload"), origin);
     if (reloadTo) {
-      // Perform a hard redirect to the target, replacing current history entry
-      return window.location.replace(reloadTo); //  [oai_citation:1‡DEV Community](https://dev.to/brendanmatkin/safe-sveltekit-stores-for-ssr-5a0h?utm_source=chatgpt.com)
+      return window.location.replace(reloadTo);
     }
     ready = true;
   });

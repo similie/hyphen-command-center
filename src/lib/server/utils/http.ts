@@ -12,8 +12,20 @@ export const SendRedirect = (
   );
 };
 
-export const siteUrl = (event: RequestEvent) => {
-  return event.url.origin;
+const isLocal = (url: string) =>
+  /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])([:/]|$)/i.test(url);
+
+/**
+ * The public address for links in emails. It comes from the site settings,
+ * because whoever sends a request can choose the address it appears to use.
+ */
+export const siteUrl = (event: RequestEvent, config: SiteConfig) => {
+  if (isLocal(config.applicationURL) && !isLocal(event.url.origin)) {
+    console.warn(
+      `Links in emails point to ${config.applicationURL}. Set the Application URL under Settings.`,
+    );
+  }
+  return config.applicationURL;
 };
 
 export const SendJson = (data: any) => {

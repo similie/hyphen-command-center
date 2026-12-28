@@ -4,6 +4,7 @@ export * from "./debounce";
 export * from "./source-docs";
 export * from "./models";
 export * from "./security";
+export * from "./redirect";
 export * from "./cache";
 export * from "./cn";
 export * from "./events";

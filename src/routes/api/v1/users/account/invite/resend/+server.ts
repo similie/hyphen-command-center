@@ -24,7 +24,7 @@ export const POST: RequestHandler = async (event) => {
     const issued = await rq.issueValidation(
       registration,
       config,
-      siteUrl(event),
+      siteUrl(event, config),
     );
     if (!issued.sent) {
       return SendJsonError(

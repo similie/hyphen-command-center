@@ -30,7 +30,7 @@ export const POST: RequestHandler = async (event) => {
     if (!config) {
       return SendJsonError(403, "Invalid system configuration");
     }
-    const issued = await rq.issueValidation(created, config, siteUrl(event));
+    const issued = await rq.issueValidation(created, config, siteUrl(event, config));
     if (!issued.sent) {
       created && (await rq.destroy({ uid: created.uid }));
       return SendJsonError(

@@ -36,7 +36,7 @@ export const POST: RequestHandler = async (event) => {
     if (!config) {
       return SendJson({ ok: true });
     }
-    await uq.resetPassword(user, config, siteUrl(event));
+    await uq.resetPassword(user, config, siteUrl(event, config));
     return SendJson({ ok: true });
   } catch (e) {
     console.error("Error finding user", e);
