@@ -2,6 +2,7 @@ import type { ProductsModel } from "$lib/types";
 import { asc } from "drizzle-orm";
 import { ProductsTable } from "../schema";
 import { ModelQuery } from "./model-query";
+import { Comparison } from "$lib/server/utils/tools";
 
 export class ProductsQuery extends ModelQuery<ProductsModel> {
   public constructor() {
@@ -11,7 +12,7 @@ export class ProductsQuery extends ModelQuery<ProductsModel> {
   public async all(search?: string, skip?: number, limit?: number) {
     const where: Partial<Record<keyof ProductsModel, any>> = {};
     if (search) {
-      where.name = { ilike: search };
+      where.name = new Comparison("ilike", search);
     }
 
     let select = this.select().where(this.where(where));

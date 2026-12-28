@@ -8,6 +8,7 @@ import type {
 } from "$lib/types";
 import { asc, eq, lte, SQL, sql } from "drizzle-orm";
 import { ModelQuery } from "./model-query";
+import { Comparison } from "$lib/server/utils/tools";
 import { PaymentService } from "$lib/server/utils/payments";
 import {
   SpaceTagsReferenceTable,
@@ -352,7 +353,7 @@ export class SpaceTagQuery extends ModelQuery<SpaceTags> {
     const query = this.select();
 
     let searchQuery = search
-      ? this.where({ tag: { ilike: search } })
+      ? this.where({ tag: new Comparison("ilike", search) })
       : undefined;
 
     if (search) {

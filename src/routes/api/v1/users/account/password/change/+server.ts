@@ -1,4 +1,4 @@
-import { VerificationContext } from "$lib";
+import { isPassword, VerificationContext } from "$lib";
 import { SendJsonError, SendJson, minutesElapse } from "$lib/server";
 import { UserQuery } from "$lib/server/db/query";
 import { type RequestHandler } from "@sveltejs/kit";
@@ -6,7 +6,7 @@ import { type RequestHandler } from "@sveltejs/kit";
 export const POST: RequestHandler = async (event) => {
   const { token, password } = await event.request.json();
 
-  if (!token) {
+  if (typeof token !== "string" || !token || !isPassword(password)) {
     return SendJsonError(400, "Invalid Request");
   }
   const ut = await UserQuery.findVerificationToken(token);

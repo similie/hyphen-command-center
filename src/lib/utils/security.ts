@@ -30,6 +30,11 @@ export const isEmail = (value: string) => {
   return emailRegex.test(value);
 };
 
+export const MIN_PASSWORD_LENGTH = 8;
+
+export const isPassword = (value: unknown): value is string =>
+  typeof value === "string" && value.length >= MIN_PASSWORD_LENGTH;
+
 export const otpValueGen = (exponent: number = 5) => {
   const higherEx = Math.pow(10, exponent) - 1;
   const value = Math.pow(10, exponent - 1);

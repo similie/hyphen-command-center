@@ -2,6 +2,7 @@ import type { PgTableWithColumns } from "drizzle-orm/pg-core";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import { db } from "./db.server";
 import type { BaseModel, BaseUIDModel } from "$lib/types";
+import { Comparison } from "$lib/server/utils/tools";
 import {
   and,
   eq,
@@ -10,7 +11,7 @@ import {
   lt,
   lte,
   sql,
-  or,
+  inArray,
   getTableColumns,
   ilike,
   like,
@@ -146,40 +147,58 @@ export class ModelQuery<T extends BaseModel | BaseUIDModel> {
     return this.db.execute(sql.raw(query));
   }
 
+  /**
+   * Plain values must be equal, a list matches any of its values, and other
+   * comparisons need a Comparison. Anything else is refused, so a request body
+   * can't widen a search.
+   */
   public where(values: Partial<Record<keyof T, any>>) {
+    const columns = getTableColumns(this.table);
     const whereClauses = Object.entries(values).map(([key, value]) => {
-      if (value && Array.isArray(value)) {
-        return or(...value.map((m) => eq(this.table[key], m)));
-      } else if (value && typeof value === "object") {
-        const column = values[key as keyof T];
-        const [operator, val] = Object.entries(column)[0];
-        switch (operator) {
-          case "gt":
-            return gt(this.table[key], val);
-          case "lt":
-            return lt(this.table[key], val);
-          case "gte":
-            return gte(this.table[key], val);
-          case "lte":
-            return lte(this.table[key], val);
-          case "like":
-            return like(this.table[key], `%${val}%`);
-          case "ilike":
-            return ilike(this.table[key], `%${val}%`);
-          case "between":
-            const { start, end } = val as { start: any; end: any };
-            if (!val || !start || !end) {
-              throw new Error("Invalid 'between' query");
-            }
-            return between(this.table[key], start, end);
-          // Add more operators as needed
-          default:
-            throw new Error(`Unsupported operator: ${operator}`);
-        }
+      if (!Object.hasOwn(columns, key)) {
+        throw new Error(`Unknown column: ${key}`);
       }
-      return eq(this.table[key], value);
+      const column = this.table[key];
+      if (Array.isArray(value)) {
+        return inArray(column, value.map(this.plainValue));
+      }
+      if (value instanceof Comparison) {
+        return this.compare(column, value);
+      }
+      return eq(column, this.plainValue(value));
     });
 
     return and(...whereClauses);
+  }
+
+  private plainValue(value: unknown) {
+    if (value && typeof value === "object" && !(value instanceof Date)) {
+      throw new Error("Unsupported search value");
+    }
+    return value;
+  }
+
+  private compare(column: any, { operator, value }: Comparison) {
+    switch (operator) {
+      case "gt":
+        return gt(column, value);
+      case "lt":
+        return lt(column, value);
+      case "gte":
+        return gte(column, value);
+      case "lte":
+        return lte(column, value);
+      case "like":
+        return like(column, `%${value}%`);
+      case "ilike":
+        return ilike(column, `%${value}%`);
+      case "between":
+        if (!value?.start || !value?.end) {
+          throw new Error("Invalid 'between' query");
+        }
+        return between(column, value.start, value.end);
+      default:
+        throw new Error(`Unsupported operator: ${operator}`);
+    }
   }
 }
