@@ -9,7 +9,7 @@ export class HttpConnection {
     },
   };
   private _cors: boolean;
-  public constructor(cors = true, private appendJwt = false) {
+  public constructor(cors = true) {
     this._cors = cors;
   }
   /**
@@ -75,24 +75,6 @@ export class HttpConnection {
   }
 
   /**
-   * @name appendJWT
-   * @description if the appendJwt is set to true, this will add the JWT to the request header
-   * @param {Partial<HeadersInit>} headers
-   * @returns {Partial<HeadersInit>}
-   */
-  private appendJWT(headers: Partial<HeadersInit>) {
-    if (!this.appendJwt) {
-      return;
-    }
-    const pullSession = pullCookieValueInBrowser(AUTHENTICATION_TOKEN_COOKIE);
-    if (!pullSession) {
-      return;
-    }
-    return Object.assign(headers, {
-      Authorization: `Bearer ${pullSession}`,
-    });
-  }
-  /**
    * @public
    * @name appendCorsToConfig
    * @description allows us to append the cors header to the
@@ -112,7 +94,6 @@ export class HttpConnection {
         ...sendHeaders,
       };
     }
-    this.appendJWT(sendHeaders);
     const requestInit = {
       ...config,
       headers: sendHeaders,
@@ -194,28 +175,5 @@ export interface IRawHttpQuery {
   url: string;
   http: HttpConnection;
 }
-
-export const pullCookieValueInBrowser = (key: string) => {
-  if (typeof document === "undefined" || typeof window === "undefined") {
-    return null;
-  }
-  // Add the equals sign to match the key precisely
-  const nameEQ = key + "=";
-  // Split the cookie string into individual key=value pairs
-  const ca = document.cookie.split(";");
-  // Loop through the array to find and return the right cookie value
-  for (let i = 0; i < ca.length; i++) {
-    let c = ca[i];
-    if (!c) {
-      continue;
-    }
-    // Trim spaces that might be present around the cookie
-    while (c.charAt(0) === " ") c = c.substring(1);
-    // Check if the cookie string starts with the desired name
-    if (c.indexOf(nameEQ) == 0) return c.substring(nameEQ.length, c.length); // Extract and return the value
-  }
-  // If not found, return null
-  return null;
-};
 
 export { AUTHENTICATION_TOKEN_COOKIE };

@@ -2,8 +2,8 @@ import { HttpConnection } from "./http-connection";
 
 export class BaseApi extends HttpConnection {
   protected readonly baseUrl: string;
-  constructor(baseUrl: string, appendJwt = false, cors = true) {
-    super(cors, appendJwt);
+  constructor(baseUrl: string, cors = true) {
+    super(cors);
     this.baseUrl = baseUrl;
   }
 

@@ -4,6 +4,7 @@
     DeviceModel,
     DeviceProfile,
     LocalSocket,
+    siteConfig,
     type IDevice,
     type IDeviceProfile,
     type SocketMessage,
@@ -164,7 +165,11 @@
         `Getting file artifact for device ${device.identity} and build ID ${buildId}`,
       );
 
-      const config = await dApi.buildCloudFlashConfig(device.identity, buildId);
+      const config = await dApi.buildCloudFlashConfig(
+        device.identity,
+        buildId,
+        $siteConfig.applicationApi,
+      );
       console.log("Retrieved artifact blob:", config);
       // return processArtifactBlob(blob);
       setupTopicListener();

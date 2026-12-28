@@ -2,13 +2,20 @@ import { GlobalConnection } from "@similie/model-connect-entities";
 import { HTTPConnector } from "@similie/http-connector";
 import { AUTHENTICATION_TOKEN_COOKIE } from "../base";
 import { PUBLIC_API_URL } from "$env/static/public";
+import { browser } from "$app/environment";
+
+/**
+ * Pages call the API through Command Center, which adds the session. They
+ * can't read the session themselves.
+ */
+const API_URL = browser
+  ? "/api/v2/"
+  : PUBLIC_API_URL || "http://localhost:1612/api/v2/";
 
 export class EllipsiesConnector {
   private static _instance: EllipsiesConnector | undefined;
   private readonly connector: HTTPConnector;
-  private constructor(
-    private _url: string = PUBLIC_API_URL || "http://localhost:1612/api/v2/",
-  ) {
+  private constructor(private _url: string = API_URL) {
     this.connector = new HTTPConnector(
       this._url,
       true,
@@ -16,10 +23,6 @@ export class EllipsiesConnector {
       AUTHENTICATION_TOKEN_COOKIE,
     );
     GlobalConnection.startInstance(this.connector);
-  }
-
-  public get url(): string {
-    return this._url;
   }
 
   public static start(url?: string) {

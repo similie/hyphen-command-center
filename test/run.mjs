@@ -104,6 +104,8 @@ try {
   await until("Postgres", () => sql`select 1`);
 
   const port = await freePort();
+  // Nothing listens here, unless a test puts a pretend API on it.
+  const api = `http://127.0.0.1:${await freePort()}`;
   const url = `http://127.0.0.1:${port}`;
   const secret = "test-only-secret-test-only-secret-0123456789";
   app = spawn(process.execPath, ["node_modules/vite/bin/vite.js", "dev", "--host", "127.0.0.1", "--port", String(port), "--strictPort"], {
@@ -117,7 +119,7 @@ try {
       JWT_CLIENT_SECRET: secret,
       ENV_SECRET_KEY: secret,
       PUBLIC_API_URL: "http://127.0.0.1:9/api/v2/", // nothing listens here
-      SIBLING_API_URL: "http://127.0.0.1:9/api/v2/",
+      SIBLING_API_URL: `${api}/api/v2/`,
       PUBLIC_GA_TRACKING_ID: "",
       AWS_ENDPOINT_URL: mailbox.url,
       AWS_ACCESS_KEY_ID: "test",
@@ -147,7 +149,7 @@ try {
   });
   await sql.end();
 
-  const stack = { app: url, database, redis, mailbox: mailbox.url, secret };
+  const stack = { app: url, api, database, redis, mailbox: mailbox.url, secret };
   if (serve) {
     writeFileSync(stackFile, JSON.stringify(stack));
     console.log("Test app is up. Stop it with Ctrl+C.");

@@ -44,6 +44,7 @@ import {
 } from "$lib";
 import { error, type RequestEvent } from "@sveltejs/kit";
 import { SystemEmail } from "$lib/server/email";
+import { apiUrl } from "$lib/server/utils/api";
 import { personFields } from "$lib/server/utils/person-fields";
 import { countTry, uncountTry } from "$lib/server/utils/tries";
 import { VerificationTokenQuery } from "$lib/server/db/query";
@@ -493,14 +494,11 @@ ORDER BY
 
   public static applyHyphenApiBase(event: RequestEvent, config: SiteConfig) {
     const { cookies } = event;
-    const getUrl = (config: SiteConfig) => {
-      return process.env.SIBLING_API_URL || config?.applicationApi || undefined;
-    };
     const sessionToken = cookies.get(UserQuery.SESSION_COOKIE);
     if (!sessionToken) {
       return;
     }
-    EllipsiesConnector.start(getUrl(config)).cookieValue = sessionToken;
+    EllipsiesConnector.start(apiUrl(config)).cookieValue = sessionToken;
   }
 
   /** Whether this browser passed the code step for this person lately. */
@@ -718,7 +716,7 @@ ORDER BY
       process.env.SECURE_HOST === "true";
     return {
       path: "/",
-      httpOnly: false,
+      httpOnly: true,
       secure: isSecure,
       maxAge: 60 * 60, // 1 hour
       sameSite: "strict",
@@ -786,7 +784,6 @@ ORDER BY
     const { value, maxAge } = signKnownBrowser(user.uid);
     cookies.set(UserQuery.KNOWN_BROWSER, value, {
       ...this.sessionUserCookieMeta,
-      httpOnly: true,
       maxAge,
     });
     if (code) {
@@ -797,7 +794,6 @@ ORDER BY
       const token = await UserQuery.buildUserToken(user);
       cookies.set(UserQuery.TRUSTED_BROWSER, token, {
         ...this.sessionUserCookieMeta,
-        httpOnly: true,
         maxAge: TRUSTED_SECONDS,
       });
     }

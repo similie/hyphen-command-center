@@ -1,7 +1,6 @@
 import {
   CacheKeys,
   createCacheKey,
-  EllipsiesConnector,
   type SiteConfig,
   type SiteRoutingModel,
   type UserConfig,
@@ -13,13 +12,25 @@ import {
   SiteRoutingQuery,
   SITE_KEY,
 } from "$lib/server/db/query";
+import { json } from "@sveltejs/kit";
 import { RedisCache } from "$lib/server/cache";
 import { JobsManager } from "$lib/server/cache/jobs";
 import { bootstrap } from "$lib/server/db/bootstrap";
 RedisCache.init().catch(console.error);
 bootstrap().catch(console.error);
 
+/**
+ * Browsers say which site a request comes from. Another site may link to us,
+ * but only our own pages may change something.
+ */
+const isFromAnotherSite = ({ method, headers }: Request) =>
+  !["GET", "HEAD", "OPTIONS"].includes(method) &&
+  ["cross-site", "same-site"].includes(headers.get("sec-fetch-site") ?? "");
+
 export async function handle({ event, resolve }) {
+  if (isFromAnotherSite(event.request)) {
+    return json({ message: "Forbidden" }, { status: 403 });
+  }
   event.locals.auth = async () => {
     const session = await UserQuery.readSession(event);
     if (!session) {

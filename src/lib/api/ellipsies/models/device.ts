@@ -15,7 +15,6 @@ import {
   type ISensorWithKey,
   HttpMethod,
 } from "../types";
-import { EllipsiesConnector } from "../connector";
 
 export class DeviceModel extends HyphenModel<IDevice> {
   constructor() {
@@ -127,13 +126,14 @@ export class DeviceModel extends HyphenModel<IDevice> {
   public async buildCloudFlashConfig(
     deviceId: string,
     buildId: string,
-    host?: string,
+    /** Where the device downloads it from. */
+    host: string,
   ): Promise<IDeviceConfig> {
     const thisUrl = this.formatUrl(`ota`);
     const results = await this.connectRaw(thisUrl, HttpMethod.POST, {
       deviceId,
       buildId,
-      host: host || EllipsiesConnector.init().url,
+      host,
     });
     const config = await results.json();
     return config;

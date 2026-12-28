@@ -180,6 +180,7 @@ Copy .env.example to .env and modify as needed:
 
 ```bash
 PUBLIC_API_URL=http://localhost:1612/api/v2/
+# Where Command Center reaches the API. Pages don't work without it
 SIBLING_API_URL=http://hyphen-command-center-api:1612/api/v2/
 # The same value in both services, or nobody can sign in: openssl rand -hex 32
 JWT_CLIENT_SECRET=
@@ -301,7 +302,11 @@ To deploy your app, you may need to install an adapter for your target environme
 🔗 Integration with the API
 
 The UI interacts with the Hyphen Command Center API￼
-through the configured SIBLING_API_URL.
+through the configured SIBLING_API_URL. Pages never call the API directly: they call
+`/api/v2/` on Command Center, which adds the session and passes the call on.
+
+Devices do use the API's own address, to download firmware. Set it as "Application Api"
+in the settings, and keep port 1612 reachable for them.
 
 It communicates over REST and SSE to handle:
 

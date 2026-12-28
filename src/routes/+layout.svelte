@@ -51,7 +51,7 @@
     const data = page.data;
     if (data?.config && (!$siteConfig || $siteConfig.id === -1)) {
       siteConfig.set(data.config);
-      EllipsiesConnector.start(data.config.applicationApi);
+      EllipsiesConnector.start();
     }
   });
 </script>

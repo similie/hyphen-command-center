@@ -6,7 +6,7 @@ export abstract class ApiModel<
 > extends BaseApi {
   protected readonly modelUrl: string;
   constructor(modelUrl: string, baseUrl: string = "/api/v1", external = false) {
-    super(baseUrl, true, external);
+    super(baseUrl, external);
     this.modelUrl = modelUrl;
   }
 
