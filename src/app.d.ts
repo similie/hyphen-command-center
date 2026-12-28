@@ -13,6 +13,8 @@ import type { SocketServer } from "$lib/server";
 declare global {
   var ServerInstance: ViteDevServer | PreviewServer; // Add _httpServer to the globalThis type
   var socketServer: SocketServer;
+  /** What the first person of a new install needs. See db/query/setup.ts. */
+  var setupCode: string | undefined;
 
   namespace App {
     interface Locals {

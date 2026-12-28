@@ -3,7 +3,7 @@ import { PUBLISHED_PASSWORD, seed } from "./seeds";
 import { ConfigTable, UserTable } from "./schema";
 import { and, eq } from "drizzle-orm";
 import { db } from "./query/db.server";
-import { isNewInstall, newSetupCode } from "./query/setup";
+import { isNewInstall, makeSetupCode } from "./query/setup";
 
 /** What Postgres answers when a table isn't there. */
 const UNKNOWN_TABLE = "42P01";
@@ -27,9 +27,11 @@ export async function bootstrap() {
   }
   if (!ready) await seed(db);
   if (!(await isNewInstall())) return warnAboutPublishedPassword();
+  const code = makeSetupCode();
+  if (!code) return;
   console.log(`
 🔑 Nobody is here yet. Open this install in a browser to become its admin.
-   Setup code: ${newSetupCode()}
+   Setup code: ${code}
 `);
 }
 

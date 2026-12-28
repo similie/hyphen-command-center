@@ -143,6 +143,50 @@ export const MESSAGES = {
     ),
   }),
 
+  /** To the address someone had. It may be somebody else's by now. */
+  moved: ({ config, by, at }: Site & { by: string; at: Date }): Message => ({
+    subject: t("Your email address was changed"),
+    heading: t("Your email address was changed"),
+    lines: [
+      t("{name} changed it on {date} at {time} UTC.", {
+        values: { name: by, ...shortDate(at) },
+      }),
+      t("Emails from {site} go to another address from now on.", {
+        values: { site: siteName(config) },
+      }),
+    ],
+    note: t("Didn't expect this? Tell someone who manages users there."),
+  }),
+
+  /** What someone needs to sign in, when that is different now. */
+  details: ({
+    href,
+    by,
+    email,
+    username,
+  }: Link & { by: string; email?: string; username?: string }): Message => ({
+    subject: t("Your account was changed"),
+    heading: t("Your account was changed"),
+    lines: [
+      ...(email
+        ? [
+            t(
+              "{name} changed your email address to this one. Sign-in codes and reset links come here from now on.",
+              { values: { name: by } },
+            ),
+          ]
+        : []),
+      ...(username
+        ? [
+            t("Your username is {username} now.", { values: { username } }),
+          ]
+        : []),
+      t("Your password is still the same."),
+    ],
+    button: { label: t("Sign in"), href },
+    note: t("Didn't expect this? Tell someone who manages users there."),
+  }),
+
   problems: problemsMessage,
 };
 

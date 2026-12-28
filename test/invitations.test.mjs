@@ -85,6 +85,7 @@ test("a link stops working when the email address is corrected", async () => {
   assert.equal((await choose(token)).status, 400);
 
   assert.equal((await post(`/api/v1/users/${user.uid}/reset-password`, {}, { as })).json.sent, true);
-  assert.deepEqual((await choose(linkIn((await mailTo(email))[0].body))).json, { ok: true });
+  const mail = (await mailTo(email, { count: 2 })).find((m) => m.subject === "Choose a new password");
+  assert.deepEqual((await choose(linkIn(mail.body))).json, { ok: true });
   assert.equal((await signIn(user.username, CHOSEN)).status, 200);
 });

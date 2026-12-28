@@ -18,6 +18,7 @@
   import { ROLE_NAMES } from "$lib/roles";
   import type { Snippet } from "svelte";
   import LinkToPass from "./LinkToPass.svelte";
+  import PersonDetails from "./PersonDetails.svelte";
   import RolePicker from "./RolePicker.svelte";
   /** One person and what can be done about them. The server decides if it may. */
   let {
@@ -275,6 +276,10 @@
       {/if}
     </div>
   </Panel>
+
+  {#if list !== "invited" && !me && !forAdmins}
+    <PersonDetails {person} signsIn={list === "people"} {onchange} />
+  {/if}
 
   {#if list === "people" && !me && !forAdmins}
     <Panel title={$_t("Access")} flush>

@@ -22,9 +22,9 @@ RedisCache.init().catch(console.error);
 const TRY_AGAIN = 10_000;
 /**
  * A new install gets its tables and settings, and background work starts with
- * the server. It used to wait for the first
- * visitor, and an email about a silent device can't wait for one. After a power
- * cut the database can be later than this service, so it keeps trying.
+ * the server. It used to wait for the first visitor, and an email about a silent
+ * device can't wait for one. After a power cut the database can be later than
+ * this service, so it keeps trying.
  */
 const startWork = async (first = true) => {
   try {

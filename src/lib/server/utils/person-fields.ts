@@ -22,7 +22,7 @@ const OWN: Checks = {
 /** What a user manager may also change. */
 const MANAGED: Checks = {
   ...OWN,
-  email: (value) => text(150)(value) && isEmail(value as string),
+  email: (value) => text(150)(value) && isEmail((value as string).trim()),
   role: (value) =>
     Number.isInteger(value) &&
     (value as number) >= UserRoles.BLOCKED &&
@@ -47,5 +47,12 @@ export const personFields = (
       throw error(400, `Invalid ${field}`);
     }
   }
-  return Object.fromEntries(fields.map(([field]) => [field, values[field]]));
+  const chosen = Object.fromEntries(
+    fields.map(([field]) => [field, values[field]]),
+  ) as Partial<UserModel>;
+  if (chosen.email) {
+    // People sign in with it, and capitals don't make another mailbox.
+    chosen.email = chosen.email.trim().toLowerCase();
+  }
+  return chosen;
 };

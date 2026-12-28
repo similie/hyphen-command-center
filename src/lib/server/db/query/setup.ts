@@ -15,15 +15,23 @@ import { db } from "./db.server";
 // Without the ones that look like each other, 0 and O or 1, I and L.
 const LETTERS = "ABCDEFGHJKMNPQRSTVWXYZ23456789";
 const LENGTH = 12;
-let code = "";
 
-/** Another one every time the server starts. The earlier one stops working. */
-export const newSetupCode = () => {
-  code = Array.from({ length: LENGTH }, () => LETTERS[randomInt(LETTERS.length)]).join("");
-  return code.replace(/.{4}(?=.)/g, "$&-");
+/**
+ * Makes the code, once for as long as the server runs, so the one in the log
+ * stays right. It is on `globalThis` because in development this file is read
+ * again after a change. The next start has another one.
+ */
+export const makeSetupCode = () => {
+  if (globalThis.setupCode) return undefined;
+  globalThis.setupCode = Array.from(
+    { length: LENGTH },
+    () => LETTERS[randomInt(LETTERS.length)],
+  ).join("");
+  return globalThis.setupCode.replace(/.{4}(?=.)/g, "$&-");
 };
 
 const isSetupCode = (typed: unknown) => {
+  const code = globalThis.setupCode;
   if (!code || typeof typed !== "string" || typed.length > 50) return false;
   const given = Buffer.from(typed.toUpperCase().replace(/[^A-Z0-9]/g, ""));
   const real = Buffer.from(code);
@@ -86,7 +94,7 @@ export const setUp = async ({
     return { user: user as unknown as UserModel, config: config as SiteConfig };
   });
   somebody = true;
-  code = "";
+  globalThis.setupCode = undefined;
   await ConfigQuery.remember(made.config);
   delete made.user.password;
   return made.user;

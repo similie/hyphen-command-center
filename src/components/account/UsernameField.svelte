@@ -7,6 +7,7 @@
     token,
     own = "",
     nobody = false,
+    someoneElse = false,
     disabled = false,
     fine = $bindable(true),
   }: {
@@ -17,6 +18,8 @@
     own?: string;
     /** On a new install, where nobody can have it yet. */
     nobody?: boolean;
+    /** Not yours, so the browser shouldn't offer your own. */
+    someoneElse?: boolean;
     disabled?: boolean;
     /** Whether it can be saved. Someone may keep a short name they have. */
     fine?: boolean;
@@ -52,7 +55,7 @@
       {...field}
       name="username"
       class="control"
-      autocomplete="username"
+      autocomplete={someoneElse ? "off" : "username"}
       autocapitalize="none"
       spellcheck="false"
       {disabled}

@@ -76,6 +76,28 @@ export const load = async (event) => {
       template: { templateName: "changed", data: { config, href, at: new Date() } },
     },
     {
+      name: "Address changed",
+      when: "To the old address, when it is changed",
+      template: {
+        templateName: "moved",
+        data: { config, by: "Site administrator", at: new Date() },
+      },
+    },
+    {
+      name: "Account changed",
+      when: "When someone's email address or username is changed",
+      template: {
+        templateName: "details",
+        data: {
+          config,
+          href,
+          by: "Site administrator",
+          email: "you@example.org",
+          username: "field.lead",
+        },
+      },
+    },
+    {
       name: "One device problem",
       when: "Ten minutes after it started, if nobody took it",
       template: {

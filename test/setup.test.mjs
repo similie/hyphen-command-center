@@ -4,7 +4,8 @@ import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { createServer } from "node:net";
+import { utimes } from "node:fs/promises";
+import { connect, createServer } from "node:net";
 import postgres from "postgres";
 import { sql, stack } from "./support/app.mjs";
 
@@ -38,18 +39,19 @@ const databaseFor = (name) => {
   return db;
 };
 /** The app on this database. `log` is all it said. */
-const start = async (name, redis) => {
+const start = async (name, redis, address = stack.redis) => {
   const port = await freePort();
   const app = { url: `http://127.0.0.1:${port}`, log: "" };
   const child = spawn(process.execPath, ["node_modules/vite/bin/vite.js", "dev", "--host", "127.0.0.1", "--port", String(port), "--strictPort"], {
     cwd: root,
-    env: { PATH: process.env.PATH, HOME: "/nonexistent", DATABASE_URL: urlOf(name), REDIS_CONFIG_URL: stack.redis.replace(/\d+$/, String(redis)), JWT_CLIENT_SECRET: stack.secret, PUBLIC_API_URL: "http://127.0.0.1:9/api/v2/", SIBLING_API_URL: "http://127.0.0.1:9/api/v2/", PUBLIC_GA_TRACKING_ID: "", NO_COLOR: "1", AWS_ENDPOINT_URL: stack.mailbox, AWS_ACCESS_KEY_ID: "test", AWS_SECRET_ACCESS_KEY: "test", AWS_REGION: "us-east-1", AWS_EC2_METADATA_DISABLED: "true" },
+    env: { PATH: process.env.PATH, HOME: "/nonexistent", DATABASE_URL: urlOf(name), REDIS_CONFIG_URL: address.replace(/\d+$/, String(redis)), JWT_CLIENT_SECRET: stack.secret, PUBLIC_API_URL: "http://127.0.0.1:9/api/v2/", SIBLING_API_URL: "http://127.0.0.1:9/api/v2/", PUBLIC_GA_TRACKING_ID: "", NO_COLOR: "1", AWS_ENDPOINT_URL: stack.mailbox, AWS_ACCESS_KEY_ID: "test", AWS_SECRET_ACCESS_KEY: "test", AWS_REGION: "us-east-1", AWS_EC2_METADATA_DISABLED: "true" },
   });
   running.add(child);
   for (const stream of [child.stdout, child.stderr]) stream.on("data", (d) => (app.log += d));
   app.stop = () => new Promise((r) => (running.delete(child), child.on("exit", r), child.kill("SIGKILL")));
-  app.get = (path, cookie = "") => fetch(app.url + path, { redirect: "manual", headers: { cookie } });
-  app.post = (path, body) => fetch(app.url + path, { method: "POST", redirect: "manual", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  const signal = () => AbortSignal.timeout(60_000);
+  app.get = (path, cookie = "") => fetch(app.url + path, { signal: signal(), redirect: "manual", headers: { cookie } });
+  app.post = (path, body) => fetch(app.url + path, { signal: signal(), method: "POST", redirect: "manual", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
   await until("The app", () => app.get("/api/v1/users/session"));
   return app;
 };
@@ -122,6 +124,19 @@ test("a new install belongs to whoever has the code from its log", async () => {
   assert.equal((await say({ ...person(), code })).status, 409, "also when everybody was removed by hand");
 });
 
+test("the code in the log stays the right one while a developer changes a file", async () => {
+  const name = `setup_${randomUUID().slice(0, 8)}`;
+  await sql.unsafe(`create database ${name}`);
+  const app = await start(name, 6);
+  const code = await until("A code in the log", () => codeIn(app));
+  const file = `${root}src/lib/server/db/query/setup.ts`;
+  const now = new Date();
+  await utimes(file, now, now);
+  await until("The reload", () => /reload|setup\.ts/.test(app.log.slice(app.log.indexOf(code))));
+  assert.equal((await app.post("/api/v1/users/account/setup", { ...person(), code })).status, 200);
+  await app.stop();
+});
+
 test("a database that is later than the app is no problem", async () => {
   const name = `setup_${randomUUID().slice(0, 8)}`;
   const app = await start(name, 4);
@@ -129,4 +144,23 @@ test("a database that is later than the app is no problem", async () => {
   await sql.unsafe(`create database ${name}`);
   const code = await until("A code in the log", () => codeIn(app));
   assert.equal((await app.post("/api/v1/users/account/setup", { ...person(), code })).status, 200);
+});
+
+test("the app waits for Redis, and then has one code that works", async () => {
+  const name = `setup_${randomUUID().slice(0, 8)}`;
+  await sql.unsafe(`create database ${name}`);
+  const port = await freePort();
+  const real = new URL(stack.redis);
+  const late = createServer((from) => {
+    const to = connect(+real.port, real.hostname);
+    from.pipe(to).pipe(from);
+    for (const side of [from, to]) side.on("error", () => (from.destroy(), to.destroy()));
+  });
+  setTimeout(() => late.listen(port, "127.0.0.1"), 4000);
+  const app = await start(name, 5, `redis://127.0.0.1:${port}/0`);
+  const code = await until("A code in the log", () => codeIn(app));
+  assert.equal((await app.post("/api/v1/users/account/setup", { ...person(), code })).status, 200);
+  assert.equal(app.log.match(/Setup code:/g).length, 1);
+  await app.stop();
+  late.close();
 });

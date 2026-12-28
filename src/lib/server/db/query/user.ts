@@ -21,7 +21,7 @@ import {
   UserTable,
   VerificationTokenTable,
 } from "../schema";
-import { InvitationQuery } from "./invitation";
+import { InvitationQuery, sameEmail } from "./invitation";
 import { ModelQuery } from "./model-query";
 import jwt from "jsonwebtoken";
 import {
@@ -49,7 +49,7 @@ import { apiUrl } from "$lib/server/utils/api";
 import { personFields } from "$lib/server/utils/person-fields";
 import { secureCookies } from "$lib/server/settings";
 import { countTry, uncountTry } from "$lib/server/utils/tries";
-import { VerificationTokenQuery } from "$lib/server/db/query";
+import { OtpQuery, VerificationTokenQuery } from "$lib/server/db/query";
 import {
   greaterThanEqualModelSearch,
   minutesElapse,
@@ -326,13 +326,17 @@ export class UserQuery extends ModelQuery<UserModel> {
     old: UserModel | undefined,
     newPassword = false,
   ) {
-    if (newPassword || old?.email !== user.email) {
+    const moved = old?.email !== user.email;
+    if (newPassword || moved) {
       // Earlier links are of no use any more, or went to the wrong person.
+      const context: string[] = Object.keys(PASSWORD_LINK_MINUTES);
+      if (moved) context.push(VerificationContext.NOT_ME);
       await new VerificationTokenQuery().update(
         { valid: false },
-        { userId: user.uid, context: Object.keys(PASSWORD_LINK_MINUTES) },
+        { userId: user.uid, context },
       );
     }
+    if (moved) await new OtpQuery().invalidateAllOtpByUserIdentity(user.uid);
     const sameAccess =
       old && old.role === user.role && old.active === user.active;
     if (newPassword || !sameAccess) {
@@ -364,7 +368,14 @@ export class UserQuery extends ModelQuery<UserModel> {
       if (!values[field]) {
         continue;
       }
-      const taken = await this.find({ [field]: values[field] });
+      const taken = await this.db
+        .select({ uid: UserTable.uid })
+        .from(UserTable)
+        .where(
+          field === "email"
+            ? sameEmail(UserTable.email, values.email!)
+            : eq(UserTable.username, values.username!),
+        );
       if (taken.some((user) => user.uid !== uid)) {
         throw error(409, `This ${field} is taken`);
       }
@@ -458,9 +469,56 @@ export class UserQuery extends ModelQuery<UserModel> {
       person.role === UserRoles.GUEST &&
       user.active &&
       user.role > UserRoles.GUEST;
-    return letIn && site.config
-      ? { ...user, told: await UserQuery.tellLetIn(user, site.config, site.url) }
-      : user;
+    if (!site.config) return user;
+    if (letIn) {
+      const told = await UserQuery.tellLetIn(user, site.config, site.url);
+      return { ...user, told };
+    }
+    const told = await UserQuery.tellDetails(
+      editor,
+      { old: person, user },
+      site.config,
+      site.url,
+    );
+    return told === undefined ? user : { ...user, told };
+  }
+
+  /**
+   * Tells someone what they sign in with now, and their old address that it
+   * isn't theirs any more. Says whether they got the first one.
+   */
+  private static async tellDetails(
+    editor: UserModel,
+    { old, user }: { old: UserModel; user: UserModel },
+    config: SiteConfig,
+    url: string,
+  ) {
+    const email = user.email === old.email ? undefined : user.email;
+    const username =
+      user.username === old.username || editor.uid === user.uid
+        ? undefined
+        : user.username;
+    const canSignIn = user.active && user.role > UserRoles.GUEST;
+    if (!canSignIn || !(email || username)) return undefined;
+    const by = editor.name;
+    const [sent] = await Promise.all([
+      SystemEmail.send(user.email, {
+        templateName: "details",
+        data: {
+          config,
+          href: `${url.replace(/\/$/, "")}/signin`,
+          by,
+          email,
+          username,
+        },
+      }),
+      email &&
+        SystemEmail.send(old.email, {
+          templateName: "moved",
+          data: { config, by, at: new Date() },
+        }),
+    ]);
+    return !!sent;
   }
 
   public static checkRole(editor: UserModel, role: UserRoles) {

@@ -23,7 +23,7 @@ const PATH = "/account/invitation";
 const hashOf = (secret: string) =>
   createHash("sha256").update(secret).digest("hex");
 /** People type addresses in capitals or not, and it is the same mailbox. */
-const sameEmail = (
+export const sameEmail = (
   column: typeof UserTable.email | typeof RegistrationTable.email,
   email: string,
 ) => eq(sql`lower(${column})`, email.toLowerCase());
