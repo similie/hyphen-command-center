@@ -201,6 +201,10 @@
       console.log("Prepared firmware files for flashing", buildId);
     } catch (err) {
       console.error("Error sending device to flash:", err);
+      flashing = false;
+      Toast.error(
+        $_t("The update could not start. Check the values in the form"),
+      );
     } finally {
       // building = false;
     }
