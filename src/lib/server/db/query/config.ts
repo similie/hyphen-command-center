@@ -3,6 +3,9 @@ import { ConfigTable, UserConfigTable } from "../schema";
 import { ModelQuery } from "./model-query";
 import type { SiteConfig, SystemConfig, UserConfig, UUID } from "$lib/types";
 
+/** The key of this install's settings in the config table. */
+export const SITE_KEY = "Similie";
+
 export class ConfigQuery extends ModelQuery<SiteConfig> {
   constructor() {
     super(ConfigTable);

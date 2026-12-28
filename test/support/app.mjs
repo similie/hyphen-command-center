@@ -12,6 +12,7 @@ export const stack = JSON.parse(process.env.HYPHEN_TEST_STACK);
 export const sql = postgres(stack.database, { max: 2, onnotice: () => {} });
 export const redis = await createClient({ url: stack.redis }).connect();
 after(async () => {
+  await setConfig({ public_site: false, two_factor_auth: false, default_role: 1, application_url: "http://localhost:5173" });
   await sql.end();
   await redis.quit();
 });

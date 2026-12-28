@@ -8,8 +8,12 @@ import {
   type UserConfig,
   type UUID,
 } from "$lib";
-import { UserQuery, ConfigQuery, SiteRoutingQuery } from "$lib/server/db/query";
-import { parse } from "cookie";
+import {
+  UserQuery,
+  ConfigQuery,
+  SiteRoutingQuery,
+  SITE_KEY,
+} from "$lib/server/db/query";
 import { RedisCache } from "$lib/server/cache";
 import { JobsManager } from "$lib/server/cache/jobs";
 import { bootstrap } from "$lib/server/db/bootstrap";
@@ -17,7 +21,6 @@ RedisCache.init().catch(console.error);
 bootstrap().catch(console.error);
 
 export async function handle({ event, resolve }) {
-  const cookies = parse(event.request.headers.get("cookie") || "");
   event.locals.auth = async () => {
     const { cookies } = event;
     const sessionToken = cookies.get(UserQuery.SESSION_COOKIE);
@@ -42,15 +45,16 @@ export async function handle({ event, resolve }) {
   };
   const cQuery = new ConfigQuery();
   event.locals.config = async () => {
-    const siteName = cookies.sitename || "Similie";
+    // Which settings apply decides who may sign up and whether a code is
+    // needed, so it is never taken from the request.
     try {
-      const key = createCacheKey(CacheKeys.SITE_CONFIG, siteName);
+      const key = createCacheKey(CacheKeys.SITE_CONFIG, SITE_KEY);
       const cachedConfig = await RedisCache.get<SiteConfig>(key);
       if (cachedConfig) {
         JobsManager.start(cachedConfig);
         return cachedConfig;
       }
-      const config = await cQuery.getSiteConfig(siteName);
+      const config = await cQuery.getSiteConfig(SITE_KEY);
 
       if (config) {
         await RedisCache.set(key, config);
