@@ -154,7 +154,7 @@ export class ModelQuery<T extends BaseModel | BaseUIDModel> {
    */
   public where(values: Partial<Record<keyof T, any>>) {
     const columns = getTableColumns(this.table);
-    const whereClauses = Object.entries(values).map(([key, value]) => {
+    const whereClauses = Object.entries<unknown>(values).map(([key, value]) => {
       if (!Object.hasOwn(columns, key)) {
         throw new Error(`Unknown column: ${key}`);
       }
@@ -163,7 +163,7 @@ export class ModelQuery<T extends BaseModel | BaseUIDModel> {
         return inArray(column, value.map(this.plainValue));
       }
       if (value instanceof Comparison) {
-        return this.compare(column, value);
+        return this.toCondition(column, value);
       }
       return eq(column, this.plainValue(value));
     });
@@ -178,7 +178,7 @@ export class ModelQuery<T extends BaseModel | BaseUIDModel> {
     return value;
   }
 
-  private compare(column: any, { operator, value }: Comparison) {
+  private toCondition(column: any, { operator, value }: Comparison) {
     switch (operator) {
       case "gt":
         return gt(column, value);
