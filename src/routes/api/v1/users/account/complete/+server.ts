@@ -1,42 +1,65 @@
-import { UserRoles, type UserModel } from "$lib";
+import { isPassword, UserRoles, type UserModel } from "$lib";
+import { SendJsonError } from "$lib/server";
 import { UserQuery, RegistrationQuery } from "$lib/server/db/query";
 import { error, type RequestHandler } from "@sveltejs/kit";
+
+const isText = (value: unknown) =>
+  typeof value === "string" && !!value.trim() && value.length <= 150;
+const isOptionalText = (value: unknown) =>
+  value == null || typeof value === "string";
+
+/** What people may decide about their own new account. */
+const chosenDetails = (body: any): Partial<UserModel> | null => {
+  const { name, username, password, phone, bio, avatar } = body;
+  const valid =
+    isText(name) &&
+    isText(username) &&
+    isPassword(password) &&
+    [phone, bio, avatar].every(isOptionalText);
+  return valid ? { name, username, password, phone, bio, avatar } : null;
+};
+
 export const POST: RequestHandler = async (event) => {
+  const session = await event.locals.auth();
+  if (session?.user && session.user.role !== UserRoles.ADMIN) {
+    throw error(403, "Unauthorized");
+  }
+
+  const body = await event.request.json().catch(() => null);
+  const rq = new RegistrationQuery();
+  const registration = await rq.findReady(body?.uid);
+  if (!registration) {
+    throw error(401, "Unauthorized");
+  }
+
+  const details = chosenDetails(body);
+  if (!details) {
+    return SendJsonError(400, "Some account details are missing or invalid");
+  }
+  const query = new UserQuery();
+  if (await query.count({ username: details.username })) {
+    return SendJsonError(400, "This username is taken");
+  }
+
+  if (!(await rq.claim(registration.uid))) {
+    throw error(401, "Unauthorized");
+  }
   try {
-    const body = (await event.request.json()) as Partial<UserModel>;
-    const search = {
-      token: body.uid,
-    };
-
-    const rq = new RegistrationQuery();
-    const session = await event.locals.auth();
-    const unrestricted = await rq.restrictedAccess(
-      session?.user || null,
-      search,
+    const user = await query.createOne(
+      {
+        ...details,
+        // Files added while signing up belong to this id already.
+        uid: registration.uid,
+        email: registration.email,
+        role: UserQuery.signUpRole(await event.locals.config()),
+      },
+      false,
     );
-    if (!unrestricted) {
-      throw error(401, "Unauthorized");
-    }
-
-    if (session?.user && session?.user.role !== UserRoles.ADMIN) {
-      throw error(403, "Unauthorized");
-    }
-
-    const query = new UserQuery(session?.user);
-    const remove = ["created_at", "updated_at", "active", "verified"];
-    for (const key of remove) {
-      if (body[key as keyof UserModel] !== undefined) {
-        delete body[key as keyof UserModel];
-      }
-    }
-    const user = await query.createOne(body, false);
-    if (user) {
-      await rq.update({ active: false }, { uid: user.uid });
-    }
     const token = await UserQuery.buildUserToken(user);
     return query.setLoginCookie(user, true, token);
   } catch (e: any) {
-    console.error(e);
-    throw error(500, e.message);
+    console.error("Account creation failed", e.message);
+    await rq.release(registration.uid);
+    throw error(500, "Account creation failed");
   }
 };

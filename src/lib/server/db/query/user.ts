@@ -15,6 +15,7 @@ import { UserTable, RegistrationTable } from "../schema";
 import { ModelQuery } from "./model-query";
 import jwt from "jsonwebtoken";
 import { serialize, type SerializeOptions } from "cookie";
+import { validate } from "uuid";
 import {
   AUTHENTICATION_TOKEN_COOKIE,
   CacheKeys,
@@ -70,24 +71,38 @@ export class RegistrationQuery extends ModelQuery<Registration> {
   }
 
   public async alreadyRegistered(email: string) {
-    const found = await this.findOne({ email, active: false });
-    return !!found;
+    return (await this.count({ email, active: false })) > 0;
   }
 
-  public async hasOne(email: string): Promise<string> {
-    const found = await this.findOne({ email, active: true });
-    if (!found) {
-      return "";
-    }
-    const ready = this.readyResend(found.emailSent);
-    if (ready) {
-      return found.uid;
-    }
-    return "__fail__";
+  public async findPending(email: string) {
+    return (await this.find({ email, active: true })).pop();
   }
 
-  public async generate(values: Partial<Registration>) {
-    await this.update({ active: false }, { email: values.email });
+  /** The registration, if its email address is confirmed and it isn't used. */
+  public async findReady(uid: unknown) {
+    if (typeof uid !== "string" || !validate(uid)) {
+      return undefined;
+    }
+    return this.findOne({ uid: uid as UUID, active: true, verified: true });
+  }
+
+  /**
+   * Takes a registration out of use. Only one request can succeed, so it never
+   * leads to a second account.
+   */
+  public async claim(uid: UUID) {
+    const claimed = await this.update(
+      { active: false },
+      { uid, active: true, verified: true },
+    );
+    return claimed.length === 1;
+  }
+
+  public release(uid: UUID) {
+    return this.update({ active: true }, { uid });
+  }
+
+  public generate(values: Partial<Registration>) {
     return this.createOne(values);
   }
 
@@ -214,6 +229,14 @@ ORDER BY
       await RedisCache.set(key, token); // Cache for 1 hour
     }
     return token?.valid ?? false;
+  }
+
+  /**
+   * The role for people who sign up themselves: the Default User Role from the
+   * settings, but never more than a Visitor. An admin can raise it later.
+   */
+  public static signUpRole(config: SiteConfig | null): UserRoles {
+    return Math.min(config?.defaultRole ?? UserRoles.GUEST, UserRoles.USER);
   }
 
   public static isAdminUser(user: UserModel | null) {
@@ -554,11 +577,6 @@ ORDER BY
     }
     values.password = await this.hash(password);
     values.resetPassword = resetPassword;
-    const count = await this.countAll();
-    // our first user
-    if (!count) {
-      values.role = UserRoles.ADMIN;
-    }
 
     const created = await super.createOne({ ...values });
     if (!created) {
