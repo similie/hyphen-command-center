@@ -30,11 +30,11 @@
   {#snippet row(template, { forwarders })}
     <li class="item">
       <div class="min-w-0 {template.enabled ? '' : 'opacity-65'}">
-        <h3>
+        <h2>
           <a class="link" href="/admin/forwarders/templates/{template.id}"
             >{template.name}</a
           >
-        </h3>
+        </h2>
         {#if template.description}
           <p class="text-[13px]/5 text-muted">{template.description}</p>
         {/if}

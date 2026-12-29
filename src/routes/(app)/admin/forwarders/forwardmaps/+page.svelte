@@ -25,11 +25,11 @@
     {@const pairs = Object.entries(map.values ?? {})}
     <li class="item">
       <div class="min-w-0">
-        <h3>
+        <h2>
           <a class="link" href="/admin/forwarders/forwardmaps/{map.id}"
             >{map.name}</a
           >
-        </h3>
+        </h2>
         {#if map.description}
           <p class="text-[13px]/5 text-muted">{map.description}</p>
         {/if}

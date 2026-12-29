@@ -61,7 +61,7 @@
   <thead>
     <tr>
       {#each columns as column, i (i)}
-        <th scope="col">{column}</th>
+        {#if column}<th scope="col">{column}</th>{:else}<td></td>{/if}
       {/each}
     </tr>
   </thead>

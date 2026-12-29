@@ -24,7 +24,7 @@
       {#if back}
         <a
           href={back.href}
-          class="mb-1.5 inline-block text-[13px]/5 underline decoration-border-strong underline-offset-4 hover:decoration-ink"
+          class="mb-1 inline-flex min-h-6 items-center text-[13px]/5 underline decoration-border-strong underline-offset-4 hover:decoration-ink"
           >{back.label}</a
         >
       {/if}

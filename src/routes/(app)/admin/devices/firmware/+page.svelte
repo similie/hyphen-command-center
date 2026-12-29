@@ -26,9 +26,9 @@
     {@const used = profiles.filter(({ repository }) => repository === one.id)}
     <li class="item">
       <div class="min-w-0">
-        <h3>
+        <h2>
           <a class="link" href="/admin/devices/firmware/{one.id}">{one.name}</a>
-        </h3>
+        </h2>
         <p class="text-[13px]/5 break-all text-muted">
           <code>{one.url}</code>, <code>{one.branch}</code>
         </p>

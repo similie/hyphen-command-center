@@ -1,12 +1,13 @@
 <script lang="ts">
   import { _t, siteConfig } from "$lib";
+  import { isOwnLogo } from "$lib/site-settings";
   import HyphenMark from "./HyphenMark.svelte";
-  // The logo of an install that set its own. These two came with the old look.
-  const theirs = $derived.by(() => {
-    const nav = $siteConfig?.logos?.nav;
-    return nav && !nav.startsWith("/similie-sm") ? nav : "";
-  });
-  const theirsAtNight = $derived($siteConfig?.logos?.darkNav || theirs);
+  // The logo of an install that set its own.
+  const logos = $derived($siteConfig?.logos);
+  const theirs = $derived(isOwnLogo(logos?.nav) ? logos.nav : "");
+  const theirsAtNight = $derived(
+    isOwnLogo(logos?.darkNav) ? logos.darkNav : theirs,
+  );
 </script>
 
 <a

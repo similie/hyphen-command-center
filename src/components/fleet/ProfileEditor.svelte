@@ -1,10 +1,11 @@
 <script lang="ts">
-  import { AvatarBuilder } from "$components/input";
+  import Picture from "$components/you/Picture.svelte";
   import LimitsPanel from "$components/problems/LimitsPanel.svelte";
   import { Button, Field, Panel, Switch } from "$components/ui";
   import {
     _t,
     DeviceProfile,
+    UserRoles,
     type ICommandDescription,
     type IDeviceProfile,
     type ISourceRepository,
@@ -370,7 +371,12 @@
     {/if}
     <Panel title={$_t("Picture")}>
       <div class="flex items-center gap-3">
-        <AvatarBuilder square size="md" bind:avatar />
+        <Picture
+          square
+          title={$_t("Picture of the board")}
+          role={UserRoles.GUEST}
+          bind:avatar
+        />
         <p class="text-[13px]/5 text-muted">
           {$_t("Helps people find the right board.")}
         </p>

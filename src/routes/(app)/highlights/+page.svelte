@@ -93,7 +93,7 @@
             {#each highlights as highlight, i (highlight.id)}
               <li class="item">
                 <div class="min-w-0">
-                  <h3>
+                  <h2>
                     <a href="/highlights/{highlight.id}" class="link"
                       >{highlight.name}</a
                     >
@@ -102,7 +102,7 @@
                         >{highlight.unit}</span
                       >
                     {/if}
-                  </h3>
+                  </h2>
                   {#if highlight.sources.length}
                     <ul
                       class="mt-1.5 flex flex-wrap gap-x-[18px] gap-y-1 text-sm text-muted"

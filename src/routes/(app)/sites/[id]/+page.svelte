@@ -13,6 +13,7 @@
     clock,
     DeviceModel,
     HighlightModel,
+    isUUID,
     SensorModel,
     SiteModel,
     siteUser,
@@ -40,7 +41,8 @@
     const [sites, devices, latest, highlights, sensors] = await Promise.all([
       new SiteModel().all(),
       allDevices(),
-      new DeviceModel().latest({ site: id }),
+      // Somebody can type anything as an address.
+      isUUID(id) ? new DeviceModel().latest({ site: id }) : [],
       new HighlightModel().all(),
       new SensorModel().find().fetch(),
     ]);

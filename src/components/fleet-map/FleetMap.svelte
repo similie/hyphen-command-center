@@ -140,7 +140,7 @@
     >
     <button
       type="button"
-      aria-label={$_t("Show everything here")}
+      title={$_t("Show everything here")}
       class="rounded-b-lg text-[13px]!"
       onclick={() => fit()}>{$_t("Fit")}</button
     >

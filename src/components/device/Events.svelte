@@ -1,14 +1,12 @@
 <script lang="ts">
-  import { Toast } from "$components/toasts";
+  import MessageView from "$components/messages/MessageView.svelte";
   import { Button, Panel } from "$components/ui";
   import {
     _t,
-    copyToClipboard,
     decodeBufferJson,
     DeviceStream,
     LocalSocket,
     siteUser,
-    t,
     UserRoles,
     type FireHoseEvent,
     type SocketMessage,
@@ -89,19 +87,6 @@
     return () => LocalSocket.instance.forget(topic, heard);
   });
 
-  const full = $derived.by(() => {
-    try {
-      return JSON.stringify(JSON.parse(shown?.text ?? ""), null, 2);
-    } catch {
-      return shown?.text ?? "";
-    }
-  });
-  const moment = (at: number) =>
-    new Intl.DateTimeFormat($locale ?? undefined, {
-      timeZone: open.shownZone,
-      dateStyle: "medium",
-      timeStyle: "medium",
-    }).format(at);
   /** The day too, once it isn't today. */
   const short = (at: number) =>
     Date.now() - at < 12 * 3_600_000
@@ -172,21 +157,12 @@
     </div>
     {#if shown}
       <div class="border-t border-hairline p-3.5">
-        <div class="flex items-start justify-between gap-3">
-          <p class="min-w-0 text-[13px]/5 text-muted">
-            <code class="block break-all text-ink">{shown.topic}</code>
-            {moment(shown.at)}
-          </p>
-          <Button
-            kind="text"
-            onclick={() =>
-              copyToClipboard(shown.text, () => Toast.success(t("Copied"), 3000))}
-            >{$_t("Copy")}</Button
-          >
-        </div>
-        <pre
-          class="mt-3 max-h-[360px] overflow-auto text-[13px]/5 break-words whitespace-pre-wrap"
-          data-scroll>{full}</pre>
+        <MessageView
+          topic={shown.topic}
+          text={shown.text}
+          at={shown.at}
+          zone={open.shownZone}
+        />
       </div>
     {/if}
   {:else if loading}

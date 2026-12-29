@@ -66,7 +66,7 @@
     <button
       bind:this={button}
       type="button"
-      aria-label={$_t("Your account")}
+      aria-label="{$_t('Your account')}{user.avatar ? '' : `, ${initials}`}"
       aria-expanded={open}
       aria-controls="account-menu"
       class="grid size-11 place-items-center overflow-hidden rounded-full bg-tint text-sm font-medium hover:outline hover:outline-border-strong"

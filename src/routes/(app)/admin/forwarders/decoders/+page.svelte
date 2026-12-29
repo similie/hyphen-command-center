@@ -26,11 +26,11 @@
   {#snippet row(one)}
     <li class="item">
       <div class="min-w-0">
-        <h3>
+        <h2>
           <a class="link" href="/admin/forwarders/decoders/{one.id}"
             >{one.name}</a
           >
-        </h3>
+        </h2>
         <p class="text-[13px]/5 text-muted">
           {one.description || $_t("No description")}
         </p>

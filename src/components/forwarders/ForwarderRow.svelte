@@ -76,8 +76,8 @@
 {/snippet}
 
 <li class="item">
-  <div class="min-w-0 {forwarder.enabled ? '' : 'opacity-65'}">
-    <h3>{forwarder.name}</h3>
+  <div class="min-w-0 {forwarder.enabled ? '' : 'text-muted'}">
+    <h2>{forwarder.name}</h2>
     <p class="text-[13px]/5 text-muted">{scope}</p>
     <div class="mt-2.5 flex flex-wrap items-center gap-1.5">
       <code

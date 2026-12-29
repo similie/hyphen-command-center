@@ -69,7 +69,7 @@
 <Panel title={$_t("Profile")}>
   <form class="grid gap-5" onsubmit={save}>
     {#if problem}<Message kind="problem" title={$_t(problem)} />{/if}
-    <Picture bind:avatar disabled={busy} />
+    <Picture title={$_t("Your picture")} bind:avatar disabled={busy} />
     <div class="grid gap-5 min-[560px]:grid-cols-2">
       <Field label={$_t("Name")}>
         {#snippet children(field)}

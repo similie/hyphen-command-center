@@ -1,13 +1,14 @@
 <script lang="ts">
   import EditorPage from "$components/fleet/EditorPage.svelte";
   import Several from "$components/fleet/Several.svelte";
-  import { AvatarBuilder } from "$components/input";
+  import Picture from "$components/you/Picture.svelte";
   import { Button, Field, Message, Panel, Switch } from "$components/ui";
   import {
     _t,
     ForwarderTargetKind,
     ForwarderTemplatesModel,
     type ForwarderTargetTemplates,
+    UserRoles,
     type IDecoder,
     type IForwarders,
     type IForwarderTemplate,
@@ -363,7 +364,12 @@
       </div>
     </Panel>
     <Panel title={$_t("Picture")}>
-      <AvatarBuilder square size="md" bind:avatar />
+      <Picture
+          square
+          title={$_t("Picture of this template")}
+          role={UserRoles.GUEST}
+          bind:avatar
+        />
     </Panel>
   {/snippet}
 </EditorPage>

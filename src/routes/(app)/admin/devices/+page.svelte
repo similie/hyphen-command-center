@@ -38,9 +38,9 @@
   {#snippet row(profile, { repositories, used })}
     <li class="item">
       <div class="min-w-0">
-        <h3>
+        <h2>
           <a class="link" href="/admin/devices/{profile.id}">{profile.name}</a>
-        </h3>
+        </h2>
         <p class="text-[13px]/5 text-muted">
           {#if profile.repository}
             <span class="break-words"

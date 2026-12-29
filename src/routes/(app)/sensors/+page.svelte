@@ -65,9 +65,9 @@
             {#each list as { sensor, devices, names } (sensor.id)}
               <li class="item">
                 <div class="min-w-0">
-                  <h3>
+                  <h2>
                     <a href="/sensors/{sensor.id}" class="link">{sensor.name}</a>
-                  </h3>
+                  </h2>
                   <p class="text-[13px]/5 text-muted">
                     <code>{sensor.identity}</code>, {$_t(
                       SensorTypeName[sensor.sensorType] ?? sensor.sensorType,

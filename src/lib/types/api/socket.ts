@@ -19,6 +19,8 @@ export type SocketEventHandler<T> = (data: T) => void;
 export type FireHoseEvent = {
   topic: string;
   message: string;
+  /** Who sent it, when it came from a device of the fleet. */
+  device?: { id: string; identity: string; name: string; site?: string | null };
 };
 
 // Define message types for your WebSocket communication

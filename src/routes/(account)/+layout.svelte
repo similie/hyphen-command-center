@@ -15,14 +15,14 @@
 >
   <Earth />
   <div class="relative grid w-full max-w-[420px] gap-3.5">
-    <SiteName />
+    <header><SiteName /></header>
     <main
       class="grid gap-[18px] rounded-xl border border-hairline bg-raised p-7 max-[420px]:p-5"
     >
       {@render children()}
     </main>
-    <p class="text-[13px]/5 text-muted">
+    <footer class="text-[13px]/5 text-muted">
       {$_t("Day and night on Earth, {time} UTC", { values: { time: utc } })}
-    </p>
+    </footer>
   </div>
 </div>

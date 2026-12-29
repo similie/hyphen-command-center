@@ -319,8 +319,10 @@
     font: 500 20px/28px var(--font-sans);
     letter-spacing: -0.01em;
   }
-  h3 {
+  h3,
+  .item h2 {
     font: 500 16px/24px var(--font-sans);
+    letter-spacing: normal;
   }
   code,
   pre {
