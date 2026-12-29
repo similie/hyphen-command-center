@@ -1,0 +1,192 @@
+import type {
+  FlowDocument,
+  FlowProblem,
+  FlowStep,
+  IConnection,
+  IHighlight,
+  Service,
+} from "$lib/api/ellipsies/types";
+import { t } from "$lib/i18n";
+import { scopeWords } from "$lib/words";
+import { START } from "./drawing";
+import { ALONE, KINDS, QUESTIONS } from "./kinds";
+import { inUnit, referenceIn } from "./values";
+
+type Settings = Record<string, any>;
+/** What a drawing points at by id. */
+export type Around = {
+  connections: IConnection[];
+  services: Service[];
+  highlights: IHighlight[];
+  /** Where messages can come from. */
+  places: Record<PlaceKind, { id?: unknown; name: string }[]>;
+};
+export type PlaceKind = Exclude<FlowDocument["start"]["from"]["kind"], "everything">;
+const rows = (value: unknown): Settings[] =>
+  Array.isArray(value) ? value.filter((one) => one && typeof one === "object") : [];
+
+/** "payload.t" for a value from the message, and the name of a highlight. */
+export const valueWords = (value: unknown, { highlights }: Pick<Around, "highlights">): string => {
+  const asked = referenceIn(value);
+  if (!asked)
+    return typeof value === "object" && value
+      ? JSON.stringify(value)
+      : String(value ?? "");
+  if (asked === "message") return t("The whole message");
+  if (asked.startsWith("message.")) return asked.slice("message.".length);
+  if (asked.startsWith("highlight."))
+    return (
+      highlights.find(({ id }) => id === asked.slice("highlight.".length))
+        ?.name ?? t("A highlight that was deleted")
+    );
+  const known: Record<string, string> = {
+    "device.name": t("Name of the device"),
+    "device.identity": t("Identity of the device"),
+    "device.site.name": t("Name of its site"),
+    "device.profile.name": t("Name of its profile"),
+    "received.topic": t("Topic"),
+    "received.at": t("When it came in"),
+  };
+  return known[asked] ?? asked.replace(/^found\./, "");
+};
+export const timeWords = (seconds: unknown) => {
+  const { count, unit } = inUnit(seconds);
+  if (count === null) return "";
+  return {
+    seconds: t("{count, plural, one {# second} other {# seconds}}", { values: { count } }),
+    minutes: t("{count, plural, one {# minute} other {# minutes}}", { values: { count } }),
+    hours: t("{count, plural, one {# hour} other {# hours}}", { values: { count } }),
+  }[unit];
+};
+export const testWords = (test: Settings | undefined, around: Around) => {
+  if (!test?.value || !QUESTIONS[test.is]) return "";
+  const parts = [valueWords(test.value, around), t(QUESTIONS[test.is])];
+  if (!ALONE.includes(test.is)) {
+    const than = Array.isArray(test.than) ? test.than.join(", ") : test.than;
+    parts.push(valueWords(than, around) || "…");
+  }
+  return parts.join(" ");
+};
+
+/** Where the messages of a flow come from, and which ones. */
+export const startWords = (
+  { start: { from, topics } }: FlowDocument,
+  { places }: Pick<Around, "places">,
+) => {
+  const words = () => {
+    if (from.kind === "everything") return t("All devices");
+    if (!from.id) return "";
+    const name = places[from.kind].find(({ id }) => id === from.id)?.name;
+    if (from.kind !== "profile") return scopeWords({ on: from.kind, name });
+    return name
+      ? t("Devices of {name}", { values: { name } })
+      : t("A profile that was deleted");
+  };
+  const which = topics.length > 1
+    ? t("{count} topics", { values: { count: topics.length } })
+    : (topics[0] ?? t("every reading"));
+  return [words(), which].filter(Boolean).join(" · ");
+};
+
+export const titleOf = ({ kind, title }: FlowStep) => title || t(KINDS[kind].title);
+/** One line under the name of a step: what it does with a message. */
+export const summaryOf = ({ kind, settings: all }: FlowStep, around: Around): string => {
+  const settings = all as Settings;
+  const count = (list: unknown) => rows(list).length;
+  switch (kind) {
+    case "fields": {
+      const names = rows(settings.rename).filter(({ to }) => to).map(({ to }) => to);
+      if (!names.length) return "";
+      return names.length > 2
+        ? t("{count} fields", { values: { count: names.length } })
+        : names.join(", ");
+    }
+    case "set":
+      return rows(settings.set).filter(({ field }) => field).map(({ field }) => field)
+        .concat((settings.remove ?? []).map((field: string) => t("without {field}", { values: { field } })))
+        .join(", ");
+    case "decode":
+      return [settings.field, settings.as].filter(Boolean).join(" · ");
+    case "code":
+      return String(settings.code ?? "").trim().split("\n")[0];
+    case "condition": {
+      const first = testWords(rows(settings.tests)[0], around);
+      const more = count(settings.tests) - 1;
+      return more > 0 && first ? t("{first} and {more} more", { values: { first, more } }) : first;
+    }
+    case "paths":
+      return settings.take === "every" ? t("Every path that fits") : t("The first path that fits");
+    case "each":
+      return settings.list ? valueWords(settings.list, around) : "";
+    case "changed":
+      return rows((settings.values ?? []).map((value: unknown) => ({ value })))
+        .map(({ value }) => valueWords(value, around)).join(", ") || t("The whole message");
+    case "wait":
+      return timeWords(settings.seconds);
+    case "pace":
+      return t("One in {time}", { values: { time: timeWords(settings.seconds) } });
+    case "collect":
+      return settings.count
+        ? t("{count} messages, or after {time}", { values: { count: settings.count, time: timeWords(settings.seconds) } })
+        : t("For {time}", { values: { time: timeWords(settings.seconds) } });
+    case "remember":
+      return settings.value ? valueWords(settings.value, around) : "";
+    case "ask":
+    case "send": {
+      const connection = around.connections.find(({ id }) => id === settings.connection);
+      if (!connection) return "";
+      const service = around.services.find(({ name }) => name === connection.service);
+      const title = service?.actions.find(({ name }) => name === settings.action)?.title;
+      return title && service!.actions.length > 1 ? `${connection.name} · ${t(title)}` : connection.name;
+    }
+  }
+};
+/** The name of a way out, or nothing for the usual one. */
+export const outWords = (step: FlowStep | undefined, out: string) => {
+  if (!out) return step?.kind === "ask" ? t("Answer") : "";
+  if (step?.kind === "condition") return out === "yes" ? t("Yes") : t("No");
+  if (step?.kind === "ask") return t("No answer");
+  if (out === "other") return t("Otherwise");
+  const paths = rows((step?.settings as Settings)?.paths);
+  const at = paths.findIndex(({ id }) => id === out);
+  return paths[at]?.title || t("Path {number}", { values: { number: at + 1 } });
+};
+export const nameOf = (drawing: FlowDocument, id: string) => {
+  const step = drawing.steps.find((one) => one.id === id);
+  return id === START || !step ? t("Device message") : titleOf(step);
+};
+
+/** By the codes of the API: src/services/flows/problem.ts */
+const PROBLEMS: Record<string, string> = {
+  no_steps: "Add a step. Nothing happens with a message yet.",
+  sends_nothing: "This flow doesn't send anything.",
+  no_start: "Choose where the messages come from",
+  topic_form: "\"{topic}\" isn't a topic. + stands for one part, and # for the rest, at the end.",
+  wire_end: "This wire has no step at one of its ends",
+  wire_out: "A wire leaves from a way out that is gone",
+  wire_twice: "Two wires connect the same steps",
+  circle: "This goes back to an earlier step, so a message would never get out",
+  not_reached: "No message comes here. Connect it to a step before it.",
+  goes_nowhere: "What this step does isn't used. Connect it to a next step.",
+  missing: "{what} is missing",
+  wrong: "{what} isn't right",
+  no_path: "\"{reference}\" isn't a place in a message",
+  not_there: "\"{reference}\" isn't known here. The step that finds it has to come before this one.",
+  not_always_there: "\"{reference}\" is only known when the message came through the step that finds it",
+  no_highlight: "The highlight that this step uses is gone. Choose another.",
+  no_connection: "Choose a connection",
+  no_action: "Choose what to do with this connection",
+  same_name: "Several fields become \"{name}\". The last one in the message wins, and the others are lost.",
+  topic_devices: "Devices listen to \"{topic}\". A flow can't send commands.",
+  topic_ours: "Hyphen listens to \"{topic}\" itself, so this message would come back",
+};
+export const problemWords = ({ code, values, text }: FlowProblem) => {
+  if (code === "code")
+    return values.line
+      ? t("Line {line}: {reason}", { values: { line: String(values.line), reason: values.reason } })
+      : String(values.reason);
+  const words = PROBLEMS[code];
+  if (!words) return text;
+  const what = typeof values.what === "string" ? t(values.what) : values.what;
+  return t(words, { values: { ...values, what } });
+};

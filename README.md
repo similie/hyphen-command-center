@@ -19,6 +19,8 @@ talks to the devices.
 - **Sites, sensors and highlights:** you decide what the values of your devices mean. A highlight such as "Temperature" can come from `t` in one device profile and from `temp` in another
 - **Firmware:** build it, then send it over the air or write it over USB from the browser
 - **Forwarders:** pass measurements on to your own systems
+- **Flows:** draw what happens with a message: change it, direct it, and send it to one system or to several
+- **Connections:** the systems that flows send to or ask, with what signs in there kept encrypted
 - **People:** invite them, and choose what each may do
 - **Hyphen Field:** a phone app for work next to a device, also without a signal. See [`phone/`](phone/README.md)
 
@@ -34,7 +36,7 @@ themselves.
 | Role | May |
 | --- | --- |
 | Admin | Everything, with the settings of the install |
-| User manager | People, device profiles, forwarders and highlights |
+| User manager | People, device profiles, forwarders, flows and highlights |
 | Manager | Devices: change them, send commands, update firmware |
 | Visitor | Look at everything about devices, change nothing |
 | Guest | Nothing, until someone lets them in |
@@ -49,7 +51,7 @@ flowchart TD
   API <--> MQTT["AWS IoT Core"]
   MQTT <--> Devices["Devices with HyphenOS or Hyphen Connect"]
   Phone <-. Bluetooth .-> Devices
-  API --> Others["Your own systems, through forwarders"]
+  API --> Others["Your own systems, through forwarders and flows"]
   CC --- DB[("PostgreSQL and Redis")]
   API --- DB
 ```

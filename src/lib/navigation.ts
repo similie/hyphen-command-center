@@ -47,6 +47,8 @@ export const NAVIGATION: NavLink[] = [
     role: UserRoles.USER_MANAGER,
     tabs: [
       { href: "/admin/forwarders", label: "Forwarders" },
+      { href: "/admin/forwarders/flows", label: "Flows" },
+      { href: "/admin/forwarders/connections", label: "Connections" },
       { href: "/admin/forwarders/templates", label: "Templates" },
       { href: "/admin/forwarders/forwardmaps", label: "Forward maps" },
       { href: "/admin/forwarders/decoders", label: "Decoders" },
