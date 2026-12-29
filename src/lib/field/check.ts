@@ -109,7 +109,8 @@ const stored = (count: number, online?: boolean): Row => ({
 const sensor = (key: string, name: string, readings: Reading[]): Row => {
   const mine = readings.filter((one) => one.sensorKey === key);
   const silent = mine.filter(({ state }) => state !== "ok");
-  const row = { key, title: { id: "{name}", values: { name } } };
+  // A sensor may be called "battery", like a line of the device itself.
+  const row = { key: `sensor ${key}`, title: { id: "{name}", values: { name } } };
   // Two sensors under one name still means that both answer.
   if (!silent.length || silent.every(({ state }) => state === "shared")) {
     return { ...row, text: { id: "Reading" }, state: "good" };
@@ -188,7 +189,8 @@ export const checkDevice = ({
     });
   }
   const known = new Set(readings.map(({ sensorKey }) => sensorKey));
-  for (const { key } of latest ? device.sensors : []) {
+  const keys = new Set(latest ? device.sensors.map(({ key }) => key) : []);
+  for (const key of keys) {
     if (known.has(key)) rows.push(sensor(key, names[key] ?? key, readings));
   }
   const picked = (device.device.meta as { mainReading?: string } | undefined)

@@ -25,7 +25,7 @@ const bad = (result) => result.rows.filter(({ state }) => state === "bad").map((
 test("a healthy device can be left", () => {
   const result = check();
   assert.deepEqual([result.ready, bad(result)], [true, []]);
-  assert.deepEqual(result.rows.map(({ key }) => key), ["network", "battery", "solar", "stored", "card", "down:35", "air"]);
+  assert.deepEqual(result.rows.map(({ key }) => key), ["network", "battery", "solar", "stored", "card", "sensor down:35", "sensor air"]);
   assert.deepEqual(row(result, "network").text, { id: "Online, cellular, signal {signal} of 31", values: { signal: 19 } });
   assert.equal(result.main.value, 1.4);
 });
@@ -34,8 +34,8 @@ test("no network, a silent sensor and a low battery need someone", () => {
   assert.deepEqual(bad(check({ online: false, network: "none", signal: 4, attempts: 6 })), ["network"]);
   assert.deepEqual(row(check({ online: false, attempts: 6 }), "network").text, { id: "Trying to connect, attempt {count}", values: { count: 6 } });
   assert.deepEqual(row(check({ online: false, radio_off: true }), "network").text.id, "The radio is off for now, to save the battery");
-  assert.deepEqual(bad(check({}, payload({ dist: -9999, t: 27 }))), ["down:35"]);
-  assert.deepEqual(bad(check({}, payload({ t: 27 }))), ["down:35"], "it isn't in the message at all");
+  assert.deepEqual(bad(check({}, payload({ dist: -9999, t: 27 }))), ["sensor down:35"]);
+  assert.deepEqual(bad(check({}, payload({ t: 27 }))), ["sensor down:35"], "it isn't in the message at all");
   assert.deepEqual(bad(check({ battery_pct: 24 })), ["battery"]);
   assert.deepEqual(bad(check({ battery_pct: 24 }, payload(), { limits: { battery: { below: 20 } } })), [], "the profile decides what is low");
   assert.deepEqual(bad(check({ battery_pct: 29 }, payload(), { limits: { battery: { key: "pow.volt", unit: "V", below: 3.6 } } })), ["battery"], "a limit in volts says nothing about percent");
@@ -154,4 +154,13 @@ test("the bag has what is needed next to a device, and little else", () => {
 test("the closest device comes first, with its newest nonce", () => {
   const heard = [["Hyphen a", 1, -80], ["Hyphen b", 2, -50], ["Hyphen a", 3, -78], ["Hyphen c", 4]].map(([name, nonce, strength]) => ({ id: name, name, nonce, strength }));
   assert.deepEqual(nearest(heard).map(({ name, nonce }) => [name, nonce]), [["Hyphen b", 2], ["Hyphen a", 3], ["Hyphen c", 4]]);
+});
+
+test("a sensor may be called battery or network, like the lines of the device itself", () => {
+  const power = highlight("Charge", [{ sensor: "s-power", key: "bat" }]);
+  const same = { ...device(), sensors: [{ key: "battery", sensor: "s-power" }, { key: "network", sensor: "s-power" }, { key: "network", sensor: "s-power" }] };
+  const { rows } = check({ battery_ok: true, battery_pct: 90 }, { payload: { bat: 90 } }, { device: same, highlights: [power] });
+  const keys = rows.map(({ key }) => key);
+  assert.deepEqual(keys, [...new Set(keys)], "a list with the same key twice stops the page");
+  assert.ok(rows.some(({ title }) => title.values?.name === "battery"));
 });

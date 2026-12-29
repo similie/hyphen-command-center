@@ -103,6 +103,7 @@
   <p>
     <Button
       kind="text"
+      class="big"
       onclick={() => {
         problem = "";
         void account.leaveAddress();

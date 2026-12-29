@@ -68,6 +68,7 @@
 <p>
   <Button
     kind="text"
+    class="big"
     onclick={() => (visit.link ? visit.show("check") : (visit.screen = visit.latest ? "lost" : "find"))}
     >{$_t("Back")}</Button
   >

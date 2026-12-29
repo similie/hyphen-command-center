@@ -29,7 +29,7 @@
     {:else}{bad ? "!" : "i"}{/if}
   </span>
   <div class="min-w-0">
-    <h3 class="font-medium">{$_t(row.title.id, { values: row.title.values })}</h3>
+    <h2 class="text-base/6 tracking-normal">{$_t(row.title.id, { values: row.title.values })}</h2>
     <p class="break-words text-muted">
       {$_t(row.text.id, { values: row.text.values })}
     </p>

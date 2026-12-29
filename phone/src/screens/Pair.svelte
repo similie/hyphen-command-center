@@ -22,7 +22,7 @@
 </script>
 
 <p>
-  <Button kind="text" onclick={() => visit.back()}>{$_t("Back")}</Button>
+  <Button kind="text" class="big" onclick={() => visit.back()}>{$_t("Back")}</Button>
 </p>
 <h1 tabindex="-1" class="outline-none!">{$_t("Type this code when your phone asks")}</h1>
 {#if visit.pairProblem}

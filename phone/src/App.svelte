@@ -72,14 +72,14 @@
 {#if account.ready}
   <div class="mx-auto flex min-h-dvh max-w-[560px] flex-col">
     {#if visit.kit?.pretend && inside}
-      <p
+      <aside
         class="bg-warn px-5 pt-[calc(6px+env(safe-area-inset-top))] pb-1.5 text-center text-sm font-medium text-ground"
-        role="note"
+        aria-label={$_t("Not a real visit")}
       >
         {visit.practicing
           ? $_t("Practice. No real device, and nothing is sent.")
           : $_t("Test version. This phone plays the devices.")}
-      </p>
+      </aside>
     {:else}
       <div class="h-[env(safe-area-inset-top)] flex-none"></div>
     {/if}

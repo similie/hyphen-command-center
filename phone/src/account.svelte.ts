@@ -149,7 +149,7 @@ export class Account {
     );
     if (data?.success) return this.welcome();
     if (data?.code) return "code";
-    if (data?.limited) return t("Too many tries. Please wait an hour.");
+    if (data?.limited) return t("Too many tries. Wait an hour.");
     if (data?.pending) return t("Someone still has to let you in. Ask a user manager.");
     if (status === 401) return t("Wrong username or password");
     return this.why(status);
@@ -163,7 +163,7 @@ export class Account {
     );
     if (status === 200) return this.welcome();
     if (status === 403) return t("That code isn't right, or it is too old.");
-    if (status === 429) return t("Too many tries. Please wait an hour.");
+    if (status === 429) return t("Too many tries. Wait an hour.");
     return message ? t(message) : this.why(status);
   }
 

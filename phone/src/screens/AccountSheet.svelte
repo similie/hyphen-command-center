@@ -140,7 +140,7 @@
           void visit.practise(true);
         }}>{$_t("Practice")}</Button
       >
-      <a class="link" href={account.address} target="_blank" rel="noreferrer"
+      <a class="link flex min-h-11 items-center" href={account.address} target="_blank" rel="noreferrer"
         >{$_t("Open Command Center")}</a
       >
     </section>
