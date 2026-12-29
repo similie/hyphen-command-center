@@ -2,6 +2,37 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## 2.0.0 (not released yet)
+
+A new Command Center, by day and by night. It needs version 2.0.0 of the API. **Before you start it:**
+make a backup of the database and run `npm run migrate`, see "Update an existing install" in the README.
+
+### Changed for people who run an install
+
+* `SIBLING_API_URL` has to be set. Pages call the API through Command Center
+* `JWT_CLIENT_SECRET` has to be set, with the same value as in the API
+* A new install starts with a setup page. Its code is in the log of the server
+
+### Features
+
+* **Fleet:** a map with the health of every device, and the last 24 hours to play back
+* **Devices:** one page with readings, sensors, controls and forwarders. Commands show their outcome
+* **Highlights:** say what a value means and where it comes from, for any device
+* **Sites:** devices that belong together, with a time zone of their own
+* **Device problems:** what needs someone, who takes it, and one email for what starts together
+* **Users:** invite people, let them in, change their role and details, or block them
+* **Your account:** day or night, times at the site, your own or UTC, and metric or US units
+* **Messages:** everything the fleet sends, live, with search and pause
+* **Hyphen Field:** a phone app for work next to a device, over Bluetooth and without a signal
+* **Flashing:** firmware over the air or over USB, with what happens on the screen
+* Sign-in with a code from an email, and people choose their own password
+* Every page works with the keyboard, with a screen reader and on a phone
+* Carries on when Redis restarts
+
+### Removed
+
+* Pages, components and packages that nothing used
+
 ### [1.1.3](https://github.com/similie/hyphen-command-center/compare/v1.1.2...v1.1.3) (2026-01-03)
 
 ### [1.1.2](https://github.com/similie/hyphen-command-center/compare/v1.1.1...v1.1.2) (2025-11-12)
