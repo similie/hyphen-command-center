@@ -8,7 +8,6 @@ ENV NODE_ENV development
 WORKDIR /app
 
 COPY .npmrc ./
-COPY patches ./patches
 
 COPY package.json pnpm-lock.yaml ./
 RUN pnpm install --production=false
