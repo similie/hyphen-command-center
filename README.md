@@ -128,7 +128,15 @@ Version 2 needs version 2 of the API. Do the API first.
 
 4. Update the tables of Command Center: `docker compose run --rm hyphen pnpm run migrate`.
    It asks before it removes or renames anything. Version 2 needs neither, so say no and look into it.
-5. Start both: `docker compose up -d`
+5. Clear the copies of settings and devices that the old version keeps in Redis for up to a day.
+   The new version makes its own from the database:
+
+   ```bash
+   docker compose exec redis sh -c 'for p in "device:*" "siteConfig:*" "publicRoutes:*"; do redis-cli -n 1 --scan --pattern "$p" | xargs -r redis-cli -n 1 del; done'
+   ```
+
+   `-n 1` is the number at the end of `REDIS_CONFIG_URL`.
+6. Start both: `docker compose up -d`
 
 NGINX has a fixed version in the Compose file. Look at its
 [security advisories](https://nginx.org/en/security_advisories.html) now and then, and raise it.

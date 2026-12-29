@@ -17,6 +17,7 @@ make a backup of the database and run `npm run migrate`, see "Update an existing
 * The NGINX of the Compose file starts again: `container-stream.conf` had one `stream` too many
 * The Compose file asks for NGINX 1.30.9 by its number, no longer for `stable`
 * Pages have short headers, which proxies such as NGINX need
+* Clear the old version's copies in Redis during the update, see step 5 in the README
 * `PUBLIC_API_URL` is gone from the Compose file. It only ever counted while an image was built
 
 ### Features
