@@ -1,0 +1,38 @@
+@import "tailwindcss" source(none);
+@import "../../src/fonts/geist.css";
+@import "../../src/theme.css";
+@plugin '@tailwindcss/forms';
+@custom-variant dark (&:where(.dark, .dark *));
+@source "./";
+@source "../../src/components/ui";
+
+/* For wet hands, gloves and bright sun: bigger than in Command Center. */
+@layer base {
+  html {
+    scrollbar-gutter: auto;
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    font-size: 16px;
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior-y: none;
+  }
+  h1 {
+    font-size: 30px;
+    line-height: 1.12;
+  }
+}
+/* Outside the layers, as the shared control is. */
+.control {
+  min-height: 52px;
+  font-size: 18px;
+}
+.big {
+  min-height: 52px;
+  font-size: 16px;
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+  }
+}

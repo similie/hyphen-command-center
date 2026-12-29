@@ -23,6 +23,8 @@ export const functionsOf = (
     if (!about) unknown += 1;
     else if (about.listed) offered.push({ name, about });
   }
+  // What needs a second thought comes last.
+  offered.sort((a, b) => Number(!!a.about.confirm) - Number(!!b.about.confirm));
   return { offered, unknown };
 };
 

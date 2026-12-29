@@ -31,8 +31,11 @@ test("the keys stay for a month without contact, and then they are gone from the
   assert.deepEqual((await vault.read(NOW + DAY)).keys, { b: "BBB" });
   await vault.wipe();
   assert.equal(safe.kept.size, 0);
-  safe.kept.set("pairing", "{broken");
-  assert.equal(await vault.read(NOW), undefined);
+  for (const broken of ["{broken", '"{}"', "{}", "null", '{"keys":{"a":"AAA"}}']) {
+    safe.kept.set("pairing", broken);
+    assert.equal(await vault.read(NOW), undefined, broken);
+    assert.equal(safe.kept.size, 0, "keys without a date would never go");
+  }
 });
 
 test("passwords and keys only go to a secure address", () => {
@@ -48,9 +51,9 @@ test("passwords and keys only go to a secure address", () => {
 
 test("only described functions are offered, as they are for this profile", () => {
   const about = (name, more = {}) => ({ type: "Function", name, profile: null, description: name, input: { kind: "none" }, refusals: [], listed: true, ...more });
-  const commands = [about("setInterval"), about("setInterval", { profile: "p1", description: "for p1" }), about("addDevice", { listed: false }), about("level*"), about("reboot", { type: "Variable" })];
-  const { offered, unknown } = functionsOf({ functions: ["setInterval", "levelA", "addDevice", "reboot", "secretThing", "levelA"] }, commands, "p1");
-  assert.deepEqual(offered.map(({ name, about: { description } }) => [name, description]), [["levelA", "level*"], ["setInterval", "for p1"]]);
+  const commands = [about("setInterval"), about("setInterval", { profile: "p1", description: "for p1" }), about("addDevice", { listed: false }), about("aaa", { confirm: "Sure?" }), about("level*"), about("reboot", { type: "Variable" })];
+  const { offered, unknown } = functionsOf({ functions: ["aaa", "setInterval", "levelA", "addDevice", "reboot", "secretThing", "levelA"] }, commands, "p1");
+  assert.deepEqual(offered.map(({ name, about: { description } }) => [name, description]), [["levelA", "level*"], ["setInterval", "for p1"], ["aaa", "aaa"]]);
   assert.equal(unknown, 2);
   assert.deepEqual(functionsOf(undefined, commands), { offered: [], unknown: 0 }, "older firmware");
 });
