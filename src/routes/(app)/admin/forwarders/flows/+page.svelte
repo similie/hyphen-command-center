@@ -11,22 +11,25 @@
     SensorModel,
     SiteModel,
     type FlowSummary,
+    type FlowTemplate,
   } from "$lib";
   import { runningOf } from "$lib/flows/running";
 
   const load = async () => {
     const records = await new FlowModel().find().sort({ createdAt: "ASC" }).fetch();
-    const [counts, versions, connections, site, profile, sensor, device] = await Promise.all([
+    const [counts, templates, versions, connections, services, site, profile, sensor, device] = await Promise.all([
       // The list is useful without them too.
       new FlowModel().allLive().catch(() => ({}) as Record<string, FlowSummary>),
+      new FlowModel().templates().catch(() => [] as FlowTemplate[]),
       runningOf(records),
       new ConnectionModel().all(),
+      new ConnectionModel().services(),
       new SiteModel().find().fetch(),
       new DeviceProfile().find().fetch(),
       new SensorModel().find().fetch(),
       new DeviceModel().find().fetch(),
     ]);
-    return { records, counts, versions, connections, places: { site, profile, sensor, device } };
+    return { records, counts, templates, versions, connections, services, places: { site, profile, sensor, device } };
   };
   let creating = $state(false);
 </script>
@@ -55,5 +58,15 @@
       onchanged={again}
     />
   {/snippet}
+  {#snippet below({ records, templates, services, connections })}
+    {#if creating}
+      <NewFlow
+        {templates}
+        {services}
+        {connections}
+        names={records.map(({ name }) => name)}
+        onclose={() => (creating = false)}
+      />
+    {/if}
+  {/snippet}
 </RecordList>
-{#if creating}<NewFlow onclose={() => (creating = false)} />{/if}

@@ -6,6 +6,7 @@ import type {
   FlowLost,
   FlowStart,
   FlowSummary,
+  FlowTemplate,
   FlowTrial,
   IConnection,
   IFlow,
@@ -22,6 +23,10 @@ import { HyphenModel } from "./base";
 export class FlowModel extends HyphenModel<IFlow> {
   constructor() {
     super("flows");
+  }
+  /** Drawings to start from. */
+  public templates(): Promise<FlowTemplate[]> {
+    return this.ask("templates");
   }
   /** What isn't right yet in a drawing, saved or not. */
   public check(document: FlowDocument): Promise<FlowCheck> {

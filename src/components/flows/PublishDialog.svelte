@@ -62,8 +62,7 @@
               {#if warning.step && stepOf(studio.shown, warning.step)}{nameOf(
                   studio.shown,
                   warning.step,
-                )}:
-              {/if}{problemWords(warning)}
+                )}:{" "}{/if}{problemWords(warning)}
             </li>
           {/each}
         </ul>

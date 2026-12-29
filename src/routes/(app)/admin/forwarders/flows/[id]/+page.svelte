@@ -54,8 +54,9 @@
     try {
       const found = await read(id);
       if (mine !== asked) return;
-      // The lists link to what runs.
-      if (!opened && page.url.searchParams.get("view") === "live") found?.turnTo("live");
+      // The lists link to what runs, and a new one from a template can be tried.
+      const view = page.url.searchParams.get("view");
+      if (!opened && (view === "live" || view === "try")) found?.turnTo(view);
       opened = true;
       studio = found;
       gone = !found;

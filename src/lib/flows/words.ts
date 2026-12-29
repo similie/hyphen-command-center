@@ -177,6 +177,7 @@ const PROBLEMS: Record<string, string> = {
   no_connection: "Choose a connection",
   no_action: "Choose what to do with this connection",
   same_name: "Several fields become \"{name}\". The last one in the message wins, and the others are lost.",
+  shared_name: "Several fields can become \"{name}\". When a message has more than one of them, only the last one is kept.",
   topic_devices: "Devices listen to \"{topic}\". A flow can't send commands.",
   topic_ours: "Hyphen listens to \"{topic}\" itself, so this message would come back",
   no_value: "\"{reference}\" is empty in this message, and it is needed here",
