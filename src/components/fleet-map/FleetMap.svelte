@@ -119,10 +119,14 @@
   <div
     class="absolute inset-x-4 top-1/2 z-[1] mx-auto max-w-md -translate-y-1/2"
   >
-    <Message title={$_t("This browser can't draw the map")}>
+    <Message title={$_t("The map can't be drawn right now")}>
       {$_t(
-        "Everything else on this page works. The map needs WebGL, which can be switched off in the settings of the browser.",
+        "Everything else on this page works. The graphics of your browser may have stopped for a moment. If trying again doesn't help, restart the browser, or see if WebGL is on in its settings.",
       )}
+      {#snippet actions()}
+        <!-- A browser that blocked the graphics allows them again on a new page. -->
+        <Button onclick={() => location.reload()}>{$_t("Try again")}</Button>
+      {/snippet}
     </Message>
   </div>
 {:else}
