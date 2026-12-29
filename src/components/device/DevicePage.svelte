@@ -11,6 +11,7 @@
   import { DEVICE_TABS } from "$lib/navigation";
   import { OpenDevice, shareDevice } from "$lib/open-device.svelte";
   import { Problems } from "$lib/open-problems.svelte";
+  import { isPlaced } from "$lib/places";
   import { timeIn } from "$lib/time-zones";
   import { onMount, type Snippet } from "svelte";
   import { locale } from "svelte-i18n";
@@ -85,6 +86,9 @@
     </span>
   {/snippet}
   {#snippet actions()}
+    {#if isPlaced(open.device)}
+      <Button href="/?device={device.id}">{$_t("Show on map")}</Button>
+    {/if}
     {#if manages}
       <Button kind="main" onclick={() => (flashing = true)}
         >{$_t("Flash utilities")}</Button

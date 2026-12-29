@@ -28,7 +28,7 @@
     main: `${shape} border-brand bg-brand text-on-brand hover:brightness-110`,
     plain: `${shape} border-hairline bg-raised text-ink hover:border-border-strong`,
     destructive: `${shape} border-offline bg-transparent text-offline hover:bg-offline/10`,
-    text: "inline-flex min-h-8 items-center text-[13px]/5 font-medium text-ink underline decoration-border-strong underline-offset-4 hover:decoration-ink",
+    text: "inline-flex min-h-8 min-w-6 items-center text-[13px]/5 font-medium text-ink underline decoration-border-strong underline-offset-4 hover:decoration-ink",
   };
   const looksOff = "disabled:cursor-not-allowed disabled:opacity-45";
 </script>

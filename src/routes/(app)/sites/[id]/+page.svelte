@@ -23,9 +23,11 @@
   } from "$lib";
   import { allDevices, inSite } from "$lib/fleet";
   import { mainReading, readingsOf } from "$lib/highlights";
+  import { Problems } from "$lib/open-problems.svelte";
   import { distance, isPlaced, middle } from "$lib/places";
   import { DeviceProfileStore } from "$lib/stores/deviceProfiles";
   import { offsetIn, timeIn } from "$lib/time-zones";
+  import { onMount } from "svelte";
   import { locale } from "svelte-i18n";
 
   const id = $derived(page.params.id as string);
@@ -37,7 +39,13 @@
   let moving = $state(false);
   let picked = $state("");
 
+  const problems = new Problems();
+  onMount(problems.follow);
   const load = async () => {
+    // The page is still useful without them.
+    problems
+      .load()
+      .catch((error) => console.error("Error reading the problems:", error));
     const [sites, devices, latest, highlights, sensors] = await Promise.all([
       new SiteModel().all(),
       allDevices(),
@@ -172,7 +180,10 @@
                           <p
                             class="mt-2 flex flex-wrap gap-x-[18px] gap-y-1 text-sm"
                           >
-                            <DeviceStatus device={one.device} />
+                            <DeviceStatus
+                              device={one.device}
+                              problems={problems.of(one.device.id)}
+                            />
                             {#if one.main && one.message}
                               <span class="text-muted"
                                 >{one.main.label}

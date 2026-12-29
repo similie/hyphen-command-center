@@ -1,13 +1,18 @@
 <script lang="ts">
+  import { goto } from "$app/navigation";
+  import { page as address } from "$app/state";
   import {
-    Debounce,
-    DeviceModel,
-    type FireHoseEvent,
-    type IDevice,
-    LocalSocket,
-    returned,
-    type SocketMessage,
     _t,
+    clock,
+    DeviceModel,
+    HighlightModel,
+    returned,
+    SensorModel,
+    SiteModel,
+    type IDevice,
+    type IHighlight,
+    type ISite,
+    type LatestReading,
   } from "$lib";
   import {
     Pages,
@@ -17,131 +22,131 @@
     Message,
     Panel,
   } from "$components/ui";
-  import { onDestroy, onMount, untrack } from "svelte";
-  import { page as address } from "$app/state";
-  import { goto } from "$app/navigation";
+  import {
+    listed,
+    NO_SITE,
+    SHOWS,
+    SORTS,
+    withEvents,
+    type Events,
+  } from "$lib/device-list";
+  import { followDevices } from "$lib/fleet";
+  import { heardAt, stateAt, STEPS } from "$lib/fleet-map/replay";
+  import { mainReading, readingsOf } from "$lib/highlights";
   import { Problems } from "$lib/open-problems.svelte";
+  import { DeviceProfileStore } from "$lib/stores/deviceProfiles";
+  import { onMount, untrack } from "svelte";
   import DevicesTableRow from "./DevicesTableRow.svelte";
 
   let {
     editable = true,
     count = $bindable(),
+    sites = $bindable([]),
     oncreate,
   }: {
     editable?: boolean;
-    /** How many devices there are, without a search. */
+    /** How many devices there are, whatever the list shows. */
     count?: number;
+    sites?: ISite[];
     oncreate?: () => void;
   } = $props();
-  const limit = 50;
+  const LIMIT = 50;
+  const USUAL_MINUTES = 15;
   let page = $state(1);
-  let matches = $state(0);
   let search = $state("");
   let loading = $state(true);
   let failed = $state(false);
-  let devices = $state<IDevice[]>([]);
-  const api = new DeviceModel();
+  let latest = $state.raw<LatestReading[]>([]);
+  let highlights = $state.raw<IHighlight[]>([]);
+  let sensors = $state.raw(new Map<string, string>());
   const problems = new Problems();
-  /** Only the devices that have a problem now. */
-  const troubled = $derived(address.url.searchParams.has("problems"));
 
-  /** There are never many of these, so the page searches in them itself. */
-  const findTroubled = async () => {
-    await problems.load();
-    const ids = [...new Set(problems.open.map(({ device }) => device))];
-    const words = search.trim().toLowerCase();
-    const all = (await api.some(ids))
-      .filter(({ name, notes, identity }) =>
-        [name, notes, identity].some((text) =>
-          (text ?? "").toLowerCase().includes(words),
-        ),
-      )
-      .sort((a, b) => ids.indexOf(String(a.id)) - ids.indexOf(String(b.id)));
-    return [all.slice((page - 1) * limit, page * limit), all.length] as const;
+  // ---------- what the address asks for, so that "back" and a link work
+  const asked = (name: string) => address.url.searchParams.get(name) ?? "";
+  const site = $derived(asked("site"));
+  const show = $derived(asked("show"));
+  const sort = $derived(asked("sort"));
+  const ask = (name: string, value: string) => {
+    const wanted = new URLSearchParams(address.url.searchParams);
+    if (value) wanted.set(name, value);
+    else wanted.delete(name);
+    page = 1;
+    goto(wanted.size ? `/devices?${wanted}` : "/devices", {
+      keepFocus: true,
+      noScroll: true,
+      replaceState: true,
+    });
   };
-  const findAll = () =>
-    Promise.all([
-      api
-        .find(query())
-        .sort({
-          lastTouched: { direction: "DESC", nulls: "LAST" },
-          name: "ASC",
-        })
-        .limit(limit)
-        .skip((page - 1) * limit)
-        .fetch(),
-      api.count(query()),
-    ]);
 
-  const query = () => {
-    const contains = search.trim();
-    return contains
-      ? {
-          or: [
-            { name: { contains } },
-            { notes: { contains } },
-            { identity: { contains } },
-          ],
-        }
-      : undefined;
-  };
+  // ---------- the list
+  const minutes = $derived(
+    new Map($DeviceProfileStore.map(({ id, offline }) => [id, offline])),
+  );
+  const troubled = $derived(new Set(problems.open.map(({ device }) => device)));
+  const rows = $derived(
+    latest.map((one) => {
+      const { device } = one;
+      const problem = troubled.has(String(device.id));
+      const quiet = minutes.get(device.profile as any) || USUAL_MINUTES;
+      const heard = heardAt(device, undefined, STEPS);
+      return { one, device, problem, state: stateAt(heard, $clock, quiet, problem) };
+    }),
+  );
+  const found = $derived(
+    listed(
+      rows,
+      { search, site, show, sort },
+      sites.map(({ id }) => id),
+    ),
+  );
+  const pages = $derived(Math.max(1, Math.ceil(found.length / LIMIT)));
+  const shown = $derived.by(() => {
+    const at = Math.min(page, pages);
+    return found.slice((at - 1) * LIMIT, at * LIMIT);
+  });
+  const chosen = $derived(!!(search.trim() || site || show));
+  $effect(() => {
+    if (!loading) count = latest.length;
+  });
 
   // Answers can come back in another order than the questions.
-  let asked = 0;
+  let last = 0;
   const load = async () => {
-    const mine = ++asked;
+    const mine = ++last;
+    // The list is still useful without them.
+    problems
+      .load()
+      .catch((error) => console.error("Error reading the problems:", error));
     try {
-      const [found, total] = await (troubled ? findTroubled() : findAll());
-      if (mine !== asked) return;
-      devices = found;
-      matches = total;
-      if (!search.trim() && !troubled) count = total;
+      const [readings, places, meanings, kinds] = await Promise.all([
+        new DeviceModel().latest(),
+        new SiteModel().all(),
+        new HighlightModel().all(),
+        new SensorModel().find().fetch(),
+      ]);
+      if (mine !== last) return;
+      latest = readings;
+      sites = [...places].sort((a, b) => a.name.localeCompare(b.name));
+      highlights = meanings;
+      sensors = new Map(kinds.map(({ id, name }) => [String(id), name ?? ""]));
       failed = false;
     } catch (error) {
-      if (mine !== asked) return;
+      if (mine !== last) return;
       console.error("Error loading devices:", error);
       failed = true;
     }
     loading = false;
   };
-  const startAgain = () => {
-    page = 1;
-    return load();
+  const takeOver = (events: Events) => {
+    const known = new Set(latest.map(({ device }) => String(device.id)));
+    latest = withEvents(latest, events);
+    // A device that was added since.
+    if ([...events.keys()].some((id) => !known.has(id))) load();
   };
-  const searched = new Debounce().bounce(startAgain, 300);
-
-  const devicesUpdated = (data: SocketMessage<FireHoseEvent>) => {
-    const update = data?.device;
-    if (!update) return;
-    const index = devices.findIndex((device) => device.id === update.id);
-    if (index !== -1) devices[index] = { ...devices[index], ...update };
-  };
-
   onMount(() => {
     load();
-    LocalSocket.instance.listen("devices", devicesUpdated);
-    // The list is still useful without them.
-    if (!troubled) {
-      problems
-        .load()
-        .catch((error) => console.error("Error reading the problems:", error));
-    }
-    return problems.follow();
-  });
-  let only = untrack(() => troubled);
-  $effect(() => {
-    if (troubled === only) return;
-    only = troubled;
-    loading = true;
-    untrack(startAgain);
-  });
-  // One more or one less, and the list isn't right any more.
-  let known = 0;
-  $effect(() => {
-    const { count } = problems;
-    if (count === known) return;
-    known = count;
-    if (untrack(() => troubled && !loading)) untrack(load);
+    const stops = [followDevices(takeOver), problems.follow()];
+    return () => stops.forEach((stop) => stop());
   });
   let times = $returned;
   $effect(() => {
@@ -149,17 +154,28 @@
     times = $returned;
     untrack(load);
   });
-  onDestroy(() => LocalSocket.instance.forget("devices", devicesUpdated));
 
-  const onRemove = (device: IDevice) => {
-    devices = devices.filter((d) => d.id !== device.id);
-    matches = Math.max(0, matches - 1);
-    if (count) count -= 1;
+  const onRemove = ({ id }: IDevice) => {
+    latest = latest.filter(({ device }) => device.id !== id);
   };
 
-  const needing = $derived(new Set(problems.open.map(({ device }) => device)).size);
+  const siteOf = (device: IDevice) =>
+    sites.find(({ id }) => id === device.site)?.name;
+  const sensorsOf = (one: LatestReading) => [
+    ...new Set(
+      one.sensors.map(({ sensor }) => sensors.get(sensor) ?? "").filter(Boolean),
+    ),
+  ];
+  const mainOf = (one: LatestReading) =>
+    one.message
+      ? mainReading(
+          readingsOf(one, highlights, one.message.content),
+          one.device.meta?.mainReading,
+        )
+      : undefined;
+
   const columns = $derived(
-    ["Name", "Status", "Identity", "Last heard"]
+    ["Name", "Status", "Site", "Sensors", "Main reading", "Last heard"]
       .map((name) => $_t(name))
       .concat(editable ? [""] : []),
   );
@@ -170,24 +186,53 @@
     <div class="flex flex-wrap items-center gap-3">
       <input
         type="search"
-        class="control max-w-xl min-w-0 flex-1 basis-64"
+        class="control min-w-0 flex-[1_1_240px]"
         aria-label={$_t("Search devices")}
         placeholder={$_t("Search by name, identity or notes")}
         bind:value={search}
-        oninput={searched}
+        oninput={() => (page = 1)}
       />
-      <button
-        type="button"
-        aria-pressed={troubled}
-        class="flex min-h-11 items-center gap-2 rounded-full border border-hairline bg-raised px-4 text-sm font-medium whitespace-nowrap hover:border-border-strong aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-ground"
-        onclick={() =>
-          goto(troubled ? "/devices" : "/devices?problems", {
-            keepFocus: true,
-            noScroll: true,
-          })}
-        >{$_t("Needs a look")}{#if needing}<span class="tabular-nums">{needing}</span
-          >{/if}</button
+      {#if sites.length}
+        <select
+          class="control max-w-full min-[481px]:w-auto! min-[481px]:pr-9!"
+          aria-label={$_t("Site")}
+          value={site}
+          onchange={(event) => ask("site", event.currentTarget.value)}
+        >
+          <option value="">{$_t("All sites")}</option>
+          {#each sites as { id, name } (id)}
+            <option value={id}>{name}</option>
+          {/each}
+          <option value={NO_SITE}>{$_t("No site")}</option>
+        </select>
+      {/if}
+      <div
+        role="group"
+        aria-label={$_t("Filter by status")}
+        class="flex max-w-full overflow-hidden rounded-lg border border-hairline bg-raised max-[480px]:w-full"
       >
+        {#each SHOWS as { value, label } (value)}
+          <button
+            type="button"
+            aria-pressed={show === value}
+            class="min-h-11 flex-auto border-l border-hairline px-2 text-[13px]/5 font-medium whitespace-nowrap first:border-l-0 hover:bg-tint focus-visible:-outline-offset-2 aria-pressed:bg-ink aria-pressed:text-ground min-[480px]:px-3"
+            onclick={() => ask("show", value)}
+            >{$_t(label)}{#if value === "problems" && troubled.size}<span
+                class="ml-1.5 tabular-nums">{troubled.size}</span
+              >{/if}</button
+          >
+        {/each}
+      </div>
+      <select
+        class="control min-[481px]:w-auto! min-[481px]:pr-9!"
+        aria-label={$_t("Sort devices")}
+        value={sort}
+        onchange={(event) => ask("sort", event.currentTarget.value)}
+      >
+        {#each SORTS as { value, label } (value)}
+          <option {value}>{$_t(label)}</option>
+        {/each}
+      </select>
     </div>
   {/if}
 
@@ -202,18 +247,20 @@
     </Message>
   {/if}
 
-  {#if !failed || devices.length}
+  {#if !failed || latest.length}
     <Panel flush>
-      {#if !loading && !devices.length}
-        {#if search.trim()}
-          <EmptyState
-            title={$_t("No device matches that")}
-            text={$_t("Look for part of a name, an identity or a note.")}
-          />
-        {:else if troubled}
+      {#if !loading && !found.length}
+        {#if latest.length && show === "problems" && !search.trim() && !site}
           <EmptyState
             title={$_t("No device problems")}
             text={$_t("Every device that ever connected is reporting and healthy.")}
+          />
+        {:else if latest.length && chosen}
+          <EmptyState
+            title={$_t("No device matches that")}
+            text={$_t(
+              "Look for part of a name, an identity or a note, or show every site and status.",
+            )}
           />
         {:else}
           <EmptyState
@@ -238,12 +285,15 @@
           loading={loading ? $_t("Loading devices") : ""}
           retry={load}
         >
-          {#each devices as device (device.id)}
+          {#each shown as { one, device } (device.id)}
             <DevicesTableRow
               {editable}
               {device}
               {onRemove}
               problems={problems.of(device.id)}
+              site={siteOf(device)}
+              sensors={sensorsOf(one)}
+              main={mainOf(one)}
             />
           {/each}
         </DataTable>
@@ -251,5 +301,5 @@
     </Panel>
   {/if}
 
-  <Pages count={matches} {limit} bind:page onchange={load} />
+  <Pages count={found.length} limit={LIMIT} bind:page onchange={() => {}} />
 </div>

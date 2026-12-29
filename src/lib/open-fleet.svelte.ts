@@ -1,7 +1,6 @@
 import {
   DeviceModel,
   HighlightModel,
-  LocalSocket,
   SiteModel,
   type IDevice,
   type IHighlight,
@@ -12,6 +11,8 @@ import {
   type Replay,
   type WeekStreamCount,
 } from "$lib/api";
+import { withEvents, type Events } from "$lib/device-list";
+import { followDevices } from "$lib/fleet";
 import { rangeOf } from "$lib/fleet-map/estimate";
 import {
   count,
@@ -27,21 +28,17 @@ import {
 import { gathered, spreadOf } from "$lib/fleet-map/view";
 import type { Layer, Mark } from "$lib/fleet-map/world-map";
 import { onMap, readingsOf, type Reading } from "$lib/highlights";
-import { contentOf, kindOf } from "$lib/messages";
 import { Problems } from "$lib/open-problems.svelte";
 import { isPlaced, middle } from "$lib/places";
 import { needsLook, troublesAt } from "$lib/problems";
 import { clock } from "$lib/stores/clock";
 import { DeviceProfileStore } from "$lib/stores/deviceProfiles";
-import type { FireHoseEvent, SocketMessage } from "$lib/types";
 import { fromStore } from "svelte/store";
 
 const USUAL_MINUTES = 15;
 const DAY = 24 * 60 * 60_000;
 /** One step of the replay, in milliseconds. A day takes about 13 seconds. */
 const TEMPO = 270;
-/** Messages come in all the time. The page takes them over this often. */
-const TOGETHER = 700;
 const LAYER = "FLEET_LAYER";
 
 const remembered = () => {
@@ -487,44 +484,14 @@ export class Fleet {
   public backToNow = () => this.goTo(STEPS);
 
   // ---------- live
-  private waiting = new Map<string, SocketMessage<FireHoseEvent>[]>();
-  private batch?: ReturnType<typeof setTimeout>;
-  private heard = (event: SocketMessage<FireHoseEvent>) => {
-    const id = String(event.device?.id ?? "");
-    if (!id) return;
-    this.waiting.set(id, [...(this.waiting.get(id) ?? []), event]);
-    this.batch ??= setTimeout(this.takeOver, TOGETHER);
-  };
-  private takeOver = () => {
-    this.batch = undefined;
-    const waiting = this.waiting;
-    this.waiting = new Map();
-    const unknown = [...waiting.keys()].some(
+  private takeOver = (events: Events) => {
+    const unknown = [...events.keys()].some(
       (id) => !this.latest.some(({ device }) => String(device.id) === id),
     );
     const first = !this.started;
-    this.latest = this.latest.map((one) => {
-      const events = waiting.get(String(one.device.id)) ?? [];
-      return events.reduce(this.withEvent, one);
-    });
+    this.latest = withEvents(this.latest, events);
     // A device that was added since, or the first one that ever reported.
     if (unknown || (first && this.started)) this.reload();
-  };
-  private withEvent = (
-    one: LatestReading,
-    { topic, message, device }: SocketMessage<FireHoseEvent>,
-  ): LatestReading => {
-    const { lastTouched, name, lat, lng, site, profile } = device!;
-    const changed = {
-      ...one,
-      device: { ...one.device, lastTouched, name, lat, lng, site, profile },
-    };
-    if (kindOf(topic) !== "reading") return changed;
-    const receivedAt = new Date().toISOString();
-    return {
-      ...changed,
-      message: { topic, receivedAt, ...contentOf(topic, String(message)) },
-    };
   };
   private reload = () => {
     this.load().catch((error) =>
@@ -534,12 +501,9 @@ export class Fleet {
 
   /** Follows what the devices send. Gives back how to stop. */
   public follow() {
-    LocalSocket.instance.listen("devices", this.heard);
-    const stop = this.problems.follow();
+    const stops = [followDevices(this.takeOver), this.problems.follow()];
     return () => {
-      stop();
-      LocalSocket.instance.forget("devices", this.heard);
-      clearTimeout(this.batch);
+      stops.forEach((stop) => stop());
       this.pause();
     };
   }

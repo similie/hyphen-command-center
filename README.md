@@ -37,7 +37,7 @@ themselves.
 | User manager | People, device profiles, forwarders and highlights |
 | Manager | Devices: change them, send commands, update firmware |
 | Visitor | Look at everything about devices, change nothing |
-| Guest | See the fleet map |
+| Guest | Nothing, until someone lets them in |
 
 ## How the parts fit together
 

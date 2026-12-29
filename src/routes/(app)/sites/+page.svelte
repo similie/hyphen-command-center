@@ -17,9 +17,12 @@
     type ISite,
   } from "$lib";
   import { allDevices, inSite } from "$lib/fleet";
+  import { Problems } from "$lib/open-problems.svelte";
   import { isPlaced, neighbours, type Neighbours } from "$lib/places";
+  import { needsLook } from "$lib/problems";
   import { DeviceProfileStore } from "$lib/stores/deviceProfiles";
   import { timeIn } from "$lib/time-zones";
+  import { onMount } from "svelte";
   import { locale } from "svelte-i18n";
 
   /** Close enough to offer the site next door. */
@@ -33,7 +36,14 @@
   let chosen = $state.raw<IDevice[]>([]);
   let moving = $state(false);
 
+  const problems = new Problems();
+  onMount(problems.follow);
+  const troubled = $derived(needsLook(problems.list));
   const load = async () => {
+    // The page is still useful without them.
+    problems
+      .load()
+      .catch((error) => console.error("Error reading the problems:", error));
     const [sites, devices] = await Promise.all([
       new SiteModel().all(),
       allDevices(),
@@ -176,6 +186,9 @@
             <ul class="divide-y divide-hairline">
               {#each sites as { site, devices } (site.id)}
                 {@const quiet = devices.filter(offline).length}
+                {@const needing = devices.filter(
+                  (device) => online(device) && troubled.has(String(device.id)),
+                ).length}
                 <li class="item">
                   <div class="min-w-0">
                     <h3>
@@ -207,6 +220,14 @@
                             >{$_t("{count} offline", {
                               values: { count: quiet },
                             })}</Status
+                          >
+                        {/if}
+                        {#if needing}
+                          <Status kind="attention"
+                            >{$_t(
+                              "{count, plural, one {# needs} other {# need}} a look",
+                              { values: { count: needing } },
+                            )}</Status
                           >
                         {/if}
                       {:else}

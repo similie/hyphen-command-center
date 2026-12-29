@@ -16,7 +16,7 @@ make a backup of the database and run `npm run migrate`, see "Update an existing
 ### Features
 
 * **Fleet:** a map with the health of every device, and the last 24 hours to play back
-* **Devices:** one page with readings, sensors, controls and forwarders. Commands show their outcome
+* **Devices:** a list with the site, the sensors and the main reading of each, to filter and sort. One page per device with readings, sensors, controls and forwarders. Commands show their outcome
 * **Highlights:** say what a value means and where it comes from, for any device
 * **Sites:** devices that belong together, with a time zone of their own
 * **Device problems:** what needs someone, who takes it, and one email for what starts together

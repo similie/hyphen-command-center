@@ -1,8 +1,10 @@
 <script lang="ts">
   import { Toast } from "$components/toasts";
   import { Button } from "$components/ui";
+  import ReadingValue from "$components/fleet/ReadingValue.svelte";
   import DestroyModelModal from "$components/models/destroy/DestroyModelModal.svelte";
   import { _t, clock, DeviceModel, type IDevice, type IDeviceProblem } from "$lib";
+  import type { Reading } from "$lib/highlights";
   import { ago } from "$lib/time-zones";
   import { locale } from "svelte-i18n";
   import DeviceStatus from "./DeviceStatus.svelte";
@@ -10,11 +12,19 @@
   let {
     device,
     problems,
+    site,
+    sensors,
+    main,
     onRemove,
     editable = true,
   }: {
     device: IDevice;
     problems: IDeviceProblem[];
+    /** The name of its site. */
+    site?: string;
+    /** The names of its sensors. */
+    sensors: string[];
+    main?: Reading;
     editable?: boolean;
     onRemove: (device: IDevice) => void;
   } = $props();
@@ -45,8 +55,23 @@
     >
   </td>
   <td data-label={$_t("Status")}><DeviceStatus {device} {problems} /></td>
-  <td data-label={$_t("Identity")}>
-    <code class="text-muted">{device.identity}</code>
+  <td data-label={$_t("Site")}>
+    {#if site}{site}{:else}<span class="text-muted">{$_t("No site")}</span>{/if}
+  </td>
+  <td data-label={$_t("Sensors")}>
+    {#if sensors.length}
+      {new Intl.ListFormat($locale ?? undefined).format(sensors)}
+    {:else}
+      <span class="text-muted">{$_t("None yet")}</span>
+    {/if}
+  </td>
+  <td data-label={$_t("Main reading")}>
+    {#if main}
+      <span class="block"><ReadingValue reading={main} /></span>
+      <span class="block text-[13px]/5 text-muted">{main.label}</span>
+    {:else}
+      <span class="text-muted">{$_t("None yet")}</span>
+    {/if}
   </td>
   <td data-label={$_t("Last heard")}>
     {#if device.lastTouched}
