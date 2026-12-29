@@ -1,5 +1,6 @@
 import { type UUID } from "@similie/model-connect-entities";
 import { profileExpireTime } from "$lib/stores/deviceProfiles";
+import type { Visit } from "$lib/field/visit";
 import { HyphenModel } from "./base";
 import {
   type DayOfReadings,
@@ -274,6 +275,17 @@ export class DeviceProblemModel extends HyphenModel<any> {
   public close = (id: string) => this.change(id, "close");
   private change(id: string, what: string): Promise<IDeviceProblem> {
     return this.ask(`${id}/${what}`, HttpMethod.POST);
+  }
+}
+
+/** Made with the phone app. They are history, so nobody changes them. */
+export class DeviceVisitModel extends HyphenModel<any> {
+  constructor() {
+    super("visits");
+  }
+  /** The last fifty to one device, the newest first. */
+  public recent(device: string): Promise<Visit[]> {
+    return this.ask(`recent?${new URLSearchParams({ device })}`);
   }
 }
 
