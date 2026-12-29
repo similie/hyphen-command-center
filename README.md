@@ -71,8 +71,6 @@ You need Docker. The Compose file in this repository starts Command Center, the 
    ENV_SECRET_KEY=
    # Letters and numbers only: openssl rand -hex 24
    DB_PASSWORD=
-   # Where browsers and devices reach the API
-   PUBLIC_API_URL=https://hyphen.example.org/api/v2/
    # Sends email with Amazon SES
    AWS_ACCESS_KEY_ID=
    AWS_SECRET_ACCESS_KEY=
@@ -91,6 +89,10 @@ You need Docker. The Compose file in this repository starts Command Center, the 
 5. Open the install, on port 4173. As long as nobody is there, every page leads to the setup. Fill
    in the code, your name, email, username and password, and the name and address of the install.
    You are its admin then, and the setup is closed for good.
+6. Under Settings, fill in the address where devices reach the API, such as
+   `https://hyphen.example.org:1612/api/v2/`. They download their firmware there.
+
+The Compose file expects https in front of port 4173. To try it without, set `SECURE_HOST=false`.
 
 There is a new code every time the server starts, so use the last one. An install that already has
 people never shows the setup.
@@ -103,7 +105,7 @@ people never shows the setup.
 | `REDIS_CONFIG_URL` | The same Redis and the same database number as the API |
 | `JWT_CLIENT_SECRET` | The same as in the API, or nobody can sign in |
 | `SIBLING_API_URL` | Where Command Center itself reaches the API. Pages don't work without it |
-| `PUBLIC_API_URL` | Where devices reach the API. Needed when you build |
+| `PUBLIC_API_URL` | Only counts while you build your own image, and may be empty. Used when `SIBLING_API_URL` isn't set |
 | `SECURE_HOST` | `true` when people open the install with https |
 | `DEFAULT_EMAIL_ADDRESS` | Who emails come from |
 | `OPT_EXPIRE_IN_MINUTES` | Optional. How long an emailed code works |
@@ -115,11 +117,21 @@ The rest is in the app, under Settings.
 
 Version 2 needs version 2 of the API. Do the API first.
 
-1. Stop both services and make a backup of both databases.
-2. Update the API as its README says.
-3. Update Command Center, then change its tables: `docker compose run --rm hyphen pnpm run migrate`.
+1. Stop both services and make a backup of both databases: `hyphen` and `hyphen_api`.
+2. Get the new images: `docker compose pull hyphen hyphen-command-center-api`
+3. Update the tables of the API. The first line only shows what will happen:
+
+   ```bash
+   docker compose run --rm hyphen-command-center-api npm run migrate -- --show
+   docker compose run --rm hyphen-command-center-api npm run migrate
+   ```
+
+4. Update the tables of Command Center: `docker compose run --rm hyphen pnpm run migrate`.
    It asks before it removes or renames anything. Version 2 needs neither, so say no and look into it.
-4. Start both.
+5. Start both: `docker compose up -d`
+
+The images are called `latest` in the Compose file, so a restart can bring a new version. To choose
+the moment yourself, write a version there, such as `similie/hyphen-command-center:2.0.0`.
 
 ## Work on it
 
