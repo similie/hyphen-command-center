@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { createHmac, randomBytes } from "node:crypto";
 import { codeFor, nameOf, nonceIn } from "../src/lib/field/pairing.ts";
 import { FrameReader, framesOf } from "../src/lib/field/frames.ts";
+import { bluetooth, FROM_DEVICE, SERVICE } from "../src/lib/field/bluetooth.ts";
 import { Link } from "../src/lib/field/link.ts";
 import { PracticeDevice } from "../src/lib/field/practice.ts";
 
@@ -176,5 +177,64 @@ test("a device that goes away ends what was asked", async () => {
   const asked = link.call("reboot");
   setTimeout(() => radio.drop(), 20);
   await assert.rejects(asked, reason("closed"));
+  radio.switchOff();
+});
+
+/** The Bluetooth plugin of a phone, with the practice device behind it. */
+const pluginFor = (radio, { code, mtu = 185, on = true } = {}) => {
+  const view = (bytes) => new DataView(Uint8Array.from([0, 0, ...bytes]).buffer, 2);
+  let stop, link, closed, nonce;
+  const log = [];
+  return {
+    log,
+    initialize: async (options) => void log.push(options),
+    isEnabled: async () => on,
+    requestLEScan: async ({ services }, found) => {
+      log.push(services);
+      // Some phones first report a device without its name.
+      found({ device: { deviceId: "AA" }, rssi: -60 });
+      found({ device: { deviceId: "BB" }, localName: "Speaker", manufacturerData: { 76: view(new Uint8Array(8)) } });
+      stop = await radio.scan((one) => found({ device: { deviceId: one.id }, localName: one.name, rssi: -51, manufacturerData: { 65535: view((nonce = one.nonce)) } }));
+    },
+    stopLEScan: () => stop(),
+    connect: async (_id, onClosed) => void (closed = onClosed),
+    startNotifications: async (id, service, characteristic, heard) => {
+      log.push(characteristic);
+      const used = nonce;
+      link = await radio.connect(id, { frame: (frame) => heard(view(frame)), closed }, async () => code ?? codeFor(KEY, used));
+    },
+    getMtu: async () => mtu,
+    write: (_id, _service, _characteristic, value) => link.write(new Uint8Array(value.buffer, value.byteOffset, value.byteLength)),
+    disconnect: async () => (log.push("disconnected"), link?.close()),
+  };
+};
+
+test("the same conversation through the Bluetooth of a phone", async () => {
+  const radio = device({ functions: { setPublicationInterval: () => 1 } });
+  radio.holdButton();
+  const client = pluginFor(radio);
+  const phone = bluetooth(client);
+  const one = await nearby(phone);
+  assert.deepEqual([one.name, one.strength, one.nonce.length], ["Hyphen 6f7a8b", -51, 8]);
+  const link = await Link.open(phone, one, async () => assert.fail("the phone asks itself"), { answerMs: 200 });
+  assert.deepEqual(client.log.slice(0, 3), [{ androidNeverForLocation: true }, [SERVICE], FROM_DEVICE]);
+  assert.equal((await link.status()).signal, 19);
+  assert.equal(await link.call("setPublicationInterval", "5"), 1);
+  await link.leave();
+  assert.equal(radio.open, false);
+});
+
+test("a phone with small frames, and one that gives the wrong code", async () => {
+  const radio = device({ variables: { long: "°".repeat(500) } });
+  radio.holdButton();
+  const small = bluetooth(pluginFor(radio, { mtu: 23 }));
+  const link = await Link.open(small, await nearby(small), async () => "", { answerMs: 200 });
+  assert.equal(await link.ask("get", { name: "long" }), "°".repeat(500));
+  radio.drop();
+  const client = pluginFor(radio, { code: "000000" });
+  const wrong = bluetooth(client);
+  await assert.rejects(Link.open(wrong, await nearby(wrong), async () => ""), /Wrong code/);
+  assert.equal(client.log.at(-1), "disconnected", "it lets go of the device");
+  await assert.rejects(bluetooth(pluginFor(radio, { on: false })).scan(() => {}), { reason: "bluetooth_off" });
   radio.switchOff();
 });

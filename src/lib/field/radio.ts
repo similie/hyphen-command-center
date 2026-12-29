@@ -5,6 +5,8 @@ export type Nearby = {
   name: string;
   /** For the pairing code of the next connection. */
   nonce: Uint8Array;
+  /** How well this phone hears it, in dBm. Nearer to 0 is closer. */
+  strength?: number;
 };
 
 export type Heard = {

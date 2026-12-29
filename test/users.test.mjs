@@ -399,3 +399,10 @@ test("how long a link still works, in words", () => {
   assert.equal(said(0.2).values.count, 1);
   assert.equal(said(-1).text, MESSAGE_FOR_ENDED);
 });
+
+test("somebody can ask who they are, and only that", async () => {
+  const user = await createUser({ role: ROLE.MANAGER, name: "Mia Manager" });
+  const me = await get("/api/v1/users/me", { as: user });
+  assert.deepEqual([me.status, me.json], [200, { uid: user.uid, name: "Mia Manager", role: ROLE.MANAGER }]);
+  assert.equal((await get("/api/v1/users/me")).status, 401);
+});

@@ -221,6 +221,59 @@ export const readingsOf = (
   });
 };
 
+/** A value that needs to know something about this one device, such as a height. */
+export type Adjustable = Pick<Reading, "id" | "label" | "unit" | "decimals"> & {
+  /** What to call it: "Height of the sensor above the zero of the gauge". */
+  ask: string;
+  /** Where it is kept: the sensor, and the parameter of its source. */
+  key: string;
+  parameter: string;
+  /** What the sensor sent. Nothing when it gave no reading. */
+  raw: number | null;
+  scale: number;
+  /** Set for this device. Nothing when it follows the highlight. */
+  own: number | null;
+  offset: number;
+};
+
+/** The values of a device that somebody can set on the spot. */
+export const adjustablesOf = (
+  latest: Pick<LatestReading, "device" | "sensors" | "settings">,
+  highlights: IHighlight[],
+  content: unknown,
+): Adjustable[] => {
+  const values = valuesIn(content);
+  const readings = readingsOf(latest, highlights, content);
+  return placesOf(latest, highlights, values).flatMap(
+    ({ highlight, source, sensorKey, parameter }) => {
+      const key = sensorKey ?? FROM_PROFILE;
+      const id = [highlight.id, key, source.key].join(" ");
+      const reading = readings.find((one) => one.id === id);
+      if (!source.ask || !reading) return [];
+      const own = latest.settings.find((one) => one.key === key)?.overrides[
+        source.key
+      ];
+      const { label, unit, decimals, state } = reading;
+      const raw = readNumber(values.get(parameter), source);
+      return [
+        {
+          id,
+          label,
+          unit,
+          decimals,
+          ask: source.ask,
+          key,
+          parameter: source.key,
+          raw: state === "ok" ? raw! : null,
+          scale: own?.scale ?? source.scale ?? 1,
+          own: own?.offset ?? null,
+          offset: own?.offset ?? source.offset ?? 0,
+        },
+      ];
+    },
+  );
+};
+
 /** What a device is about, in one value: the one somebody picked for it, or the first. */
 export const mainReading = (readings: Reading[], picked?: unknown) =>
   readings.find(({ id }) => id === picked) ??
