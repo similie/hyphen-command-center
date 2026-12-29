@@ -20,6 +20,8 @@ Dockerfile
 compose
 build
 .env
+.env.*
+**/*.pem
 install.txt
 image_builds
 

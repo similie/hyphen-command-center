@@ -14,6 +14,8 @@ make a backup of the database and run `npm run migrate`, see "Update an existing
 * A new install starts with a setup page. Its code is in the log of the server
 * A link to choose a password that was sent before the update doesn't work any more. Ask for a new one
 * The image has exactly the packages of `pnpm-lock.yaml`
+* The NGINX of the Compose file starts again: `container-stream.conf` had one `stream` too many
+* `PUBLIC_API_URL` is gone from the Compose file. It only ever counted while an image was built
 
 ### Features
 
