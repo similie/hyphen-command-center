@@ -8,9 +8,10 @@ import {
   type UUID,
 } from "$lib";
 import { SystemEmail } from "$lib/server/email";
+import { hashOf } from "$lib/server/utils/security";
 import { error } from "@sveltejs/kit";
 import { and, eq, gt, isNotNull, sql } from "drizzle-orm";
-import { createHash, randomBytes } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { validate } from "uuid";
 import { RegistrationTable, UserTable } from "../schema";
 import { ModelQuery } from "./model-query";
@@ -19,9 +20,6 @@ import { UserQuery } from "./user";
 const DAYS = 7;
 const PATH = "/account/invitation";
 
-/** The database only has this, so nobody can read a link out of it. */
-const hashOf = (secret: string) =>
-  createHash("sha256").update(secret).digest("hex");
 /** People type addresses in capitals or not, and it is the same mailbox. */
 export const sameEmail = (
   column: typeof UserTable.email | typeof RegistrationTable.email,

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { PASSWORD, ROLE, appLog, createUser, get, mailTo, post, put, setConfig, sql } from "./support/app.mjs";
+import { appLog, createUser, get, hashOf, mailTo, PASSWORD, post, put, ROLE, setConfig, sql } from "./support/app.mjs";
 
 // Links to choose a password. Inviting someone is in users.test.mjs.
 const CHOSEN = "a password they chose";
@@ -13,7 +13,7 @@ const signIn = (identifier, password) => post("/api/v1/users/login", { identifie
 const invitedBefore = async () => {
   const user = await createUser({ reset_password: true });
   const token = randomUUID().replaceAll("-", "");
-  await sql`insert into verification_token ${sql({ user_id: user.uid, token, context: "invitation" })}`;
+  await sql`insert into verification_token ${sql({ user_id: user.uid, token: hashOf(token), context: "invitation" })}`;
   return { user, token };
 };
 

@@ -28,8 +28,7 @@ for (const url of ["https://hyphen.example.test", "https://hyphen.example.test/"
     assert.equal(res.status, 200);
     const [mail] = await mailTo(user.email);
     assert.doesNotMatch(mail.body, /evil\.example/);
-    const [{ token }] = await sql`select token from verification_token where user_id = ${user.uid}`;
-    assert.ok(hrefs(mail).includes(`https://hyphen.example.test/account/forgot-password/${token}`), hrefs(mail).join("\n"));
+    assert.ok(hrefs(mail).some((href) => /^https:\/\/hyphen\.example\.test\/account\/forgot-password\/[\w-]{32,}$/.test(href)), hrefs(mail).join("\n"));
   });
 }
 

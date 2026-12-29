@@ -1,4 +1,12 @@
 import bcrypt from "bcryptjs";
+import { createHash } from "node:crypto";
+
+/**
+ * For the secret of a link. The database only has this, so nobody can read a
+ * link out of it. Such a secret is long, so this may be quick to work out.
+ */
+export const hashOf = (secret: string) =>
+  createHash("sha256").update(secret).digest("hex");
 
 const SALT_ROUNDS = 10;
 export const OPT_EXPIRE_IN_MINUTES = process.env.OPT_EXPIRE_IN_MINUTES

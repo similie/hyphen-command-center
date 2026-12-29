@@ -127,18 +127,6 @@ export class DeviceModel extends HyphenModel<IDevice> {
     });
   }
 
-  public override async toJson(model: IDevice): Promise<IDevice> {
-    try {
-      const stringified = JSON.stringify(model);
-      model = JSON.parse(stringified);
-      return model;
-    } catch (error) {
-      console.error("Error serializing device model:", error);
-    }
-
-    return model;
-  }
-
   public static isOnline(lastTouched?: Date, timeInMinutes = 15): boolean {
     if (!lastTouched) return false;
     const now = new Date();
@@ -166,13 +154,10 @@ export class DeviceModel extends HyphenModel<IDevice> {
   public updateOverTheAir(
     identity: string,
     buildId: string,
-    /** Where the device downloads it from. */
-    host: string,
   ): Promise<IDeviceConfig> {
     return this.ask("ota", HttpMethod.POST, {
       deviceId: identity,
       buildId,
-      host,
     });
   }
 

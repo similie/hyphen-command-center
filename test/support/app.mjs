@@ -1,5 +1,5 @@
 // Helpers for talking to the running test app.
-import { randomBytes, randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { after } from "node:test";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
@@ -96,4 +96,9 @@ export const mailTo = async (address, { wait = 5000, count = 1 } = {}) => {
     await new Promise((r) => setTimeout(r, 100));
   }
 };
+/** The secret in the last link of this kind that was emailed to an address. */
+export const linkTo = async (address, kind, options) =>
+  (await mailTo(address, options)).flatMap((m) => m.body.match(new RegExp(`/account/${kind}/([\\w-]+)`))?.[1] ?? []).at(-1);
+/** How the database keeps the secret of a link. */
+export const hashOf = (secret) => createHash("sha256").update(secret).digest("hex");
 export const appLog = async () => (await fetch(`${stack.mailbox}/log`).then((r) => r.json())).join("");

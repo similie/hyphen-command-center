@@ -18,14 +18,12 @@
   let reading = $state(false);
   let busy = $state(false);
   let sentTo = $state("");
+  let sentAt = 0;
   let problem = $state("");
   let note = $state("");
 
+  const HOUR = 60 * 60_000;
   const PROBLEMS: Record<string, string> = {
-    "Registration already sent":
-      "We sent a link there less than an hour ago. Look in spam, or try again later.",
-    "Email already registered":
-      "There is an account with this address already. Sign in, or reset your password.",
     "Too many tries. Wait an hour": requestProblem(429),
     "Failed to send validation email":
       "The email could not be sent. Check the address, or try again later.",
@@ -33,13 +31,19 @@
 
   const send = async () => {
     if (busy) return;
-    busy = true;
     problem = note = "";
+    if (sentTo && Date.now() - sentAt < HOUR) {
+      problem =
+        "We sent a link there less than an hour ago. Look in spam, or try again later.";
+      return;
+    }
+    busy = true;
     try {
       const { ok, message } = await api.startAccount({ name, email });
       if (ok) {
         if (sentTo) note = "Sent again.";
         sentTo = email;
+        sentAt = Date.now();
       } else {
         problem =
           PROBLEMS[formatMessageServerMessage(message ?? "")] ??

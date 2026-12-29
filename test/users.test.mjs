@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { createHash, randomUUID } from "node:crypto";
 import { test } from "node:test";
-import { PASSWORD, ROLE, appLog, createUser, del, findUser, get, mailTo, post, put, redis, setConfig, sql } from "./support/app.mjs";
+import { appLog, createUser, del, findUser, get, hashOf, mailTo, PASSWORD, post, put, redis, ROLE, setConfig, sql } from "./support/app.mjs";
 import { asSeen, FOR_ROLE, MAY, ROLE_ABOUT, ROLE_NAMES } from "../src/lib/roles.ts";
 import { MESSAGE_FOR_ENDED, linkLasts } from "../src/lib/people.ts";
 
@@ -181,7 +181,7 @@ test("someone who was invited and signs up by themselves gets one account", asyn
 test("an invitation from before this version still works", async () => {
   const user = await createUser({ reset_password: true, role: ROLE.MANAGER });
   const token = randomUUID().replaceAll("-", "");
-  await sql`insert into verification_token ${sql({ user_id: user.uid, token, context: "invitation" })}`;
+  await sql`insert into verification_token ${sql({ user_id: user.uid, token: hashOf(token), context: "invitation" })}`;
   assert.equal((await get(`/account/forgot-password/${token}`)).status, 200);
   assert.deepEqual((await post("/api/v1/users/account/password/change", { token, password: CHOSEN })).json, { ok: true });
   assert.equal((await signIn(user.username, CHOSEN)).status, 200);
@@ -221,9 +221,10 @@ test("someone who was declined can ask again", async () => {
     return uid;
   };
   const first = await join(1);
-  assert.equal((await start()).status, 403, "they have an account that waits");
+  assert.equal((await start()).status, 200);
+  assert.equal((await mailTo(email, { count: 2 }))[1].subject, "You have an account already", "it waits");
   assert.equal((await remove(manager, first)).status, 200);
-  await join(2);
+  await join(3);
   assert.equal((await list(manager, "waiting", email)).json.count, 1);
 });
 

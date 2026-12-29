@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { request } from "node:http";
 import jwt from "jsonwebtoken";
 import { io } from "socket.io-client";
-import { PASSWORD, ROLE, createUser, del, findUser, get, patch, post, put, redis, setConfig, sql, stack, tokenFor } from "./support/app.mjs";
+import { createUser, del, findUser, get, linkTo, PASSWORD, patch, post, put, redis, ROLE, setConfig, sql, stack, tokenFor } from "./support/app.mjs";
 
 const sockets = [];
 after(() => sockets.forEach((s) => s.disconnect()));
@@ -93,7 +93,7 @@ test("a password changed by email signs everyone out", async () => {
   const user = await createUser({ role: ROLE.MANAGER });
   const token = await signIn(user);
   await post("/api/v1/users/account/password/reset", { identifier: user.email });
-  const [{ token: link }] = await sql`select token from verification_token where user_id = ${user.uid} and context = 'password'`;
+  const link = await linkTo(user.email, "forgot-password");
   assert.deepEqual((await post("/api/v1/users/account/password/change", { token: link, password: "another long password" })).json, { ok: true });
   assert.deepEqual(await accepted(user, token), NO);
 });

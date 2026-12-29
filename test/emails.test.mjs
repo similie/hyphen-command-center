@@ -1,12 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ROLE, PASSWORD, createUser, findUser, get, mailTo, patch, post, put, setConfig, sql } from "./support/app.mjs";
+import { createUser, findUser, get, hashOf, linkTo, mailTo, PASSWORD, patch, post, put, ROLE, setConfig, sql } from "./support/app.mjs";
 
 const NEW = "a brand new password";
 const signIn = (user, password = PASSWORD) => post("/api/v1/users/login", { identifier: user.username, password });
 const NOT_ME = /\/account\/not-me\/([0-9a-z-]+)/i;
 const notMe = (token) => post("/api/v1/users/account/password/not-me", { token });
-const tokensOf = (user, context) => sql`select token, valid from verification_token where user_id = ${user.uid} and context = ${context} order by created_at`;
 
 /** One of each email, sent by the real flows. */
 const everyEmail = async () => {
@@ -68,7 +67,7 @@ test("someone hears about it when their password changes", async () => {
 
   const other = await createUser();
   await post("/api/v1/users/account/password/reset", { identifier: other.email });
-  const [{ token }] = await tokensOf(other, "password");
+  const token = await linkTo(other.email, "forgot-password");
   assert.deepEqual((await post("/api/v1/users/account/password/change", { token, password: NEW })).json, { ok: true });
   const subjects = (await mailTo(other.email, { count: 2 })).map((m) => m.subject);
   assert.deepEqual(subjects, ["Choose a new password", "Your password was changed"]);
@@ -109,8 +108,8 @@ test("'It wasn't me' shuts everyone out and starts a reset", async () => {
   assert.equal((await signIn(user, PASSWORD)).status, 401, "the stolen password");
   const mails = await mailTo(user.email, { count: 2 });
   assert.deepEqual(mails.map((m) => m.subject), ["Your password was changed", "Choose a new password"]);
-  const link = (await tokensOf(user, "password")).find((t) => t.valid);
-  assert.deepEqual((await post("/api/v1/users/account/password/change", { token: link.token, password: "all mine again" })).json, { ok: true });
+  const link = await linkTo(user.email, "forgot-password");
+  assert.deepEqual((await post("/api/v1/users/account/password/change", { token: link, password: "all mine again" })).json, { ok: true });
   assert.equal((await signIn(user, "all mine again")).status, 200);
 
   assert.equal((await notMe(token)).status, 400, "it works once");
@@ -120,14 +119,13 @@ test("'It wasn't me' shuts everyone out and starts a reset", async () => {
 test("'It wasn't me' takes nothing else", async () => {
   const user = await createUser();
   await post("/api/v1/users/account/password/reset", { identifier: user.email });
-  const [reset] = await tokensOf(user, "password");
-  for (const token of [reset.token, "nothing", "", null, true, { like: "" }, [reset.token]]) assert.equal((await notMe(token)).status, 400, JSON.stringify(token));
+  const reset = await linkTo(user.email, "forgot-password");
+  for (const token of [reset, "nothing", "", null, true, { like: "" }, [reset]]) assert.equal((await notMe(token)).status, 400, JSON.stringify(token));
 
   assert.equal((await patch(`/api/v1/users/${user.uid}/reset-password`, { password: NEW, current: PASSWORD }, { as: user })).status, 200);
-  await mailTo(user.email, { count: 2 });
-  const [old] = await tokensOf(user, "not-me");
-  await sql`update verification_token set created_at = now() - interval '8 days' where token = ${old.token}`;
-  assert.equal((await notMe(old.token)).status, 400, "after a week");
+  const old = await linkTo(user.email, "not-me", { count: 2 });
+  await sql`update verification_token set created_at = now() - interval '8 days' where token = ${hashOf(old)}`;
+  assert.equal((await notMe(old)).status, 400, "after a week");
   assert.notEqual((await findUser(user.uid)).password, user.password);
   assert.equal((await signIn(user, NEW)).status, 200, "nothing happened");
 });

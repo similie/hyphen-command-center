@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { otpValueGen } from "$lib/utils/security";
 import {
   type OTP,
@@ -9,6 +10,7 @@ import {
 import { greaterThanModelSearch } from "$lib/server/utils/tools";
 import {
   compareHash,
+  hashOf,
   OPT_EXPIRE_IN_MINUTES,
   toHash,
 } from "$lib/server/utils/security";
@@ -22,17 +24,19 @@ export class VerificationTokenQuery extends ModelQuery<VerificationToken> {
     super(VerificationTokenTable);
   }
 
+  /** Only the person gets the token. To find it again, look for its hash. */
   public async createToken(user: UserModel, context?: string): Promise<string> {
+    const token = randomBytes(32).toString("hex");
     const created = await this.createOne({
+      token: hashOf(token),
       valid: true,
       userId: user.uid,
       context,
     });
-
-    if (!created || !created.token) {
+    if (!created) {
       throw new Error("Failed to generate token");
     }
-    return created.token;
+    return token;
   }
 }
 

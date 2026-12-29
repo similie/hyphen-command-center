@@ -4,7 +4,6 @@ import {
   type UserConfig,
   type SiteConfig,
   type Session,
-  DeviceProfile,
   UserRoles,
 } from "$lib";
 import { countWaiting, isNewInstall, UserQuery } from "$lib/server/db/query";
@@ -12,7 +11,7 @@ import { redirect } from "@sveltejs/kit";
 import type { RequestEvent, ServerLoadEvent } from "@sveltejs/kit";
 import { roleFor } from "$lib/navigation";
 import type { IDeviceProfile } from "$lib";
-import { LicenseAgreementQuery } from "$lib/server";
+import { LicenseAgreementQuery, readApi } from "$lib/server";
 
 const unrestrictedPaths: RegExp[] = [
   /^\/error/,
@@ -103,16 +102,15 @@ export const load = async (event: ServerLoadEvent) => {
 
   const lq = new LicenseAgreementQuery();
   const licenseAgreement = await lq.mostRecent(config);
-  UserQuery.applyHyphenApiBase(event, config);
   // Check if the user is allowed to access the requested path
   if ((roleFor(path) ?? UserRoles.UNRESTRICTED) > session.user.role) {
     throw redirect(303, `${routing.ERRORS[403]}?for=${path}`);
   }
 
-  const dProfile = new DeviceProfile();
   let profiles: IDeviceProfile[] = [];
   try {
-    profiles = await dProfile.find().sort({ name: "ASC" }).fetch();
+    const sort = encodeURIComponent('{"name":"ASC"}');
+    profiles = (await readApi(event, `deviceprofiles/?sort=${sort}`)) ?? [];
   } catch (error) {
     console.error("Error loading device profiles:", error);
   }

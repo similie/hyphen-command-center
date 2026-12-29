@@ -12,6 +12,8 @@ make a backup of the database and run `npm run migrate`, see "Update an existing
 * `SIBLING_API_URL` has to be set. Pages call the API through Command Center
 * `JWT_CLIENT_SECRET` has to be set, with the same value as in the API
 * A new install starts with a setup page. Its code is in the log of the server
+* A link to choose a password that was sent before the update doesn't work any more. Ask for a new one
+* The image has exactly the packages of `pnpm-lock.yaml`
 
 ### Features
 

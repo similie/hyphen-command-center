@@ -1,4 +1,5 @@
-import { DeviceModel, isUUID, type UUID } from "$lib";
+import { isUUID, type IDevice } from "$lib";
+import { readApi } from "$lib/server";
 import { UserQuery } from "$lib/server/db/query";
 import { error, redirect } from "@sveltejs/kit";
 
@@ -11,21 +12,9 @@ export async function load(event) {
   if (!isUUID(uid)) {
     throw error(404, "Device not found");
   }
-  const config = await event.locals.config();
-  if (config) {
-    UserQuery.applyHyphenApiBase(event, config);
-  }
-  const api = new DeviceModel();
-  const device = await api
-    .find({ id: uid as UUID })
-    .fetchOne()
-    .catch((e: Error) => {
-      // This is all the connector tells about an answer of 404.
-      if (/not found/i.test(e.message)) return null;
-      throw e;
-    });
+  const device: IDevice | null = await readApi(event, `devices/${uid}`);
   if (!device) {
     throw error(404, "Device not found");
   }
-  return { device: await api.toJson(device) };
+  return { device };
 }

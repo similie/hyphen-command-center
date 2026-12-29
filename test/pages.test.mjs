@@ -21,6 +21,9 @@ test("a missing device is not found, a broken API is an error", async () => {
   try {
     assert.equal((await get(NOWHERE, { as: user })).status, 404);
     assert.equal((await get("/devices/not-an-id", { as: user })).status, 404);
+    // This is how the API says it.
+    answer = (res) => res.writeHead(204).end();
+    assert.equal((await get(NOWHERE, { as: user })).status, 404);
     answer = (res) => res.writeHead(500, "Internal Server Error").end("{}");
     assert.equal((await get(NOWHERE, { as: user })).status, 500);
   } finally {

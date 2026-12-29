@@ -1,7 +1,7 @@
 import { beforeEach, test } from "node:test";
 import assert from "node:assert/strict";
 import { randomBytes, randomUUID } from "node:crypto";
-import { PASSWORD, ROLE, createUser, get, mailTo, patch, post, redis, setConfig, sql, tokenFor } from "./support/app.mjs";
+import { createUser, get, hashOf, linkTo, mailTo, PASSWORD, patch, post, redis, ROLE, setConfig, sql, tokenFor } from "./support/app.mjs";
 import { otpValueGen } from "../src/lib/utils/security.ts";
 
 const STEP = "s-sign-in-step";
@@ -87,13 +87,13 @@ test("only a browser that really passed the code skips it", async () => {
     return res.cookies.e_ses_val === undefined;
   };
   await post("/api/v1/users/account/password/reset", { identifier: user.email });
-  const [{ token: reset }] = await sql`select token from verification_token where user_id = ${user.uid} and context = 'password'`;
+  const reset = await linkTo(user.email, "forgot-password", { count: 2 });
   for (const value of ["true", "1", randomBytes(16).toString("hex"), (await withCode(other)).cookies[TRUSTED], reset]) assert.ok(await asked(value), value);
 
   const res = await signIn(user, { cookies: { [TRUSTED]: trusted } });
   assert.deepEqual(await works(user, res.cookies.e_ses_val), [200, 200]);
   const renewed = res.cookies[TRUSTED];
-  await sql`update verification_token set created_at = now() - interval '8 days' where token = ${renewed}`;
+  await sql`update verification_token set created_at = now() - interval '8 days' where token = ${hashOf(renewed)}`;
   assert.ok(await asked(renewed), "a week has passed");
 
   const again = await createUser();

@@ -1,5 +1,6 @@
 // The browser reaches the API through Command Center, which adds the session.
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { createServer, request as rawRequest } from "node:http";
 import { after, before, beforeEach, test } from "node:test";
 import jwt from "jsonwebtoken";
@@ -213,4 +214,39 @@ test("it says so when the API can't be reached", async () => {
   } finally {
     api = await pretendApi((...a) => answer(...a));
   }
+});
+
+test("each page asks the API as the person who opened it, also when many do at once", async () => {
+  answer = async (req, res) => {
+    await new Promise((resolve) => setTimeout(resolve, 5 + Math.random() * 60));
+    const id = decodeURIComponent(req.url).match(/\/devices\/([\w-]{36})/)?.[1];
+    res.setHeader("content-type", "application/json").end(JSON.stringify(id ? { id, name: "River", identity: id } : []));
+  };
+  const people = await Promise.all(Array.from({ length: 12 }, async () => ({ token: tokenFor(await createUser()), device: randomUUID() })));
+  const pages = await Promise.all(people.map(({ token, device }) => get(`/devices/${device}/__data.json`, { as: token })));
+  for (const [i, page] of pages.entries()) assert.ok(page.text.includes(people[i].device), page.text.slice(0, 200));
+  for (const { token, device } of people) {
+    const asked = api.calls.filter((call) => call.url.includes(device));
+    assert.deepEqual(asked.map((call) => call.headers.authentication), [`Bearer ${token}`]);
+    assert.equal(api.calls.filter((call) => call.url.includes("deviceprofiles") && call.headers.authentication === `Bearer ${token}`).length, 1, "the profiles too");
+  }
+});
+
+test("the address a device downloads from is the one in the settings, whatever the page says", async () => {
+  await setConfig({ application_api: "https://devices.example.test/api/v2/" });
+  const as = await createUser({ role: ROLE.MANAGER });
+  const order = { deviceId: "station-1", buildId: randomUUID() };
+  for (const body of [order, { ...order, host: "https://evil.test/api/v2/" }, { ...order, host: { a: 1 } }]) {
+    api.calls.length = 0;
+    assert.equal((await post("/api/v2/devices/ota", body, { as })).status, 200);
+    assert.deepEqual(JSON.parse(api.calls[0].body), { ...order, host: "https://devices.example.test/api/v2/" });
+  }
+  for (const path of ["devices/ota/", "devices//ota", "Devices/OTA", "devices/%6Fta", "devices/x/../ota", "devices/ota?x=1"]) {
+    api.calls.length = 0;
+    await post(`/api/v2/${path}`, { ...order, host: "https://evil.test/" }, { as });
+    for (const call of api.calls) assert.doesNotMatch(call.body, /evil/, path);
+  }
+  api.calls.length = 0;
+  assert.equal((await post("/api/v2/devices/ota", "text", { as })).status, 400);
+  assert.equal(api.calls.length, 0);
 });

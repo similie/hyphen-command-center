@@ -5,7 +5,6 @@
     clock,
     DeviceModel,
     LocalSocket,
-    siteConfig,
     t,
     type IDevice,
     type IDeviceProfile,
@@ -111,7 +110,7 @@
       listening = topic;
       LocalSocket.instance.listen(topic, hear);
       step = "sending";
-      await api.updateOverTheAir(device.identity, build, $siteConfig.applicationApi);
+      await api.updateOverTheAir(device.identity, build);
     } catch (error) {
       console.error("Error updating a device over the air:", error);
       fail(whyNot(error, t("The update could not start. Try again in a moment.")));

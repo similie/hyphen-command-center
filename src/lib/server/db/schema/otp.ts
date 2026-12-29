@@ -8,7 +8,6 @@ import {
 
 import { UserTable } from "./user";
 import { otpValueGen } from "$lib/utils/security";
-import { generateUniqueId } from "$lib/utils/tools";
 import { VerificationContext } from "$lib/types";
 
 /**
@@ -17,10 +16,8 @@ import { VerificationContext } from "$lib/types";
  */
 export const VerificationTokenTable = pgTable("verification_token", {
   uid: uuid("uid").notNull().defaultRandom().primaryKey(),
-  token: varchar("token")
-    .notNull()
-    .unique()
-    .$defaultFn(() => generateUniqueId()),
+  /** The hash of what the person has. */
+  token: varchar("token").notNull().unique(),
   userId: uuid("user_id")
     .notNull()
     .references(() => UserTable.uid),

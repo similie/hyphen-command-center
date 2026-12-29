@@ -29,18 +29,13 @@ export const POST: RequestHandler = async (event) => {
       return SendJson({ ok: true });
     }
 
-    const activeSession = await uq.hasActivePasswordSession(user);
-    if (activeSession) {
-      return SendJson({
-        ok: false,
-        message: "Password change session already active",
-      });
-    }
     const config = await event.locals.config();
-    if (!config) {
-      return SendJson({ ok: true });
+    if (config && !(await uq.hasActivePasswordSession(user))) {
+      // Not waiting for the email, because that time tells there is an account.
+      uq.sendPasswordLink(user, config, siteUrl(event, config)).catch((e) =>
+        console.error("Password link not sent", e.message),
+      );
     }
-    await uq.sendPasswordLink(user, config, siteUrl(event, config));
     return SendJson({ ok: true });
   } catch (e) {
     console.error("Error finding user", e);

@@ -58,6 +58,11 @@ export const load = async (event) => {
       template: { templateName: "verify", data: { config, href } },
     },
     {
+      name: "Account exists",
+      when: "After creating an account with an address that has one",
+      template: { templateName: "exists", data: { config, href } },
+    },
+    {
       name: "Sign-in code",
       when: "At each new sign-in",
       template: {

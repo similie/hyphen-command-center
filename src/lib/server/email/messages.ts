@@ -106,6 +106,20 @@ export const MESSAGES = {
     note: t("If you didn't ask for this, ignore it and nothing happens."),
   }),
 
+  /** The page doesn't say it, so only the owner of the address knows. */
+  exists: ({ href }: Link): Message => ({
+    subject: t("You have an account already"),
+    heading: t("You have an account already"),
+    lines: [
+      t("Someone asked for a new account with this address."),
+      t(
+        "Sign in with the one you have, or choose a new password there if you forgot it.",
+      ),
+    ],
+    button: { label: t("Sign in"), href },
+    note: t("If you didn't ask for this, ignore it and nothing happens."),
+  }),
+
   otp: ({
     passcode,
     expire,

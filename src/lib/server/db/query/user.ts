@@ -37,14 +37,13 @@ import type { SerializeOptions } from "cookie";
 import { validate } from "uuid";
 import {
   AUTHENTICATION_TOKEN_COOKIE,
-  EllipsiesConnector,
   emailRegex,
 } from "$lib";
 import { error, type RequestEvent } from "@sveltejs/kit";
 import { SystemEmail } from "$lib/server/email";
-import { apiUrl } from "$lib/server/utils/api";
 import { personFields } from "$lib/server/utils/person-fields";
 import { secureCookies } from "$lib/server/settings";
+import { hashOf } from "$lib/server/utils/security";
 import { countTry, uncountTry } from "$lib/server/utils/tries";
 import { OtpQuery, VerificationTokenQuery } from "$lib/server/db/query";
 import {
@@ -111,6 +110,26 @@ export class RegistrationQuery extends ModelQuery<Registration> {
       this.verifyPath +
       `/${register.uid}`;
     return href;
+  }
+
+  /** Only the owner of an address hears that it has an account. */
+  public async tellAccountExists(
+    email: string,
+    config: SiteConfig,
+    url: string,
+  ) {
+    const key = `account-exists:${email.toLowerCase()}`;
+    if (await RedisCache.get(key)) {
+      return true;
+    }
+    const sent = await SystemEmail.send(email, {
+      templateName: "exists",
+      data: { config, href: `${url.replace(/\/$/, "")}/signin` },
+    });
+    if (sent) {
+      await RedisCache.set(key, true, this.readyInterval * 60);
+    }
+    return !!sent;
   }
 
   public async alreadyRegistered(email: string) {
@@ -597,15 +616,6 @@ export class UserQuery extends ModelQuery<UserModel> {
     return this.sendPasswordLink(person, config, url);
   }
 
-  public static applyHyphenApiBase(event: RequestEvent, config: SiteConfig) {
-    const { cookies } = event;
-    const sessionToken = cookies.get(UserQuery.SESSION_COOKIE);
-    if (!sessionToken) {
-      return;
-    }
-    EllipsiesConnector.start(apiUrl(config)).cookieValue = sessionToken;
-  }
-
   /** Whether this browser passed the code step for this person lately. */
   public static async isTrustedBrowser(event: RequestEvent, uid: UUID) {
     const token = event.cookies.get(UserQuery.TRUSTED_BROWSER);
@@ -614,7 +624,7 @@ export class UserQuery extends ModelQuery<UserModel> {
     }
     const vt = new VerificationTokenQuery();
     const found = await vt.count({
-      token,
+      token: hashOf(token),
       userId: uid,
       valid: true,
       context: VerificationContext.AUTHENTICATION,
@@ -662,7 +672,7 @@ export class UserQuery extends ModelQuery<UserModel> {
 
   public static invalidateBrowserToken(token: string) {
     const vt = new VerificationTokenQuery();
-    return vt.update({ valid: false }, { token });
+    return vt.update({ valid: false }, { token: hashOf(token) });
   }
 
   public static async buildUserToken(
@@ -984,7 +994,7 @@ export class UserQuery extends ModelQuery<UserModel> {
     const vt = new VerificationTokenQuery();
     const [link] = await vt.update(
       { valid: false },
-      { token, valid: true, context: VerificationContext.NOT_ME },
+      { token: hashOf(token), valid: true, context: VerificationContext.NOT_ME },
     );
     const user =
       link &&
@@ -1006,7 +1016,7 @@ export class UserQuery extends ModelQuery<UserModel> {
   /** A "wasn't me" link that still works, without using it. */
   public static async findNotMeLink(token: string) {
     const link = await new VerificationTokenQuery().findOne({
-      token,
+      token: hashOf(token),
       valid: true,
       context: VerificationContext.NOT_ME,
     });
@@ -1018,7 +1028,7 @@ export class UserQuery extends ModelQuery<UserModel> {
   /** A link to choose a password that still works, without using it. */
   public static async findPasswordLink(token: string) {
     const link = await new VerificationTokenQuery().findOne({
-      token,
+      token: hashOf(token),
       valid: true,
       context: Object.keys(PASSWORD_LINK_MINUTES),
     });
@@ -1044,7 +1054,11 @@ export class UserQuery extends ModelQuery<UserModel> {
     const vt = new VerificationTokenQuery();
     const [link] = await vt.update(
       { valid: false },
-      { token, valid: true, context: Object.keys(PASSWORD_LINK_MINUTES) },
+      {
+        token: hashOf(token),
+        valid: true,
+        context: Object.keys(PASSWORD_LINK_MINUTES),
+      },
     );
     if (!link) {
       return null;

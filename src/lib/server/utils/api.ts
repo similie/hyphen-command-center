@@ -1,5 +1,7 @@
 import { PUBLIC_API_URL } from "$env/static/public";
+import { AUTHENTICATION_TOKEN_COOKIE } from "$lib/api/base";
 import type { SiteConfig } from "$lib/types";
+import type { RequestEvent } from "@sveltejs/kit";
 
 /** Where this server reaches the API. It always ends with a slash. */
 export const apiUrl = (config: SiteConfig | null) => {
@@ -9,6 +11,51 @@ export const apiUrl = (config: SiteConfig | null) => {
     PUBLIC_API_URL ||
     "http://localhost:1612/api/v2/";
   return url.endsWith("/") ? url : `${url}/`;
+};
+
+const PREFIX = "/api/v2/";
+
+/** Reads something from the API as the person of this request, for a page. */
+export const readApi = async (event: RequestEvent, path: string) => {
+  const answer = await callApi(new Request(event.url), {
+    base: apiUrl(await event.locals.config()),
+    path,
+    session: event.cookies.get(AUTHENTICATION_TOKEN_COOKIE) ?? "",
+  });
+  if ([204, 404].includes(answer.status)) return null;
+  if (!answer.ok) throw new Error(`The API answered ${answer.status}`);
+  return answer.json();
+};
+
+/** One address can be written in several ways, such as in capitals. */
+const isUpdate = (path: string) => {
+  try {
+    return /^\/*devices\/+ota\/*$/i.test(decodeURIComponent(path));
+  } catch {
+    return false;
+  }
+};
+
+/** Passes a call from a page on. Only the server knows some of what it says. */
+export const passToApi = async (event: RequestEvent) => {
+  const config = await event.locals.config();
+  const { pathname, search } = event.url;
+  const path = pathname.slice(PREFIX.length);
+  let { request } = event;
+  if (request.method === "POST" && isUpdate(path)) {
+    const order = await request.json().catch(() => null);
+    if (!order || typeof order !== "object" || Array.isArray(order)) {
+      return Response.json({ message: "Choose a device" }, { status: 400 });
+    }
+    // Where the device downloads from, with a key. Never what a page says.
+    const body = JSON.stringify({ ...order, host: config?.applicationApi });
+    request = new Request(request, { body });
+  }
+  return callApi(request, {
+    base: apiUrl(config),
+    path: path + search,
+    session: event.cookies.get(AUTHENTICATION_TOKEN_COOKIE) ?? "",
+  });
 };
 
 const ANSWER_HEADERS = ["content-type", "content-disposition", "cache-control"];

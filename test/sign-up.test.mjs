@@ -111,13 +111,21 @@ test("asking again never hands out the registration, it sends the email again", 
   assert.equal((await mailTo(reg.email)).length, 1);
 
   const soon = await start({ name: "Somebody else", email: reg.email });
-  assert.equal(soon.status, 403);
-  assert.equal((await mailTo(reg.email)).length, 1);
+  assert.deepEqual([soon.status, soon.json], [200, { ok: true }]);
+  assert.equal((await mailTo(reg.email, { count: 2, wait: 500 })).length, 1, "not more than one an hour");
 });
 
-test("an address that already has an account can't be registered again", async () => {
+test("only the owner of an address hears that it has an account already", async () => {
   await setConfig({ public_site: true });
   const user = await createUser();
-  assert.equal((await start({ name: "A", email: user.email })).status, 403);
+  const fresh = await start({ name: "A", email: newEmail() });
+  for (let i = 0; i < 2; i++) {
+    const known = await start({ name: "A", email: user.email });
+    assert.deepEqual([known.status, known.text], [fresh.status, fresh.text]);
+  }
+  const mails = await mailTo(user.email, { count: 2, wait: 500 });
+  assert.deepEqual(mails.map((m) => m.subject), ["You have an account already"]);
+  assert.match(mails[0].body, /\/signin/);
+  assert.equal((await sql`select 1 from registration where email = ${user.email}`).length, 0);
   for (const email of [["a@example.test"], { like: "@" }, "nope"]) assert.equal((await start({ name: "A", email })).status, 403);
 });
