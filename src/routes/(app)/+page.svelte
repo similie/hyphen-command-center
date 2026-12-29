@@ -239,12 +239,19 @@
       max-height: calc(100% - 166px);
       overflow-y: auto;
       border-radius: 12px;
+      scrollbar-width: thin;
+      scrollbar-color: var(--color-border-strong) transparent;
     }
     .side {
       right: 20px;
       width: 312px;
       /* The zoom buttons are below it. */
       max-height: calc(100% - 311px);
+    }
+    @media (max-height: 1000px) {
+      .side {
+        max-height: calc(100% - 224px);
+      }
     }
     .health {
       left: 20px;

@@ -134,7 +134,6 @@
     <button
       type="button"
       aria-label={$_t("Zoom in")}
-      class="rounded-t-lg"
       onclick={() => map?.zoomBy(1)}>+</button
     >
     <button
@@ -145,7 +144,7 @@
     <button
       type="button"
       title={$_t("Show everything here")}
-      class="rounded-b-lg text-[13px]!"
+      class="text-[13px]!"
       onclick={() => fit()}>{$_t("Fit")}</button
     >
   </div>
@@ -167,6 +166,12 @@
     background: var(--color-raised);
     font-size: 18px;
   }
+  .zoom button:first-child {
+    border-radius: 8px 8px 0 0;
+  }
+  .zoom button:last-child {
+    border-radius: 0 0 8px 8px;
+  }
   .zoom button:hover {
     border-color: var(--color-border-strong);
     z-index: 1;
@@ -178,6 +183,21 @@
     .zoom {
       right: 20px;
       bottom: 146px;
+    }
+  }
+  /* Side by side, so the panel above them keeps its height. */
+  @media (min-width: 1280px) and (max-height: 1000px) {
+    .zoom {
+      grid-auto-flow: column;
+    }
+    .zoom button {
+      margin: 0 0 0 -1px;
+    }
+    .zoom button:first-child {
+      border-radius: 8px 0 0 8px;
+    }
+    .zoom button:last-child {
+      border-radius: 0 8px 8px 0;
     }
   }
   .map {
