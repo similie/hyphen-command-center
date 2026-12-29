@@ -53,11 +53,21 @@ export const offsetIn = (timeZone: string, at: number) =>
 /** Where a device is: the zone of its site, or else its own clock. */
 export const zoneOf = (site?: string, hours?: number | null) => {
   if (site) return site;
-  // These names count the other way round, and only know whole hours.
   if (hours === 0) return "UTC";
-  if (hours && Number.isInteger(hours) && hours >= -12 && hours <= 14)
+  if (!hours || hours < -12 || hours > 14) return ownTimeZone();
+  // These names count the other way round, and only know whole hours.
+  if (Number.isInteger(hours))
     return `Etc/GMT${hours > 0 ? "-" : "+"}${Math.abs(hours)}`;
-  return ownTimeZone();
+  const minutes = Math.round(Math.abs(hours) * 60);
+  const two = (part: number) => String(Math.trunc(part)).padStart(2, "0");
+  const zone = `${hours > 0 ? "+" : "-"}${two(minutes / 60)}:${two(minutes % 60)}`;
+  try {
+    new Intl.DateTimeFormat("en", { timeZone: zone });
+    return zone;
+  } catch {
+    // An older browser only knows places.
+    return ownTimeZone();
+  }
 };
 
 /** "3 minutes ago" */

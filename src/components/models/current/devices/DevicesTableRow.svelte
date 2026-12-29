@@ -1,9 +1,10 @@
 <script lang="ts">
   import { Toast } from "$components/toasts";
   import { Button } from "$components/ui";
-  import DateFormat from "$components/content/DateFormat.svelte";
   import DestroyModelModal from "$components/models/destroy/DestroyModelModal.svelte";
   import { _t, clock, DeviceModel, type IDevice, type IDeviceProblem } from "$lib";
+  import { ago } from "$lib/time-zones";
+  import { locale } from "svelte-i18n";
   import DeviceStatus from "./DeviceStatus.svelte";
 
   let {
@@ -49,9 +50,9 @@
   </td>
   <td data-label={$_t("Last heard")}>
     {#if device.lastTouched}
-      {#key $clock}
-        <DateFormat stamp={device.lastTouched} format="relative" />
-      {/key}
+      <time datetime={new Date(device.lastTouched).toISOString()}
+        >{ago(device.lastTouched, $clock, $locale ?? undefined)}</time
+      >
     {:else}
       <span class="text-muted">{$_t("Never")}</span>
     {/if}

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { choicesFrom, formatNumber, mainReading, parametersIn, pickedFirst, plainName, readNoReading, readingsOf, typedNoReading, valuesIn, withUnit, withoutMeaning } from "../src/lib/highlights.ts";
 import { distance, middle, neighbours } from "../src/lib/places.ts";
-import { offsetIn, timeIn, timeZones } from "../src/lib/time-zones.ts";
+import { offsetIn, timeIn, timeZones, zoneFor } from "../src/lib/time-zones.ts";
 
 let count = 0;
 const highlight = (name, sources, rest = {}) => ({ id: name, name, unit: "", decimals: 1, show: "line", position: count++, sources, ...rest });
@@ -158,4 +158,15 @@ test("the reading somebody picked comes first, the others keep their order", () 
   assert.equal(ids("c"), "cab");
   assert.equal(ids(undefined), "abc");
   assert.equal(ids("gone"), "abc");
+});
+
+test("the same moment in Bali, Paris and Oklahoma, in winter and in summer", () => {
+  const winter = Date.UTC(2027, 0, 15, 23, 30);
+  const summer = Date.UTC(2027, 6, 15, 23, 30);
+  const seen = (zone) => [winter, summer].map((at) => `${timeIn(zone, at, "en")} ${offsetIn(zone, at)}`);
+  assert.deepEqual(seen("Asia/Makassar"), ["07:30 GMT+8", "07:30 GMT+8"]);
+  assert.deepEqual(seen("Europe/Paris"), ["00:30 GMT+1", "01:30 GMT+2"]);
+  assert.deepEqual(seen("America/Chicago"), ["17:30 GMT-6", "18:30 GMT-5"]);
+  assert.equal(zoneFor("America/Chicago", "utc"), "UTC");
+  assert.equal(zoneFor("America/Chicago", null), "America/Chicago", "at the site, unless somebody chose otherwise");
 });

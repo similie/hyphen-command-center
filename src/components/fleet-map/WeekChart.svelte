@@ -52,7 +52,7 @@
 {#if now.length}
   <div class="flex items-center justify-between border-y border-hairline px-3.5 py-2">
     <h2 class="text-sm! font-medium! tracking-normal!">
-      {$_t("Messages per day")}
+      {$_t("Messages per day, UTC")}
     </h2>
     <span class="text-[13px]/5"
       >{$_t("{count} today", {
@@ -67,7 +67,7 @@
         class="block min-w-0 flex-1"
         role="img"
         aria-label={$_t(
-          "Messages for each day of this week and the three weeks before it. {count} so far today.",
+          "Messages for each day of this week and the three weeks before it, in UTC. {count} so far today.",
           { values: { count: count(now.at(-1)!.stream_count) } },
         )}
       >

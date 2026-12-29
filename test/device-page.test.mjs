@@ -117,7 +117,9 @@ test("times are those of the place, or of the clock of the device", () => {
   assert.equal(offsetIn(zoneOf(undefined, 8), NOW), "GMT+8");
   assert.equal(offsetIn(zoneOf(undefined, -5), NOW), "GMT-5");
   assert.equal(zoneOf(undefined, 0), "UTC");
-  assert.ok(zoneOf(undefined, 5.5) && zoneOf(undefined, null), "the browser's own");
+  assert.equal(offsetIn(zoneOf(undefined, 5.75), NOW), "GMT+5:45");
+  assert.equal(offsetIn(zoneOf(undefined, -3.5), NOW), "GMT-3:30");
+  assert.ok(zoneOf(undefined, null), "the browser's own");
   assert.deepEqual([uptime("1203:14:05", "en"), uptime("05:14:05", "en"), uptime("00:02:05", "en"), uptime("3d", "en")], ["50 days", "5 hours", "2 minutes", "3d"]);
 });
 
