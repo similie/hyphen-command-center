@@ -54,7 +54,7 @@ export const trialState = (
   const all = visits.flatMap(({ problems }) => problems);
   const problem = all.find(({ warning }) => !warning);
   if (problem) return { words: problemWords(problem), tone: "bad" };
-  if (visits.some(({ asks, went }) => asks && !went?.length))
+  if (visits.some(({ asks, answer, went }) => (asks && !went?.length) || answer?.from === "nobody"))
     return { words: t("Needs an answer to go on"), tone: "warn" };
   if (all.length) return { words: problemWords(all[0]), tone: "warn" };
   const { count } = steps[id];

@@ -1,4 +1,5 @@
 import type {
+  FlowAnswer,
   FlowDocument,
   FlowProblem,
   FlowStep,
@@ -18,10 +19,10 @@ export type Around = {
   connections: IConnection[];
   services: Service[];
   highlights: IHighlight[];
-  /** Where messages can come from. */
+  /** Where messages of devices can come from. */
   places: Record<PlaceKind, { id?: unknown; name: string }[]>;
 };
-export type PlaceKind = Exclude<FlowDocument["start"]["from"]["kind"], "everything">;
+export type PlaceKind = Exclude<FlowDocument["start"]["from"]["kind"], "everything" | "connection">;
 const rows = (value: unknown): Settings[] =>
   Array.isArray(value) ? value.filter((one) => one && typeof one === "object") : [];
 
@@ -71,18 +72,22 @@ export const testWords = (test: Settings | undefined, around: Around) => {
 /** Where the messages of a flow come from, and which ones. */
 export const startWords = (
   { start: { from, topics } }: FlowDocument,
-  { places }: Pick<Around, "places">,
+  { places, connections }: Pick<Around, "places" | "connections">,
 ) => {
   const words = () => {
     if (from.kind === "everything") return t("All devices");
     if (!from.id) return "";
+    if (from.kind === "connection") {
+      const name = connections.find(({ id }) => id === from.id)?.name;
+      return name ? t("What {name} answers", { values: { name } }) : t("A connection that was deleted");
+    }
     const name = places[from.kind].find(({ id }) => id === from.id)?.name;
     if (from.kind !== "profile") return scopeWords({ on: from.kind, name });
     return name
       ? t("Devices of {name}", { values: { name } })
       : t("A profile that was deleted");
   };
-  const which = topics.length > 1
+  const which = from.kind === "connection" ? "" : topics.length > 1
     ? t("{count} topics", { values: { count: topics.length } })
     : (topics[0] ?? t("every reading"));
   return [words(), which].filter(Boolean).join(" · ");
@@ -143,7 +148,7 @@ export const summaryOf = ({ kind, settings: all }: FlowStep, around: Around): st
 };
 /** The name of a way out, or nothing for the usual one. */
 export const outWords = (step: FlowStep | undefined, out: string) => {
-  if (!out) return step?.kind === "ask" ? t("Answer") : "";
+  if (!out) return step?.kind === "ask" || step?.kind === "send" ? t("Answer") : "";
   if (step?.kind === "condition") return out === "yes" ? t("Yes") : t("No");
   if (step?.kind === "ask") return t("No answer");
   if (out === "other") return t("Otherwise");
@@ -153,8 +158,33 @@ export const outWords = (step: FlowStep | undefined, out: string) => {
 };
 export const nameOf = (drawing: FlowDocument, id: string) => {
   const step = drawing.steps.find((one) => one.id === id);
-  return id === START || !step ? t("Device message") : titleOf(step);
+  if (step && id !== START) return titleOf(step);
+  return drawing.start.from.kind === "connection" ? t("Answer") : t("Device message");
 };
+
+// ---------- what another system said
+export const readAnswer = ({ text = "" }: Pick<FlowAnswer, "text">): unknown => {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return text;
+  }
+};
+/** One line about an answer. An empty list often means that nothing was done. */
+export const answerWords = (one: Pick<FlowAnswer, "text" | "reason">) => {
+  if (one.reason) return one.reason;
+  const answer = readAnswer(one);
+  if (Array.isArray(answer) && !answer.length) return t("An empty list");
+  if (answer === "" || answer === null) return t("Nothing in it");
+  return typeof answer === "string" ? answer : JSON.stringify(answer);
+};
+/** "340 ms", or "5.2 s". */
+export const tookWords = (ms: number, locale?: string) =>
+  new Intl.NumberFormat(locale, {
+    style: "unit",
+    unit: ms < 1000 ? "millisecond" : "second",
+    maximumFractionDigits: ms < 1000 ? 0 : 1,
+  }).format(ms < 1000 ? ms : ms / 1000);
 
 /** By the codes of the API: src/services/flows/problem.ts */
 const PROBLEMS: Record<string, string> = {
@@ -175,6 +205,7 @@ const PROBLEMS: Record<string, string> = {
   not_always_there: "\"{reference}\" is only known when the message came through the step that finds it",
   no_highlight: "The highlight that this step uses is gone. Choose another.",
   no_connection: "Choose a connection",
+  goes_round: "What it answers comes back into this flow, so this would never end",
   no_action: "Choose what to do with this connection",
   same_name: "Several fields become \"{name}\". The last one in the message wins, and the others are lost.",
   shared_name: "Several fields can become \"{name}\". When a message has more than one of them, only the last one is kept.",

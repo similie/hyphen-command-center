@@ -127,7 +127,13 @@
     {@render head(
       nameOf(studio.shown, id),
       step?.kind ?? "start",
-      $_t(step ? KINDS[step.kind].about : "Every flow starts with one"),
+      $_t(
+        step
+          ? KINDS[step.kind].about
+          : studio.shown.start.from.kind === "connection"
+            ? "This flow starts with one"
+            : "Every flow starts with one",
+      ),
     )}
     {#if studio.mode !== "draw"}
       <Tabs

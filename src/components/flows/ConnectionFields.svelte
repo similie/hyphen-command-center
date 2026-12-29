@@ -4,6 +4,7 @@
   import type { Connecting } from "$lib/flows/connecting.svelte";
   import { SIGN_IN_WORDS } from "$lib/flows/services";
   import { bodyFrom, bodyText } from "$lib/flows/values";
+  import { untrack } from "svelte";
   import Remove from "./Remove.svelte";
   /** What a service asks for: its settings, and how Hyphen signs in there. */
   let { draft }: { draft: Connecting } = $props();
@@ -12,9 +13,11 @@
     const words = $_t(title ?? key);
     return optional ? $_t("{name} (optional)", { values: { name: words } }) : words;
   };
+  /** Most people never change it, so it doesn't stand in the way. */
+  const isUsual = ({ kind, default: usual }: ServiceField) => kind === "address" && !!usual;
 </script>
 
-{#each service.fields ?? [] as field (field.key)}
+{#snippet asked(field: ServiceField)}
   {#if field.kind === "yes-no"}
     <Switch
       label={title(field)}
@@ -76,6 +79,10 @@
       {/snippet}
     </Field>
   {/if}
+{/snippet}
+
+{#each (service.fields ?? []).filter((field) => !isUsual(field)) as field (field.key)}
+  {@render asked(field)}
 {/each}
 
 {#if draft.signIns.length > 1}
@@ -169,3 +176,15 @@
     </div>
   </div>
 {/if}
+
+{#each (service.fields ?? []).filter(isUsual) as field (field.key)}
+  <details
+    class="min-w-0"
+    open={(untrack(() => draft.values[field.key]) ?? field.default) !== field.default}
+  >
+    <summary class="min-h-6 cursor-pointer text-[13px]/6 text-muted"
+      >{$_t("Another address, for one that you run yourself")}</summary
+    >
+    <div class="pt-3">{@render asked(field)}</div>
+  </details>
+{/each}

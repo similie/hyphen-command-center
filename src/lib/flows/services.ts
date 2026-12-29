@@ -36,10 +36,13 @@ export const actionsFor = (service: Service | undefined, use: Use): ServiceActio
 export const serviceOf = (services: Service[], connection?: Pick<IConnection, "service">) =>
   services.find(({ name }) => name === connection?.service);
 
+/** Whether the other side says anything. The message broker only takes a message. */
+export const answersOn = (action?: ServiceAction) => !!action && !action.publish;
+
 /** The host that a connection goes to, for people. */
 export const hostOf = (service: Service | undefined, { values }: Pick<IConnection, "values">) => {
   const field = service?.fields?.find(({ kind }) => kind === "address");
-  if (field) return String(values[field.key] ?? "");
+  if (field) return String(values[field.key] ?? field.default ?? "");
   const fixed = service?.actions.find(({ request }) => request)?.request?.url;
   return fixed ? (/^https?:\/\/[^/{]+/.exec(fixed)?.[0] ?? "") : "";
 };

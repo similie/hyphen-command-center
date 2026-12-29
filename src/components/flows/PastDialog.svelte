@@ -3,6 +3,7 @@
   import { Button, Choices, Dialog, Field, Message } from "$components/ui";
   import { _t, FlowModel, preferences, t, type PastPeriod } from "$lib";
   import { whyNot } from "$lib/editing.svelte";
+  import { firstSends } from "$lib/flows/drawing";
   import { messageWords } from "$lib/flows/states";
   import { useStudio } from "$lib/flows/studio.svelte";
   import { nameOf, summaryOf } from "$lib/flows/words";
@@ -12,7 +13,8 @@
   const studio = useStudio();
   const api = new FlowModel();
   const id = $derived(studio.flow.id as string);
-  const sends = $derived(studio.shown.steps.filter(({ kind }) => kind === "send"));
+  /** The steps behind these get their answers. */
+  const sends = $derived(firstSends(studio.shown));
 
   // The field only knows a day and a time. They are the person's own, or UTC.
   const utc = $derived(zoneFor(undefined, $preferences.times) === "UTC");

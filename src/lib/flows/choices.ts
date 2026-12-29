@@ -21,7 +21,8 @@ export const NO_FIELDS = () =>
 
 /** References: `{{ message.payload.t }}`. */
 export const valueChoices = (studio: Studio, id: string) => {
-  const { shown, samples, around } = studio;
+  const { shown, samples, answers, around } = studio;
+  const { kind: source } = shown.start.from;
   const [sample] = samples;
   const about = (path: string, label: string, detail?: unknown) => ({
     value: reference(path),
@@ -33,7 +34,7 @@ export const valueChoices = (studio: Studio, id: string) => {
       title: t("In the message"),
       choices: [
         about("message", t("The whole message")),
-        ...fieldsAt(shown, id, samples).map(({ path, value }) => ({
+        ...fieldsAt(shown, id, samples, answers).map(({ path, value }) => ({
           ...about(`message${path.startsWith("[") ? "" : "."}${path}`, path, value),
           code: true,
         })),
@@ -41,7 +42,11 @@ export const valueChoices = (studio: Studio, id: string) => {
     },
     {
       title: t("By what it means"),
-      choices: highlightChoices(around.highlights, (one) => reference(`highlight.${one}`)),
+      // They say what a device means, not another system.
+      choices:
+        source === "connection"
+          ? []
+          : highlightChoices(around.highlights, (one) => reference(`highlight.${one}`)),
     },
     {
       title: t("Found by earlier steps"),
@@ -76,7 +81,7 @@ export const valueChoices = (studio: Studio, id: string) => {
 };
 /** Places in the message, without the braces. */
 export const fieldChoices = (studio: Studio, id: string) => {
-  const choices = fieldsAt(studio.shown, id, studio.samples).map(({ path, value }) => ({
+  const choices = fieldsAt(studio.shown, id, studio.samples, studio.answers).map(({ path, value }) => ({
     value: path,
     label: path,
     detail: shorten(value),
@@ -89,7 +94,7 @@ export const newestOf = (studio: Studio, id: string, asked: string | undefined) 
   if (!asked?.startsWith("message.") && !asked?.startsWith("message[")) return undefined;
   const found = studio.samples.map((sample: Sample) => ({
     sample,
-    value: readAt({ message: contentAt(studio.shown, id, sample.content) }, asked),
+    value: readAt({ message: contentAt(studio.shown, id, sample.content, studio.answers) }, asked),
   })).find(({ value }) => value !== undefined);
   return found && { value: shorten(found.value), device: found.sample.device };
 };

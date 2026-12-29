@@ -1,7 +1,8 @@
 <script lang="ts">
-  import { Button, Field } from "$components/ui";
+  import { Button, Field, Switch } from "$components/ui";
   import { _t, type FlowStep, type IConnection } from "$lib";
-  import { actionsFor, hostOf, serviceOf } from "$lib/flows/services";
+  import { wiresFrom } from "$lib/flows/drawing";
+  import { actionsFor, answersOn, hostOf, serviceOf } from "$lib/flows/services";
   import { useStudio } from "$lib/flows/studio.svelte";
   import ActionField from "../ActionField.svelte";
   import ConnectionForm from "../ConnectionForm.svelte";
@@ -25,6 +26,10 @@
     actions.find(({ name }) => name === step.settings.action),
   );
   const values = $derived((step.settings.values ?? {}) as Record<string, unknown>);
+  /** Something goes on with the answer. */
+  const followed = $derived(
+    step.kind === "send" && answersOn(action) && wiresFrom(studio.shown, step.id).length > 0,
+  );
   let making = $state(false);
 
   const choose = (chosen: IConnection | undefined) => {
@@ -140,6 +145,16 @@
       { values: { count: action.limits?.tries ?? 5 } },
     )}
   </p>
+{/if}
+
+{#if followed}
+  <Switch
+    label={$_t("Keep a list together")}
+    hint={$_t("When the answer is a list, each item goes on by itself. Turn this on to send the list as a whole.")}
+    disabled={!studio.editable}
+    checked={step.settings.whole === true}
+    onchange={(whole) => studio.set(step.id, { whole: whole || undefined })}
+  />
 {/if}
 
 {#if making}

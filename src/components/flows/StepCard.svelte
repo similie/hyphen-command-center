@@ -104,7 +104,8 @@
     style="top:{y}px"
     aria-hidden="true"
   />
-  {#if studio.editable && !used}
+  <!-- A flow may well end where it sends. Going on with the answer is there for who looks at that step. -->
+  {#if studio.editable && !used && (step?.kind !== "send" || studio.one === id)}
     <span
       class="absolute flex -translate-y-1/2 items-center"
       style="left:{CARD.width + 8}px;top:{y}px"
@@ -113,7 +114,7 @@
       <button
         type="button"
         class="nodrag nopan grid {outs.length > 1 ? 'size-[26px]' : 'size-8'} place-items-center rounded-full border border-border-strong bg-raised text-ink hover:border-ink hover:bg-tint"
-        title={$_t("Add a step")}
+        title={step?.kind === "send" ? $_t("Go on with the answer") : $_t("Add a step")}
         aria-label={out
           ? $_t("Add a step after {name}, {way}", {
               values: { name, way: outWords(step, out) },

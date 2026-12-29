@@ -3,7 +3,7 @@ import "./support/lib.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 const { cameTo, liveState, trialState, wentAlong } = await import("../src/lib/flows/states.ts");
-const { problemWords } = await import("../src/lib/flows/words.ts");
+const { answerWords, nameOf, problemWords, startWords, tookWords } = await import("../src/lib/flows/words.ts");
 
 const drawing = {
   format: 1,
@@ -38,6 +38,8 @@ test("in a trial, a card says what its step made of the message", () => {
   assert.deepEqual(tried("wait", { waits: { kind: "wait", seconds: 300 }, went: [item] }), ["Would wait for 5 minutes", "good"]);
   assert.deepEqual(tried("send", { sends: { kind: "request" } }), ["Would be sent", "good"]);
   assert.deepEqual(tried("send", { sends: {} }, { sends: {} }), ["Would be sent · 2 messages", "good"]);
+  assert.deepEqual(tried("send", { sends: {}, answer: { from: "nobody" } }), ["Needs an answer to go on", "warn"]);
+  assert.deepEqual(tried("send", { sends: {}, went: [item], answer: { from: "last" } }), ["Would be sent", "good"]);
 });
 
 test("a problem is said before anything else, and a warning before what went well", () => {
@@ -64,4 +66,18 @@ test("live, a card says what needs somebody first", () => {
   assert.deepEqual(says("wait"), ["2 wait now", "plain"]);
   assert.deepEqual(says("check"), ["0 messages", "plain", "dim"]);
   assert.deepEqual([wentAlong(live.wires, drawing.wires[4]), wentAlong(undefined, drawing.wires[0]), cameTo(drawing, live.wires, "send")], [3, 0, 9]);
+});
+
+test("an answer says at a glance what came back", () => {
+  const says = (text, reason) => answerWords({ text, reason });
+  assert.deepEqual([says('{"id": 7}'), says("OK"), says("[]"), says(""), says(undefined), says("null")], ['{"id":7}', "OK", "An empty list", "Nothing in it", "Nothing in it", "Nothing in it"]);
+  assert.equal(says("busy", "503 Service Unavailable: busy"), "503 Service Unavailable: busy");
+  assert.deepEqual([tookWords(340, "en"), tookWords(5170, "en")], ["340 ms", "5.2 sec"]);
+});
+
+test("a flow can start from what another system answers", () => {
+  const from = (id) => ({ ...drawing, start: { from: { kind: "connection", id }, topics: [] } });
+  const around = { places: {}, connections: [{ id: "one", name: "My Parabl" }] };
+  assert.deepEqual([startWords(from("one"), around), startWords(from("gone"), around), startWords(from(undefined), around)], ["What My Parabl answers", "A connection that was deleted", ""]);
+  assert.deepEqual([nameOf(from("one"), "start"), nameOf(drawing, "start")], ["Answer", "Device message"]);
 });

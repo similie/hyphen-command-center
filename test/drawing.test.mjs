@@ -1,9 +1,9 @@
 // What can be done to the drawing of a flow. It needs no running app.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { CARD, START, addStep, arrange, changeStep, connect, disconnect, duplicate, emptyDrawing, heightOf, move, placesOf, removeSteps, tidy, whyNoWire, wireId, worksLike } from "../src/lib/flows/drawing.ts";
+import { CARD, START, addStep, arrange, changeStep, connect, disconnect, duplicate, emptyDrawing, firstSends, heightOf, move, placesOf, removeSteps, tidy, whyNoWire, wireId, worksLike } from "../src/lib/flows/drawing.ts";
 import { bodyFrom, bodyText, contentAt, fieldsAt, fieldsIn, foundBefore, inUnit, parsePath, pathOf, readAt, referenceIn, samplesFrom, topicFits, usualPlaces } from "../src/lib/flows/values.ts";
-import { actionsFor, hostOf, signInFields, signInsOf } from "../src/lib/flows/services.ts";
+import { actionsFor, answersOn, hostOf, signInFields, signInsOf } from "../src/lib/flows/services.ts";
 
 const draw = (...kinds) => {
   let drawing = emptyDrawing();
@@ -30,7 +30,7 @@ test("a step comes after another one, or between two", () => {
   assert.deepEqual(ways(next), [`${START}>>${wait}`, `${wait}>>${id}`, `${id}>yes>${send}`].sort());
   assert.deepEqual(crowded(next), [], "the rest moves over");
   assert.equal(drawing.steps.length, 2, "the old drawing is still there, for undo");
-  // Nothing comes out of a step that sends.
+  // The next step doesn't wait for one that sends.
   const beside = addStep(drawing, { kind: "send" }, { on: { from: wait, to: send } });
   assert.deepEqual(ways(beside.drawing), [...ways(drawing), `${wait}>>${beside.id}`].sort());
   assert.deepEqual(crowded(beside.drawing), []);
@@ -54,7 +54,7 @@ test("a wire can't go back, twice, or to nowhere", () => {
   assert.equal(why(wait, START), "start");
   assert.equal(why(wait, condition), "circle");
   assert.equal(why(wait, send), "twice");
-  assert.equal(why(send, wait), "end", "nothing comes out of it");
+  assert.equal(why(send, wait), "circle", "an answer can't go back either");
   assert.equal(why(condition, send), "end", "it has yes and no");
   assert.equal(why(condition, "gone", "no"), "end");
   assert.equal(why(condition, send, "no"), undefined);
@@ -69,6 +69,11 @@ test("taking a step out joins what was around it, when that is clear", () => {
   assert.deepEqual(ways(removeSteps(drawing, [code])), [`${START}>>${wait}`, `${wait}>>${send}`].sort());
   assert.deepEqual(ways(removeSteps(drawing, [wait, code])), [`${START}>>${send}`]);
   assert.deepEqual(removeSteps(drawing, [START]), drawing, "the start stays");
+  // Behind a step that sends comes an answer. Without it, that would be the message.
+  const [answered, first, next] = draw("send", "send");
+  assert.deepEqual(ways(answered), [`${START}>>${first}`, `${first}>>${next}`].sort());
+  assert.deepEqual(removeSteps(answered, [first]).wires, []);
+  assert.deepEqual(firstSends(answered).map(({ id }) => id), [first], "the other one gets its answer");
   // Yes and no go to different places. Sending to both would be a surprise.
   const [two, condition, yes] = draw("condition", "send");
   const { drawing: both } = addStep(two, { kind: "send" }, { after: condition, out: "no" });
@@ -133,6 +138,15 @@ test("fields are offered under the names they have at that step", () => {
   assert.deepEqual(usualPlaces(samples), ["payload*"]);
 });
 
+test("behind a step that sends, the fields are those of the last answer", () => {
+  const [drawing, send, set, last] = draw(["send", {}], ["set", { set: [{ field: "from", value: "us" }] }], "send");
+  const samples = [{ device: "A", topic: "x", at: "", content: { t: 1 } }];
+  const at = (id, answers) => fieldsAt(drawing, id, samples, answers).map(({ path }) => path);
+  assert.deepEqual([at(send), at(set)], [["t"], []], "nobody knows it yet");
+  assert.deepEqual(at(last, { [send]: { station: 4, temperature: 21 } }), ["station", "temperature", "from"]);
+  assert.deepEqual(at(set, { [send]: undefined }), ["t"], "one that says nothing");
+});
+
 test("only messages that the flow gets are used as an example", () => {
   const latest = [["Hy/Post/Black/a", "2026-01-01"], ["Hy/Post/Heartbeat/b", "2026-01-03"], ["Hy/Post/Air/c", "2026-01-02"]].map(([topic, receivedAt], i) => ({ device: { name: `D${i}` }, message: { topic, receivedAt, content: { payload: {} } } }));
   const names = (topics) => samplesFrom([...latest, { device: {}, message: null }], topics).map(({ device }) => device);
@@ -159,6 +173,9 @@ test("times are shown in the unit that fits", () => {
 test("a connection form follows from the description of its service", () => {
   const url = "https://shop.example.com/api/{{ step.path }}";
   const fixed = { name: "fixed", title: "Fixed", actions: [{ name: "a", title: "A", request: { method: "POST", url } }, { name: "b", title: "B", uses: ["ask"] }] };
+  const usual = { name: "usual", title: "Usual", fields: [{ key: "address", kind: "address", default: "https://usual.test" }], actions: [{ name: "a", title: "A" }] };
+  assert.deepEqual([hostOf(usual, { values: {} }), hostOf(usual, { values: { address: "https://own.test" } })], ["https://usual.test", "https://own.test"]);
+  assert.deepEqual([{ request: {} }, { publish: {} }, undefined].map(answersOn), [true, false, false]);
   const open = { name: "open", title: "Open", fields: [{ key: "address", kind: "address" }], signIn: [{ kind: "none" }, { kind: "basic" }, { kind: "headers" }], actions: [{ name: "a", title: "A", uses: ["send", "ask"] }] };
   assert.deepEqual([actionsFor(fixed, "send"), actionsFor(fixed, "ask"), actionsFor(open, "ask")].map((all) => all.map(({ name }) => name)), [["a"], ["b"], ["a"]]);
   assert.deepEqual(actionsFor(undefined, "send"), []);

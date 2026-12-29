@@ -29,9 +29,8 @@ export const emptyDrawing = (): FlowDocument => ({
 export const stepOf = ({ steps }: FlowDocument, id?: string | null) =>
   steps.find((step) => step.id === id);
 
-/** The ways out of a step, as in the API. "" is the usual one. */
+/** The ways out of a step, as in the API. "" is the usual one: behind a step that sends, the answer. */
 export const outsOf = ({ kind, settings }: FlowStep): string[] => {
-  if (kind === "send") return [];
   if (kind === "condition") return ["yes", "no"];
   if (kind === "ask") return ["", "failed"];
   if (kind !== "paths") return [""];
@@ -74,6 +73,14 @@ const reachedFrom = ({ wires }: FlowDocument, id: string) => {
     }
   }
   return reached;
+};
+
+const sends = (step?: FlowStep) => step?.kind === "send";
+/** Where a message goes first. What is behind them waits for their answer. */
+export const firstSends = (drawing: FlowDocument): FlowStep[] => {
+  const all = drawing.steps.filter(sends);
+  const later = new Set(all.flatMap(({ id }) => [...reachedFrom(drawing, id)]));
+  return all.filter(({ id }) => !later.has(id));
 };
 
 /** Why these two can't be connected, or nothing when they can. */
@@ -250,8 +257,8 @@ export const addStep = (
 
   const begin = places[from] ?? { x: 0, y: 0 };
   const into = wireOf(from, spot.on ? spot.on.out : spot.out, id);
-  // Nothing comes out of a step that sends, so it goes beside the wire.
-  if (!spot.on || out === undefined) {
+  // The rest doesn't wait for a step that sends, so it goes beside the wire.
+  if (!spot.on || sends(step)) {
     const place = spot.at ?? { x: begin.x + CARD.across, y: begin.y };
     return {
       id,
@@ -290,7 +297,8 @@ export const removeSteps = (
       wires: now.wires.filter(({ from, to }) => from !== id && to !== id),
       layout,
     };
-    if (next.length !== 1) return without;
+    // Behind a step that sends comes an answer, not the message.
+    if (next.length !== 1 || sends(stepOf(now, id))) return without;
     return into.reduce(
       (joined, { from, out }) => connect(joined, wireOf(from, out, next[0])),
       without,

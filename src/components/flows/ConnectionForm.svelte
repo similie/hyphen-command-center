@@ -44,6 +44,13 @@
     start(old?.service ?? (services.length === 1 ? services[0].name : "")),
   );
   const about = $derived(draft?.service);
+  /** Not for the usual address of a service, which is on the internet. */
+  const elsewhere = $derived(
+    !!about?.fields?.some(
+      ({ key, kind, default: usual }) =>
+        kind === "address" && (!usual || (draft!.values[key] ?? usual) !== usual),
+    ),
+  );
   let inside = $state((old?.inside ?? []).join("\n"));
   let open = $state(true);
   let busy = $state(false);
@@ -123,7 +130,7 @@
       </Field>
       <ConnectionFields {draft} />
 
-      {#if about.fields?.some(({ kind }) => kind === "address")}
+      {#if elsewhere}
         {#if admin}
           <Field
             label={$_t("Addresses inside the network of this server (optional)")}

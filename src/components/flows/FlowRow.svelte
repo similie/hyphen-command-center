@@ -104,7 +104,7 @@
       {/if}
     </p>
     <div class="mt-2.5 flex flex-wrap items-center gap-1.5">
-      {@render part(startWords(shown, { places }))}
+      {@render part(startWords(shown, { places, connections }))}
       {#if shown.steps.length > targets.length}
         <span aria-hidden="true" class="h-px w-4 bg-border-strong"></span>
         <span class="text-[13px]/5 text-muted"

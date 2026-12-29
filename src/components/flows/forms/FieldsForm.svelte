@@ -23,7 +23,7 @@
   const known = $derived.by(() => {
     const found = new Map<string, unknown>();
     for (const { content } of studio.samples.slice(0, 50)) {
-      const here = contentAt(studio.shown, step.id, content);
+      const here = contentAt(studio.shown, step.id, content, studio.answers);
       for (const place of placesIn(here, places)) {
         const group = readAt(here, place);
         if (!group || typeof group !== "object" || Array.isArray(group)) continue;
@@ -50,7 +50,10 @@
       },
       {
         title: $_t("By what it means"),
-        choices: highlightChoices(studio.around.highlights, (id) => MEANS + id),
+        choices:
+          studio.shown.start.from.kind === "connection"
+            ? []
+            : highlightChoices(studio.around.highlights, (id) => MEANS + id),
       },
     ].filter(({ choices }) => choices.length),
   );

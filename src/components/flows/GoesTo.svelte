@@ -78,7 +78,11 @@
         {/if}
       </div>
     {/each}
-    {#if studio.editable}
+    {#if step?.kind === "send"}
+      <p class="text-[13px]/5 text-muted">
+        {$_t("Once it got through, the answer goes on. Without an answer, the message goes on as it was sent.")}
+      </p>
+    {:else if studio.editable}
       <p class="text-[13px]/5 text-muted">
         {$_t("A message can go on to several steps. Each gets its own copy.")}
       </p>

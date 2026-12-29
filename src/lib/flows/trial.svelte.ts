@@ -97,12 +97,16 @@ export class Trial {
     const { message } = this;
     if (!message && !("content" in content)) return void (this.result = undefined);
     const { kind, id: device } = document.start.from;
+    // Hyphen doesn't store what another system answers, so the message goes along.
+    const chosen = message && (kind === "connection"
+      ? { device: message.device.id, topic: message.topic, content: message.content }
+      : { stored: message.id });
     this.busy = true;
     try {
       const result = await this.api.try({
         document,
         message: {
-          ...(message ? { stored: message.id } : kind === "device" && { device }),
+          ...(chosen ?? (kind === "device" && { device })),
           ...content,
         },
         answers: this.answers,

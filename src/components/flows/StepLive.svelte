@@ -5,6 +5,8 @@
   import { cameTo, messageWords } from "$lib/flows/states";
   import { useStudio } from "$lib/flows/studio.svelte";
   import { problemWords } from "$lib/flows/words";
+  import { answersOn, serviceOf } from "$lib/flows/services";
+  import Answers from "./Answers.svelte";
   import Period from "./Period.svelte";
   /** What one step did in the last hours, and what is stuck there. */
   let { id }: { id: string } = $props();
@@ -13,6 +15,14 @@
   const step = $derived(stepOf(studio.shown, id));
   const here = $derived(now?.steps[id]);
   const came = $derived(id === START ? now?.came : cameTo(studio.shown, now?.wires, id));
+  const answers = $derived.by(() => {
+    if (step?.kind !== "send") return false;
+    const { connections, services } = studio.around;
+    const connection = connections.find((one) => one.id === step.settings.connection);
+    return answersOn(
+      serviceOf(services, connection)?.actions.find(({ name }) => name === step.settings.action),
+    );
+  });
 </script>
 
 <Period />
@@ -52,4 +62,7 @@
       >
     </div>
   {/if}
+{/if}
+{#if answers}
+  {#key id}<Answers {id} />{/key}
 {/if}

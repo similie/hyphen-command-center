@@ -1,5 +1,6 @@
 import { HttpMethod } from "@similie/http-connector";
 import type {
+  FlowAnswer,
   FlowCheck,
   FlowDocument,
   FlowLive,
@@ -28,9 +29,9 @@ export class FlowModel extends HyphenModel<IFlow> {
   public templates(): Promise<FlowTemplate[]> {
     return this.ask("templates");
   }
-  /** What isn't right yet in a drawing, saved or not. */
-  public check(document: FlowDocument): Promise<FlowCheck> {
-    return this.ask<FlowCheck>("check", HttpMethod.POST, { document });
+  /** What isn't right yet in the drawing of a flow, saved or not. */
+  public check(document: FlowDocument, flow?: string): Promise<FlowCheck> {
+    return this.ask<FlowCheck>("check", HttpMethod.POST, { document, flow });
   }
   /** Runs the draft from now on, or an earlier version. */
   public publish(id: string, version?: string): Promise<IFlow> {
@@ -48,7 +49,7 @@ export class FlowModel extends HyphenModel<IFlow> {
   /** What every step makes of a message. Nothing is sent. */
   public try(trial: {
     document: FlowDocument;
-    message: { stored?: string; device?: string; content?: unknown };
+    message: { stored?: string; device?: string; topic?: string; content?: unknown };
     /** What another system would say, by step. */
     answers?: Record<string, unknown>;
     /** Steps that really may ask it. */
@@ -59,6 +60,10 @@ export class FlowModel extends HyphenModel<IFlow> {
 
   public live(id: string, hours: number): Promise<FlowLive> {
     return this.ask(`${id}/live?hours=${hours}`);
+  }
+  /** What came back for the last messages that a step sent. */
+  public answers(id: string, step: string): Promise<FlowAnswer[]> {
+    return this.ask(`${id}/answers?${new URLSearchParams({ step })}`);
   }
   /** The last 24 hours of every flow, by its id. */
   public allLive(): Promise<Record<string, FlowSummary>> {

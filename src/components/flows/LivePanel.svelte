@@ -80,39 +80,42 @@
     <p class="text-[13px]/5 text-muted">{$_t("Everything got through so far.")}</p>
   {/if}
 {/if}
-<section class="grid gap-3 border-t border-hairline pt-5">
-  <h3 class="text-sm! font-medium!">{$_t("Past messages")}</h3>
-  {#each now?.past ?? [] as { id, startedAt, total, open, stopped } (id)}
-    <div class="grid gap-2 rounded-lg border border-hairline px-3 py-2.5 text-[13px]/5">
-      <p>
-        <span class="font-medium">{messageWords(total)}</span>
-        <span class="text-muted">· {ago(startedAt, $clock, $locale ?? undefined)}</span>
-      </p>
-      {#if open}
-        <div class="flex items-center justify-between gap-3">
-          <p class="text-muted" role="status">
-            {$_t("{count} still to go", { values: { count: open.toLocaleString($locale ?? undefined) } })}
-          </p>
-          <Button kind="text" busy={stopping} onclick={() => stop(id)}>{$_t("Stop")}</Button>
-        </div>
-      {:else}
-        <p class="text-muted">
-          {stopped
-            ? $_t("Stopped. {count, plural, one {# message was not sent.} other {# messages were not sent.}}", {
-                values: { count: stopped },
-              })
-            : $_t("All went through the flow.")}
+<!-- Hyphen doesn't store what another system answers. -->
+{#if studio.shown.start.from.kind !== "connection"}
+  <section class="grid gap-3 border-t border-hairline pt-5">
+    <h3 class="text-sm! font-medium!">{$_t("Past messages")}</h3>
+    {#each now?.past ?? [] as { id, startedAt, total, open, stopped } (id)}
+      <div class="grid gap-2 rounded-lg border border-hairline px-3 py-2.5 text-[13px]/5">
+        <p>
+          <span class="font-medium">{messageWords(total)}</span>
+          <span class="text-muted">· {ago(startedAt, $clock, $locale ?? undefined)}</span>
         </p>
-      {/if}
+        {#if open}
+          <div class="flex items-center justify-between gap-3">
+            <p class="text-muted" role="status">
+              {$_t("{count} still to go", { values: { count: open.toLocaleString($locale ?? undefined) } })}
+            </p>
+            <Button kind="text" busy={stopping} onclick={() => stop(id)}>{$_t("Stop")}</Button>
+          </div>
+        {:else}
+          <p class="text-muted">
+            {stopped
+              ? $_t("Stopped. {count, plural, one {# message was not sent.} other {# messages were not sent.}}", {
+                  values: { count: stopped },
+                })
+              : $_t("All went through the flow.")}
+          </p>
+        {/if}
+      </div>
+    {/each}
+    <p class="text-[13px]/5 text-muted">
+      {$_t("Send stored messages through the flow, such as after an outage or for a new destination.")}
+    </p>
+    <div>
+      <Button disabled={!studio.flow.enabled} onclick={() => (choosing = true)}
+        >{$_t("Send past messages")}</Button
+      >
     </div>
-  {/each}
-  <p class="text-[13px]/5 text-muted">
-    {$_t("Send stored messages through the flow, such as after an outage or for a new destination.")}
-  </p>
-  <div>
-    <Button disabled={!studio.flow.enabled} onclick={() => (choosing = true)}
-      >{$_t("Send past messages")}</Button
-    >
-  </div>
-</section>
+  </section>
+{/if}
 {#if choosing}<PastDialog onclose={() => (choosing = false)} />{/if}

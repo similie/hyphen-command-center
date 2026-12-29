@@ -37,7 +37,8 @@ import { KINDS } from "./kinds";
 import { Live } from "./live.svelte";
 import { liveState, trialState, wentAlong, type CardState } from "./states";
 import { Trial } from "./trial.svelte";
-import { samplesFrom } from "./values";
+import { answersOn, serviceOf } from "./services";
+import { samplesFrom, type Answers, type Sample } from "./values";
 import type { Around } from "./words";
 
 const SAVE_AFTER = 800;
@@ -76,7 +77,13 @@ export class Studio {
   /** Goes up when somebody asks for the settings, so that the keyboard goes there. */
   public opened = $state(0);
 
+  /** What other systems said last, for the steps behind one that sends. */
+  public answers = $state.raw<Answers>({});
+
   private latest = $state.raw<LatestReading[]>([]);
+  /** The same for a flow that starts from the answers of a connection. */
+  private came = $state.raw<Sample[]>([]);
+  private heardFor = "";
   private past = $state.raw<FlowDocument[]>([]);
   private future = $state.raw<FlowDocument[]>([]);
   private readonly api = new FlowModel();
@@ -98,7 +105,9 @@ export class Studio {
   );
   public readonly step = $derived(stepOf(this.shown, this.one));
   public readonly samples = $derived(
-    samplesFrom(this.latest, this.shown.start.topics),
+    this.shown.start.from.kind === "connection"
+      ? this.came
+      : samplesFrom(this.latest, this.shown.start.topics),
   );
   /** The topics of the newest readings, whichever this flow takes. */
   public readonly heard = $derived(
@@ -166,6 +175,7 @@ export class Studio {
     this.chosen = this.chosen.filter((id) => id === START || stepOf(next, id));
     this.wire = next.wires.find((one) => this.wire && sameWire(one, this.wire));
     if (from !== JSON.stringify(next.start.from)) void this.listen();
+    void this.hear();
     if (this.mode === "try") this.trial.soon();
     this.saveSoon();
     this.checkSoon();
@@ -254,12 +264,15 @@ export class Studio {
     const { one, drawing } = this;
     if (one) {
       const [first] = outsAt(drawing, one);
-      if (first !== undefined) return open(one) ?? { after: one, out: first };
+      if (stepOf(drawing, one)?.kind !== "send")
+        return open(one) ?? { after: one, out: first };
       // Beside a step that sends, so the message goes to both.
       const into = drawing.wires.find(({ to }) => to === one);
       if (into) return { after: into.from, out: into.out };
     }
-    const ids = [START, ...drawing.steps.map(({ id }) => id)];
+    // Only somebody who asks for it goes on with an answer.
+    const others = drawing.steps.filter(({ kind }) => kind !== "send");
+    const ids = [START, ...others.map(({ id }) => id)];
     for (const id of ids) {
       const end = !wiresFrom(drawing, id).length && open(id);
       if (end) return end;
@@ -287,7 +300,7 @@ export class Studio {
     const mine = ++this.asked;
     const { drawing } = this;
     try {
-      const check = await this.api.check(drawing);
+      const check = await this.api.check(drawing, this.flow.id as string);
       if (mine !== this.asked) return;
       this.check = check;
       this.checked = true;
@@ -298,8 +311,15 @@ export class Studio {
   /** The newest reading of each device the messages come from. */
   public async listen() {
     const { kind, id } = this.drawing.start.from;
+    void this.hear();
+    this.came = [];
     if (kind !== "everything" && !id) return void (this.latest = []);
     try {
+      if (kind === "connection") {
+        const found = await this.lastFrom(id!);
+        if (this.drawing.start.from.id === id) this.came = found;
+        return;
+      }
       this.latest = await new DeviceModel().latest(
         kind === "everything" ? {} : { [kind]: id },
       );
@@ -307,6 +327,47 @@ export class Studio {
       // Then there are no names to choose from, and everything else works.
       console.error("Error reading the last messages:", error);
       this.latest = [];
+    }
+  }
+
+  /** What a connection answered last, in any flow. */
+  private async lastFrom(id: string): Promise<Sample[]> {
+    const start = { from: { kind: "connection" as const, id }, topics: [] };
+    const found = await this.api.messages(start);
+    return found.map(({ device, topic, receivedAt, content }) => ({
+      device: device.name || device.identity,
+      topic,
+      at: receivedAt,
+      content,
+    }));
+  }
+  /** Again when a step follows another one that sends. */
+  private async hear() {
+    const { drawing, around } = this;
+    const followed = drawing.steps.filter(
+      ({ id, kind, settings }) =>
+        kind === "send" && settings.connection && wiresFrom(drawing, id).length,
+    );
+    const asked = JSON.stringify(followed.map(({ id, settings }) => [id, settings]));
+    if (asked === this.heardFor) return;
+    this.heardFor = asked;
+    try {
+      const found = await Promise.all(
+        followed.map(async ({ id, settings }) => {
+          const connection = around.connections.find((one) => one.id === settings.connection);
+          const action = serviceOf(around.services, connection)?.actions.find(
+            ({ name }) => name === settings.action,
+          );
+          if (action && !answersOn(action)) return [[id, undefined]];
+          const [last] = await this.lastFrom(settings.connection as string);
+          return last ? [[id, settings.whole ? [last.content] : last.content]] : [];
+        }),
+      );
+      if (asked === this.heardFor) this.answers = Object.fromEntries(found.flat());
+    } catch (error) {
+      // As in listen(): then there are no names to choose from.
+      console.error("Error reading the last answers:", error);
+      this.heardFor = "";
     }
   }
 

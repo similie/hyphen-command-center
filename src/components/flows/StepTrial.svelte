@@ -1,9 +1,12 @@
 <script lang="ts">
   import { Button, Field } from "$components/ui";
-  import { _t } from "$lib";
+  import { _t, clock } from "$lib";
   import { START, stepOf } from "$lib/flows/drawing";
   import { useStudio } from "$lib/flows/studio.svelte";
   import { outWords, problemWords, timeWords } from "$lib/flows/words";
+  import { ago } from "$lib/time-zones";
+  import type { Snippet } from "svelte";
+  import { locale } from "svelte-i18n";
   import Json from "./Json.svelte";
   import Request from "./Request.svelte";
   /** What one step made of the message that somebody tries. */
@@ -24,19 +27,57 @@
       JSON.stringify(went[0].message) === JSON.stringify(visit?.came?.message),
   );
 
+  /** As one answer: several messages were the items of a list. */
+  const answerNow = () =>
+    trial.answers[id] ?? (went.length === 1 ? went[0].message : went.map(({ message }) => message));
+
   const answered = $derived(id in trial.answers);
   let text = $state("");
   let odd = $state(false);
+  /** Somebody writes another answer than the last real one. */
+  let writing = $state(false);
   const pretend = (event: SubmitEvent) => {
     event.preventDefault();
     odd = false;
     try {
       void trial.answer(id, JSON.parse(text));
+      writing = false;
     } catch {
       odd = true;
     }
   };
 </script>
+
+{#snippet write(more?: Snippet)}
+  <form class="grid gap-3" onsubmit={pretend}>
+    <Field
+      label={$_t("An answer to go on with, as JSON")}
+      error={odd ? $_t("This isn't JSON yet") : ""}
+    >
+      {#snippet children(attributes)}
+        <textarea
+          {...attributes}
+          class="control font-mono text-[13px]!"
+          rows={writing ? 10 : 4}
+          autocapitalize="off"
+          spellcheck="false"
+          placeholder={'{ "level": 2 }'}
+          bind:value={text}
+        ></textarea>
+      {/snippet}
+    </Field>
+    <div class="flex flex-wrap gap-2.5">
+      <Button type="submit">{$_t("Go on with this")}</Button>
+      {@render more?.()}
+    </div>
+  </form>
+{/snippet}
+{#snippet askNow()}
+  <Button busy={trial.busy} onclick={() => trial.run(id)}>{$_t("Ask it now")}</Button>
+{/snippet}
+{#snippet leave()}
+  <Button onclick={() => (writing = false)}>{$_t("Cancel")}</Button>
+{/snippet}
 
 {#if id === START}
   {#if trial.message}
@@ -82,28 +123,7 @@
     <p class="text-sm/[22px]">
       {$_t("Nothing was asked. Give an answer to go on with, or ask the other system now.")}
     </p>
-    <form class="grid gap-3" onsubmit={pretend}>
-      <Field
-        label={$_t("An answer to go on with, as JSON")}
-        error={odd ? $_t("This isn't JSON yet") : ""}
-      >
-        {#snippet children(attributes)}
-          <textarea
-            {...attributes}
-            class="control font-mono text-[13px]!"
-            rows="4"
-            autocapitalize="off"
-            spellcheck="false"
-            placeholder={'{ "level": 2 }'}
-            bind:value={text}
-          ></textarea>
-        {/snippet}
-      </Field>
-      <div class="flex flex-wrap gap-2.5">
-        <Button type="submit">{$_t("Go on with this")}</Button>
-        <Button busy={trial.busy} onclick={() => trial.run(id)}>{$_t("Ask it now")}</Button>
-      </div>
-    </form>
+    {@render write(askNow)}
     <h3 class="text-sm! font-medium!">{$_t("This would be asked")}</h3>
     <Request request={visit.asks} />
   {:else if visit.asks && answered}
@@ -119,6 +139,37 @@
     <h3 class="text-sm! font-medium!">{$_t("This would be sent")}</h3>
     <Request request={visit.sends} />
   {/if}
+  {#if visit.answer}
+    {@const { from, at: when } = visit.answer}
+    <section class="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3 border-t border-hairline pt-5">
+      <h3 class="text-sm! font-medium!">{$_t("What it answers")}</h3>
+      <p class="text-[13px]/5 text-muted">
+        {#if from === "nobody"}
+          {$_t("There is no real answer from the last day. Write one to see what the next steps make of it.")}
+        {:else if from === "you"}
+          {$_t("The trial goes on with the answer you wrote.")}
+        {:else}
+          {$_t("The trial goes on with the last real answer ({when}).", {
+            values: { when: ago(when!, $clock, $locale ?? undefined) },
+          })}
+        {/if}
+      </p>
+      {#if from === "nobody"}
+        {@render write()}
+      {:else if writing}
+        {@render write(leave)}
+      {:else}
+        <div class="flex flex-wrap gap-2.5">
+          <Button onclick={() => ((text = JSON.stringify(answerNow(), null, 2)), (writing = true))}
+            >{$_t("Change the answer")}</Button
+          >
+          {#if from === "you"}
+            <Button onclick={() => trial.answer(id)}>{$_t("Take it away")}</Button>
+          {/if}
+        </div>
+      {/if}
+    </section>
+  {/if}
   {#if visit.waits}
     {@const values = { time: timeWords(visit.waits.seconds) }}
     <p class="text-sm/[22px]">
@@ -129,9 +180,9 @@
           : $_t("It would wait here for {time}. The trial goes on at once.", { values })}
     </p>
   {/if}
-  {#if went.length}
+  {#if went.length && !writing}
     {@const way = outWords(step, went[0].out ?? "")}
-    {#if way && step?.kind !== "ask"}
+    {#if way && step?.kind !== "ask" && step?.kind !== "send"}
       <p class="text-sm">
         {$_t("It goes on along \"{way}\".", {
           values: { way: went.map(({ out }) => outWords(step, out ?? "")).join(", ") },
@@ -144,11 +195,15 @@
       <Json
         title={went.length > 1
           ? $_t("The first of {count} messages that go on", { values: { count: went.length } })
-          : $_t("The message goes on like this")}
+          : visit.answer
+            ? $_t("The answer goes on like this")
+            : $_t("The message goes on like this")}
         value={went[0].message}
-        before={visit.came && { value: visit.came.message }}
+        before={visit.answer ? undefined : visit.came && { value: visit.came.message }}
       />
     {/if}
+  {:else if visit.answer && visit.answer.from !== "nobody" && !went.length}
+    <p class="text-sm/[22px]">{$_t("The answer is an empty list, so nothing goes on.")}</p>
   {:else if !visit.sends && !visit.waits && !visit.asks && visit.came && !visit.problems.some(({ warning }) => !warning)}
     <p class="text-sm/[22px]">
       {step?.kind === "changed"

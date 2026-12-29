@@ -163,8 +163,17 @@ const drop = (content: unknown, path: string): unknown => {
   const { [last]: _gone, ...rest } = around;
   return write(content, pathOf(parts), rest);
 };
+/**
+ * What other systems answered last, by the step that sends there. Undefined
+ * for one that says nothing: then the message goes on as it was sent.
+ */
+export type Answers = Record<string, unknown>;
 /** Names change on the way. Values that only the API can know stay empty. */
-const after = ({ kind, settings }: FlowStep, content: unknown): unknown => {
+const after = (
+  { id, kind, settings }: FlowStep,
+  content: unknown,
+  answers: Answers,
+): unknown => {
   const rows = (value: unknown): Settings[] =>
     Array.isArray(value) ? value.filter(isObject) : [];
   if (kind === "fields") {
@@ -208,6 +217,10 @@ const after = ({ kind, settings }: FlowStep, content: unknown): unknown => {
     return Array.isArray(all) ? all[0] : undefined;
   }
   if (kind === "collect") return [content];
+  if (kind === "send") {
+    if (!Object.hasOwn(answers, id)) return undefined;
+    return answers[id] === undefined ? content : answers[id];
+  }
   return content;
 };
 
@@ -227,9 +240,10 @@ export const contentAt = (
   drawing: FlowDocument,
   id: string,
   content: unknown,
+  answers: Answers = {},
 ): unknown =>
   (wayTo(drawing, id) ?? []).reduce(
-    (now, one) => after(stepOf(drawing, one)!, now),
+    (now, one) => after(stepOf(drawing, one)!, now, answers),
     content,
   );
 /** What the steps before this one found, by name. Collected messages each had their own. */
@@ -249,10 +263,11 @@ export const fieldsAt = (
   drawing: FlowDocument,
   id: string,
   samples: Sample[],
+  answers: Answers = {},
 ): Found[] => {
   const all = new Map<string, unknown>();
   for (const { content } of samples.slice(0, 50))
-    for (const { path, value } of fieldsIn(contentAt(drawing, id, content)))
+    for (const { path, value } of fieldsIn(contentAt(drawing, id, content, answers)))
       if (!all.has(path)) all.set(path, value);
   return [...all].slice(0, MOST).map(([path, value]) => ({ path, value }));
 };

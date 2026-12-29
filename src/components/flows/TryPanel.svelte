@@ -92,7 +92,9 @@
     </div>
   {:else if trial.listed && !writing}
     <p class="text-[13px]/5 text-muted">
-      {$_t("In the last 30 days no message came in for this flow. You can write one yourself.")}
+      {studio.shown.start.from.kind === "connection"
+        ? $_t("In the last day there was no answer for this flow. You can write one yourself.")
+        : $_t("In the last 30 days no message came in for this flow. You can write one yourself.")}
     </p>
   {/if}
   {#if writing}
