@@ -151,7 +151,7 @@
   .zoom {
     position: absolute;
     z-index: 2;
-    left: 16px;
+    right: 16px;
     bottom: 40px;
     display: grid;
   }
@@ -172,8 +172,8 @@
   }
   @media (min-width: 1280px) {
     .zoom {
-      left: 378px;
-      bottom: 176px;
+      right: 20px;
+      bottom: 146px;
     }
   }
   .map {

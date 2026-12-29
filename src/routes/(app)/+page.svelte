@@ -84,8 +84,8 @@
     const top = say.offsetTop + say.offsetHeight + (fleet.layer ? 40 : 66);
     if (matchMedia(WIDE).matches)
       return { top, left: 446, right: 530, bottom: 190 };
-    if (say.offsetWidth > 700) return { top, left: 120, right: 190, bottom: 48 };
-    return { top, left: 84, right: fleet.chosen ? 150 : 72, bottom: 48 };
+    if (say.offsetWidth > 700) return { top, left: 60, right: 190, bottom: 48 };
+    return { top, left: 40, right: fleet.chosen ? 150 : 84, bottom: 48 };
   };
   // On a phone the details of a device are below the map.
   afterNavigate(({ to, type }) => {
@@ -243,6 +243,8 @@
     .side {
       right: 20px;
       width: 312px;
+      /* The zoom buttons are below it. */
+      max-height: calc(100% - 311px);
     }
     .health {
       left: 20px;

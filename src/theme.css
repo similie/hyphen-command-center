@@ -294,14 +294,9 @@
 @layer base {
   html {
     color-scheme: light;
-    scrollbar-gutter: stable;
   }
   html.dark {
     color-scheme: dark;
-  }
-  /* The map behind the sign-in screens reaches the edge. */
-  html:has([data-earth]) {
-    scrollbar-gutter: auto;
   }
   body {
     background: var(--color-ground);
