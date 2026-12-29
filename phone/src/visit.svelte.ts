@@ -3,7 +3,7 @@ import type { ICommandDescription } from "$lib/api/ellipsies/types";
 import { describe, inWords } from "$lib/commands";
 import { nearest, withOffset, type Carried } from "$lib/field/bag";
 import { checkDevice } from "$lib/field/check";
-import { functionsOf, isRefused } from "$lib/field/functions";
+import { functionsOf, isRefused, nameInWords } from "$lib/field/functions";
 import {
   FieldError,
   Link,
@@ -387,7 +387,7 @@ export class FieldVisit {
       name,
       this.device?.device.profile as string | undefined,
     );
-    return { what: about?.description || name, value: inWords(about?.input, value) };
+    return { what: nameInWords(name), value: inWords(about?.input, value) };
   };
 
   // ----------------------------------------------------------------- leave

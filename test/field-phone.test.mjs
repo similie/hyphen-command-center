@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Vault } from "../phone/src/vault.ts";
 import { readAddress } from "../src/lib/field/address.ts";
-import { functionsOf, isRefused } from "../src/lib/field/functions.ts";
+import { functionsOf, isRefused, nameInWords } from "../src/lib/field/functions.ts";
 
 const DAY = 24 * 3600e3;
 const NOW = Date.UTC(2027, 0, 1);
@@ -68,4 +68,9 @@ test("an answer means the same here as in Command Center", () => {
   assert.equal(isRefused(choice, "0", 0), undefined);
   assert.ok(isRefused(choice, "7", 0));
   assert.ok(isRefused({ ...choice, input: { kind: "number", whole: true } }, "1.5", "1.5"));
+});
+
+test("the name of a function reads as words, whoever made the device", () => {
+  const names = { setBatterySleepThreshold: "Set battery sleep threshold", reboot: "Reboot", setAPN: "Set APN", readGPSNow: "Read GPS now", valve_open: "Valve open", "pump-2": "Pump 2", relay2On: "Relay2 on", öffneTür: "Öffne tür", _: "_" };
+  for (const [name, words] of Object.entries(names)) assert.equal(nameInWords(name), words);
 });

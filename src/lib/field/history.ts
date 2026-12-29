@@ -1,6 +1,7 @@
 import type { DeviceConfigActionType, ICommandDescription } from "$lib/api/ellipsies/types";
 import { inWords } from "../commands.ts";
 import type { Words } from "./check.ts";
+import { nameInWords } from "./functions.ts";
 import type { Visit, VisitCall, VisitOffset } from "./visit.ts";
 
 export type Change = {
@@ -12,7 +13,7 @@ export type Change = {
 type Describe = (
   type: DeviceConfigActionType,
   name: string,
-) => Pick<ICommandDescription, "description" | "input"> | undefined;
+) => Pick<ICommandDescription, "input"> | undefined;
 
 const offset = (change: VisitOffset): Change => {
   const { label, unit, from, to, read, saved, now } = change;
@@ -45,7 +46,7 @@ const call = (change: VisitCall, describe: Describe): Change => {
   const about = describe("Function" as DeviceConfigActionType, change.name);
   const value = inWords(about?.input, change.value);
   const { answer } = change;
-  const what = about?.description || change.name;
+  const what = nameInWords(change.name);
   if (answer === null) {
     const text: Words = value
       ? { id: "{value}, without an answer", values: { value } }

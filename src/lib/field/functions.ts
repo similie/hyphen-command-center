@@ -3,6 +3,19 @@ import { describe } from "../commands.ts";
 
 export type Offered = { name: string; about: ICommandDescription };
 
+/** What a device calls a function, to read: "setBatterySleepThreshold" is "Set battery sleep threshold". */
+export const nameInWords = (name: string) => {
+  const words = name
+    .replace(/([\p{Ll}\d])(\p{Lu})/gu, "$1 $2")
+    .replace(/(\p{Lu})(\p{Lu}\p{Ll})/gu, "$1 $2")
+    .split(/[\s_-]+/)
+    .filter(Boolean)
+    // An abbreviation such as APN stays as it is.
+    .map((word) => (/^\p{Lu}{2,}\d*$/u.test(word) ? word : word.toLowerCase()))
+    .join(" ");
+  return words ? words[0].toUpperCase() + words.slice(1) : name;
+};
+
 /**
  * The functions of a device that somebody described, by name. One that nobody
  * described is only counted: a phone in the rain isn't the place to guess.

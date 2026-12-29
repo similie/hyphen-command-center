@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { ICommandDescription } from "$lib/api/ellipsies/types";
   import { Button, Dialog, Field } from "../ui";
+  import { nameInWords } from "$lib/field/functions";
   import { _t } from "$lib/i18n";
   import type { FieldVisit } from "../visit.svelte";
   /** One thing the device can do, as somebody described it. */
@@ -10,6 +11,8 @@
     about,
   }: { visit: FieldVisit; name: string; about: ICommandDescription } = $props();
   const input = $derived(about.input);
+  const title = $derived(nameInWords(name));
+  const uid = $props.id();
   let value = $state("");
   let busy = $state(false);
   let asking = $state(false);
@@ -33,6 +36,7 @@
         }).trim()
       : (input.unit ?? ""),
   );
+  const hints = $derived([about.description, range || input.hint].filter(Boolean));
 </script>
 
 <li class="border-b border-hairline py-4 last:border-0">
@@ -45,12 +49,18 @@
     }}
   >
     {#if input.kind === "none"}
-      <h2 class="self-center text-base">{about.description || name}</h2>
+      <h2 class="self-center text-base">{title}</h2>
     {:else}
-      <Field label={about.description || name} hint={range || input.hint}>
+      <Field label={title}>
         {#snippet children(attributes)}
           {#if input.kind === "choice"}
-            <select {...attributes} class="control" required bind:value>
+            <select
+              {...attributes}
+              aria-describedby="{uid}-hints"
+              class="control"
+              required
+              bind:value
+            >
               <option value="" disabled>{$_t("Choose")}</option>
               {#each input.choices ?? [] as choice (choice.value)}
                 <option value={choice.value}>{choice.label}</option>
@@ -59,6 +69,7 @@
           {:else if input.kind === "number"}
             <input
               {...attributes}
+              aria-describedby="{uid}-hints"
               class="control"
               type="number"
               inputmode={input.whole ? "numeric" : "decimal"}
@@ -71,6 +82,7 @@
           {:else}
             <input
               {...attributes}
+              aria-describedby="{uid}-hints"
               class="control"
               type={input.secret ? "password" : "text"}
               autocomplete={input.secret ? "new-password" : "off"}
@@ -86,13 +98,16 @@
     <Button
       type="submit"
       kind={about.confirm ? "destructive" : "plain"}
-      class="big {range || input.hint ? 'mb-[26px]' : ''}"
+      class="big"
       {busy}
       >{busy ? $_t("Waiting") : input.kind === "none" ? $_t("Do it") : $_t("Set")}<span
-        class="sr-only">&nbsp;{about.description || name}</span
+        class="sr-only">&nbsp;{title}</span
       ></Button
     >
   </form>
+  <div id="{uid}-hints" class="mt-2 grid gap-0.5 text-[15px] text-muted">
+    {#each hints as hint (hint)}<p>{hint}</p>{/each}
+  </div>
   <p class="mt-1 text-[15px] {problem ? 'text-offline' : 'text-muted'}" role="status">
     {#if busy}{$_t("The device answers when it is free. This can take a few minutes.")}
     {:else if problem}{problem}
@@ -101,7 +116,7 @@
 </li>
 
 {#if about.confirm}
-  <Dialog bind:open={asking} title={about.description || name}>
+  <Dialog bind:open={asking} {title}>
     <p>{about.confirm}</p>
     {#snippet footer()}
       <Button class="big" onclick={() => (asking = false)}>{$_t("Cancel")}</Button>
