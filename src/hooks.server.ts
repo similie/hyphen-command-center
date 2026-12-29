@@ -130,7 +130,20 @@ export async function handle({ event, resolve }) {
     return [];
   };
 
-  return await resolve(event);
+  // The scripts a page needs are listed in the page. SvelteKit puts them in one
+  // long header, and proxies such as NGINX refuse a page with more than 4 KB.
+  const scripts: string[] = [];
+  return await resolve(event, {
+    preload: ({ type, path }) => {
+      if (type === "js") scripts.push(path);
+      return false;
+    },
+    transformPageChunk: ({ html }) =>
+      html.replace(
+        "</head>",
+        () => `${scripts.map((path) => `<link rel="modulepreload" href="${path}">`).join("")}</head>`,
+      ),
+  });
 }
 
 /**
