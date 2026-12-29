@@ -2,14 +2,12 @@ import type { Preferences } from "$lib/preferences";
 import { ApiModel } from "../base";
 import {
   isUUID,
-  type CartItem,
   type ChangedUser,
   type InvitationResponse,
   type PasswordLinkResponse,
   type PeopleList,
   type PeoplePage,
   type LoginResponse,
-  type ProductsModel,
   type Registration,
   type SiteConfig,
   type UserModel,
@@ -31,54 +29,6 @@ export class UserApi extends ApiModel<UserModel> {
   public constructor() {
     super("users");
   }
-  private static readonly fieldValidators: Record<
-    string,
-    (value: string | undefined, user?: Partial<UserModel>) => boolean | string
-  > = {
-    name: (value) => !!value,
-    email: (value) => !!value && value.includes("@"),
-    password: (value, user) =>
-      (user && user.uid) || (!!value && value.length >= 8),
-    username: (value) => !!value && value.length >= 8,
-  };
-
-  public async removeFromCart(sku: string): Promise<CartItem[]> {
-    const results = await this.delete(this.urlSet(`cart/${sku}`), {
-      body: JSON.stringify({}),
-    });
-    const items = await results.json();
-    return items as CartItem[];
-  }
-
-  public async addToCart(
-    product: ProductsModel,
-    qty: number = 1,
-    locked: boolean = false,
-  ): Promise<CartItem[]> {
-    const results = await this.post(this.urlSet(`cart/${product.sku}`), {
-      body: JSON.stringify({ qty, locked }),
-    });
-    const items = await results.json();
-    return items as CartItem[];
-  }
-
-  public static fieldValidator(
-    user: Partial<UserModel>,
-    requiredFields: string[] = ["name", "email", "password", "username"],
-  ) {
-    const required = requiredFields.map((field) => {
-      // Use assertion that field is a key of fieldValidators
-      const value = user[field as keyof UserModel] as string | undefined;
-      const validator =
-        UserApi.fieldValidators[field as keyof typeof UserApi.fieldValidators];
-      if (validator && !validator(value, user)) {
-        return false;
-      }
-      return true;
-    });
-    return required.every((r) => r);
-  }
-
   /** The answer, or an error with the reason when it was refused. */
   private async answer<R>(response: Response): Promise<R> {
     const body = await response.json().catch(() => null);

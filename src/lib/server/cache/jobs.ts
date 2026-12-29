@@ -1,4 +1,4 @@
-import { UserRoles, type CartInvoice, type SiteConfig } from "$lib/types";
+import { UserRoles, type SiteConfig } from "$lib/types";
 import {
   SystemEmail,
   type EmailTemplateContent,
@@ -35,23 +35,6 @@ export class JobsManager {
 
   public get queue() {
     return this._queue;
-  }
-
-  public static async setInvoiceWorker(
-    invoice: CartInvoice,
-  ): Promise<JobValue[]> {
-    if (!JobsManager._instance) {
-      throw new Error("Jobs manager not started");
-    }
-    const { queue, jobNames } = JobsManager._instance;
-    const jobs: JobValue[] = [];
-    for (const name of jobNames) {
-      const response = await queue.add(name, {
-        uid: invoice.uid,
-      });
-      jobs.push(response);
-    }
-    return jobs;
   }
 
   public static sendEmail(

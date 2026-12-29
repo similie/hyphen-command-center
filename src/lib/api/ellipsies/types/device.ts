@@ -1,5 +1,5 @@
 import { type IEntity, type UUID } from "@similie/model-connect-entities";
-import type { ISensorWithKey, SensorSetting } from "./sensor";
+import type { SensorSetting } from "./sensor";
 export interface IDevice extends IEntity {
   name: string;
   identity: string;
@@ -163,15 +163,7 @@ export interface ICommandDescription extends IEntity {
   /** False when another page takes care of it. */
   listed: boolean;
 }
-export type DevicePayload = any;
 export type IPv4 = `${number}.${number}.${number}.${number}`;
-
-export type DevicePayloadMessage = {
-  device: string;
-  target: number;
-  date: Date;
-  payload: DevicePayload;
-};
 
 export interface IHeartbeat extends IEntity {
   device: string;
@@ -296,13 +288,6 @@ export interface IDeviceProblem {
   takenName: string | null;
   takenAt: string | null;
 }
-
-export type DeviceContentItems = {
-  heartbeat: IHeartbeat;
-  device: IDevice;
-  deviceType: IDeviceProfile;
-  sensors: ISensorWithKey[];
-};
 
 export interface IForwardMap extends IEntity {
   name: string;

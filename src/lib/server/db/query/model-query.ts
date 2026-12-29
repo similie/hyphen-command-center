@@ -10,7 +10,6 @@ import {
   gte,
   lt,
   lte,
-  sql,
   inArray,
   getTableColumns,
   ilike,
@@ -25,26 +24,6 @@ export class ModelQuery<T extends BaseModel | BaseUIDModel> {
     this.db = db;
   }
 
-  public convertTableValues<T extends BaseModel | BaseUIDModel>(
-    values: any,
-    table: PgTableWithColumns<any>,
-  ): T | T[] {
-    const isArray = Array.isArray(values);
-
-    const store: T[] = [];
-    const columns = getTableColumns(table);
-    const rows = [...(isArray ? values : [values])];
-    for (const row of rows) {
-      const value: T = { ...row };
-      for (const col in columns) {
-        const name = columns[col].name as keyof T;
-        value[col as keyof T] = row[name];
-      }
-      store.push(value);
-    }
-    return isArray ? store : store[0];
-  }
-
   private omitBase(values: Partial<T>) {
     const send = {
       ...values,
@@ -56,29 +35,8 @@ export class ModelQuery<T extends BaseModel | BaseUIDModel> {
     return send;
   }
 
-  public snakeToCamelCase(obj: Record<string, any>) {
-    const omit = ["id", "uid", "created_at", "updated_at"];
-    for (const key in obj) {
-      if (obj.hasOwnProperty(key)) {
-        if (omit.includes(key)) {
-          continue;
-        }
-        const newKey = key.replace(/_([a-z])/g, (g) => g[1].toUpperCase());
-        if (newKey !== key) {
-          obj[newKey] = obj[key];
-          delete obj[key];
-        }
-      }
-    }
-    return obj;
-  }
-
   public select() {
     return this.db.select().from(this.table);
-  }
-
-  public allSelect() {
-    return this.select();
   }
 
   public async findOne(where: Partial<Record<keyof T, any>>) {
@@ -99,12 +57,6 @@ export class ModelQuery<T extends BaseModel | BaseUIDModel> {
     return values;
   }
 
-  public async countAll() {
-    const count = this.db.$count(this.table);
-    const values = await count;
-    return values;
-  }
-
   public async createOne(values: Partial<T>): Promise<T | null> {
     const insert = await this.insert(values);
     const value = insert.pop();
@@ -116,13 +68,6 @@ export class ModelQuery<T extends BaseModel | BaseUIDModel> {
 
   public insert(values: Partial<T>) {
     return this.db.insert(this.table).values(values).returning();
-  }
-
-  public insertMany(values: Partial<T>[]): Promise<T[]> {
-    return this.db
-      .insert(this.table)
-      .values(values)
-      .returning() as unknown as Promise<T[]>;
   }
 
   public update(
@@ -150,10 +95,6 @@ export class ModelQuery<T extends BaseModel | BaseUIDModel> {
       .delete(this.table)
       .where(this.where(values))
       .returning() as unknown as Promise<T[] | null>;
-  }
-
-  public executeRaw(query: string) {
-    return this.db.execute(sql.raw(query));
   }
 
   /**

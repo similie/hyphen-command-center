@@ -1,5 +1,5 @@
+import { HttpMethod } from "@similie/http-connector";
 import { type UUID } from "@similie/model-connect-entities";
-import { profileExpireTime } from "$lib/stores/deviceProfiles";
 import type { Visit } from "$lib/field/visit";
 import { HyphenModel } from "./base";
 import {
@@ -17,7 +17,6 @@ import {
   type ISourceRepository,
   type LatestReading,
   type SensorSetting,
-  HttpMethod,
   type Measured,
   type Replay,
 } from "../types";
@@ -144,11 +143,6 @@ export class DeviceModel extends HyphenModel<IDevice> {
     const now = new Date();
     const diff = now.getTime() - new Date(lastTouched).getTime();
     return diff < timeInMinutes * 60 * 1000; // 15 minutes
-  }
-
-  public static async isDeviceOnline(device: IDevice): Promise<boolean> {
-    const expireTime = await profileExpireTime(device);
-    return this.isOnline(device.lastTouched, expireTime);
   }
 
   public async invalidateCertificate(

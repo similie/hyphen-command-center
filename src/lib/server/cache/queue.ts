@@ -1,12 +1,10 @@
 import {
   Queue,
   Worker,
-  QueueEvents,
   type ConnectionOptions,
   type QueueOptions,
   type WorkerOptions,
   type Job,
-  type QueueEventsOptions,
   type JobsOptions,
 } from "bullmq";
 const getRedisConfig = () => {
@@ -16,7 +14,6 @@ const getRedisConfig = () => {
 export type JobValue = Job;
 export type qOptions = QueueOptions;
 export type wOptions = WorkerOptions;
-export type qEOptions = QueueEventsOptions;
 export type JOpt = JobsOptions;
 export class QueueManager {
   private readonly _connection: ConnectionOptions;
@@ -35,32 +32,6 @@ export class QueueManager {
 
   public get queueOpt() {
     return { connection: this.connection };
-  }
-
-  public delayMinutesOpt(minutes: number) {
-    const ttlMs = minutes * 60 * 1000;
-    const opt: qOptions = {
-      connection: this.connection,
-      defaultJobOptions: {
-        delay: ttlMs, // e.g. 7 days = 7 * 24 * 60 * 60 * 1000
-        removeOnComplete: true,
-        removeOnFail: true,
-      },
-    };
-    return opt;
-  }
-
-  public delayDaysOpt(days: number) {
-    const ttlMs = days * 24 * 60 * 60 * 1000;
-    const opt: qOptions = {
-      connection: this.connection,
-      defaultJobOptions: {
-        delay: ttlMs, // e.g. 7 days = 7 * 24 * 60 * 60 * 1000
-        removeOnComplete: true,
-        removeOnFail: true,
-      },
-    };
-    return opt;
   }
 
   public get workerOption() {
@@ -96,19 +67,6 @@ export class QueueManager {
     const q = new Queue(name, opt);
     this._qMap.set(name, q);
     return q;
-  }
-
-  public qEvents(
-    name: string,
-    opt: qEOptions = { connection: this._connection },
-  ) {
-    if (!opt.connection) {
-      opt.connection = this._connection;
-    }
-    if (!this._qMap.has(name)) {
-      this.queue(name);
-    }
-    return new QueueEvents(name, opt);
   }
 
   public worker(

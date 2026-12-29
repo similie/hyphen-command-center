@@ -4,22 +4,6 @@ export const isAdminUser = (user: UserModel): boolean => {
   return user.role >= UserRoles.ADMIN;
 };
 
-export const requiresRegistration = (user?: UserModel): boolean => {
-  if (!user) {
-    return false;
-  }
-
-  if (user.role !== UserRoles.GUEST) {
-    return false;
-  }
-
-  if (user.registered) {
-    return false;
-  }
-  const value = user.applicationComplete ?? true;
-  return !value;
-};
-
 export enum UserRoles {
   UNRESTRICTED = -1,
   ADMIN = 5,
@@ -58,12 +42,6 @@ export type UserValidityCheckResponse = {
   username?: boolean;
   email?: boolean;
 };
-
-export enum UserValidityResults {
-  PRISTINE = 0,
-  INVALID = -1,
-  VALID = 1,
-}
 
 export interface UserModel extends BaseUIDModel {
   name: string;

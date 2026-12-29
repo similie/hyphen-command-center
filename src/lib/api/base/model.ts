@@ -50,34 +50,4 @@ export abstract class ApiModel<
     const data = await results.json();
     return Array.isArray(data) ? data.pop() : data;
   }
-
-  public async jsonStreamer(response: Response, cb: (part: any) => void) {
-    if (!response.body) {
-      throw new Error("Streaming is not available");
-    }
-
-    const reader = response.body.getReader();
-    const decoder = new TextDecoder();
-    let buffer = ""; // Buffer to accumulate incomplete JSON chunks
-    // try {
-    while (true) {
-      // Read from the stream
-      const { value, done } = await reader.read();
-      if (done) break;
-      buffer += decoder.decode(value, { stream: true });
-      try {
-        // Split the buffer by newlines or another delimiter if JSON objects are separated by that
-        const parts = buffer.split("\n").filter((part) => part.trim());
-        for (const stringPart of parts) {
-          const part = JSON.parse(stringPart);
-          cb(part);
-        }
-        // Clear buffer after successful processing
-        buffer = "";
-      } catch (error) {
-        // If parsing fails, keep accumulating buffer until a full JSON is received
-        console.error("Error parsing chunk, accumulating buffer:", error);
-      }
-    }
-  }
 }

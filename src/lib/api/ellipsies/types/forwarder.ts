@@ -32,17 +32,6 @@ export enum ForwarderTargetKind {
   HTTP = "http",
 }
 
-export type MsgCtx = {
-  topic: string;
-  message: Buffer | string | any;
-  payload?: any; // e.g. decoded data
-  _uid: string;
-  device: any; // your Device type
-  ts?: Date;
-  keys?: Record<string, Record<string, string>>;
-  artifacts?: Record<string, any>; // e.g. decoded data, maps, etc.
-};
-
 export enum ParameterToForwardValue {
   HEADERS = "headers",
   BODY = "body",

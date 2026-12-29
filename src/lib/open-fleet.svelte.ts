@@ -302,9 +302,6 @@ export class Fleet {
       // Then it is only for this visit.
     }
   };
-  public readonly layerWaits = $derived.by(
-    () => !!this.layer && !this.measured[String(this.layer.id)],
-  );
   private average(readings: Reading[]) {
     const values = readings.flatMap(({ state, value }) =>
       state === "ok" && value !== null ? [value] : [],

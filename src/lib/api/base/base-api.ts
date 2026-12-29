@@ -7,10 +7,6 @@ export class BaseApi extends HttpConnection {
     this.baseUrl = baseUrl;
   }
 
-  protected removeTrailingSlash(url: string) {
-    return url.replace(/\/$/, "");
-  }
-
   private encodeParams(params: any, path?: string) {
     if (!params) {
       return "";
@@ -39,10 +35,6 @@ export class BaseApi extends HttpConnection {
       this.baseUrl.endsWith("/") ? "" : "/"
     }${path}${this.encodeParams(params, path)}`;
   }
-  protected parseData(data: any) {
-    return { data: JSON.stringify(data) };
-  }
-
   protected parseBody(body: any) {
     return { body: JSON.stringify(body) };
   }

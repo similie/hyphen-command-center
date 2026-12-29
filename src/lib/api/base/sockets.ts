@@ -1,4 +1,4 @@
-import type { SocketMessage, SocketMessageCallback } from "$lib/types";
+import type { SocketMessageCallback } from "$lib/types";
 import { checkConnection, outage, sessionEnded } from "$lib/stores/connection";
 import { delay } from "$lib/utils";
 import { get } from "svelte/store";
@@ -86,7 +86,7 @@ export class WebSocketClient {
     return this.socket.emit(topic, payload);
   }
 
-  public listen(topic: string, callback: SocketMessageCallback): void {
+  public listen<T>(topic: string, callback: SocketMessageCallback<T>): void {
     if (!this.socket.active) {
       // It was turned away when an earlier session ended.
       this.connect();
@@ -94,7 +94,7 @@ export class WebSocketClient {
     this.socket.on(topic, callback);
   }
 
-  public forget(topic: string, callback: SocketMessageCallback): void {
+  public forget<T>(topic: string, callback: SocketMessageCallback<T>): void {
     this.socket.off(topic, callback);
   }
 

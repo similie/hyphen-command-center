@@ -31,8 +31,6 @@ export interface ISensor extends IEntity {
   avatar?: UUID;
 }
 
-export type ISensorWithKey = ISensor & { relation: { key: string } };
-
 export interface ISite extends IEntity {
   name: string;
   /** An IANA name, such as "America/Bogota". */

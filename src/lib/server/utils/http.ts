@@ -1,6 +1,5 @@
 import type { SiteConfig } from "$lib/types";
 import { error, type RequestEvent, redirect } from "@sveltejs/kit";
-import { Agent } from "https";
 
 export const SendRedirect = (
   location: string,
@@ -50,13 +49,4 @@ export const SendJson = (data: any) => {
 
 export const SendJsonError = (status: number, errorMessage: any): Response => {
   return error(status, JSON.stringify({ error: errorMessage }));
-};
-
-export const certificateDodgingAgent = (config: SiteConfig) => {
-  if (config.applicationApi.startsWith("http://")) {
-    return false;
-  }
-  return new Agent({
-    rejectUnauthorized: false,
-  });
 };

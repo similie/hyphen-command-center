@@ -30,51 +30,6 @@ export class HttpConnection {
     return fetch;
   }
 
-  private async sendResponseAsText(
-    response: Response,
-    cb: (chunk: string, done: boolean) => Promise<void>,
-  ) {
-    const results = await response.text();
-    const asArray = results.split("\n").filter((r: string) => !!r);
-    for (const obj of asArray) {
-      await cb(obj, true);
-    }
-    return { length: results.length, chunks: results };
-  }
-
-  public async fetchStreamData(
-    response: Response,
-    cb: (chunk: string, done: boolean) => Promise<any>,
-  ) {
-    if (!response.ok) {
-      throw new Error(`HTTP error! status: ${response.status}`);
-    }
-    if (!response.body) {
-      throw new Error("ReadableStream not supported on this browser.");
-    }
-    if (!response.body.getReader) {
-      return this.sendResponseAsText(response, cb);
-    }
-
-    const reader = response.body.getReader();
-    const decoder = new TextDecoder();
-    let length = 0; // keep track of how much data we've received
-    let chunks = ""; // hold the data chunks
-    const run = true;
-    while (run) {
-      const { done, value } = await reader.read();
-      if (done) {
-        console.log("Stream complete");
-        break;
-      }
-      length += value.length;
-      const chunk = decoder.decode(value, { stream: true });
-      chunks += chunk;
-      await cb(chunk, done);
-    }
-    return { chunks, length };
-  }
-
   /**
    * @public
    * @name appendCorsToConfig
@@ -170,11 +125,6 @@ export class HttpConnection {
     init.method = HttpMethod.POST;
     return this.send(input, init);
   }
-}
-
-export interface IRawHttpQuery {
-  url: string;
-  http: HttpConnection;
 }
 
 export { AUTHENTICATION_TOKEN_COOKIE };

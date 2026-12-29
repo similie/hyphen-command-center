@@ -44,25 +44,3 @@ export interface BaseUIDModel {
   created_at: Date | number;
   updated_at: Date | number;
 }
-export type HeadingElement = { title: string; href?: string };
-export type ModelTab = {
-  model: any;
-  schema: FormField[];
-  headings: HeadingElement[];
-  name: string;
-  heading: string;
-  active?: boolean;
-};
-export type ModelChangeType<t extends BaseModel | BaseUIDModel> = {
-  action: ModelActions;
-  model: t;
-};
-
-export enum ModelActions {
-  CREATE,
-  UPDATE,
-  DELETE,
-  DETACH,
-  ATTACH,
-  CLEAR,
-}

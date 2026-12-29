@@ -78,12 +78,6 @@ export class ApplicationDocumentApi extends ApiModel<ApplicationDocumentModel> {
     return { error };
   }
 
-  public async findHash(hash: string): Promise<DocumentHashModel | null> {
-    const results = await this.get(this.urlSet(`source/hash/${hash}`));
-    const res = await results.json();
-    return res.hash;
-  }
-
   public async createHash(
     hash: string,
     document: UUID,

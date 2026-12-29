@@ -1,44 +1,4 @@
-import type { Component } from "svelte";
-import type { BaseUIDModel, FormField, UUID } from "./base-model";
-import type { UserRoles } from "./user";
-
-export enum OnSubmitAction {
-  LOCK = "lock",
-  CLEAR = "clear",
-  RETAIN = "retain",
-}
-
-export interface ApplicationSubmissionModel extends BaseUIDModel {
-  values: Record<string, any>; // Submission values (e.g., essay, documents)
-  token: string;
-  application: UUID;
-  user?: UUID;
-  draft: boolean;
-}
-
-export type ApplicationSubmissionModelWithForm = {
-  application_submission: ApplicationSubmissionModel;
-  form_application: ApplicationModel;
-};
-
-export interface ApplicationTokenModel extends BaseUIDModel {
-  token: string;
-  application: UUID;
-}
-
-export interface ApplicationModel extends BaseUIDModel {
-  forms: FormModel[] | UUID[]; // Submission values (e.g., essay, documents)
-  active: boolean;
-  role: UserRoles;
-  name: string;
-}
-
-export interface FormModel extends BaseUIDModel {
-  form: FormModelValue[]; // Submission values (e.g., essay, documents)
-  active: boolean;
-  role: UserRoles;
-  name: string;
-}
+import type { FormField } from "./base-model";
 
 export interface FormModelValue
   extends Omit<
@@ -66,12 +26,6 @@ export enum FormTypeEnum {
   SELECT = "select",
   RADIO = "radio",
 }
-
-export type FormValueModel = {
-  name: string;
-  type: FormTypeEnum;
-  icon: Component;
-};
 
 /**
  * export type FormField = {

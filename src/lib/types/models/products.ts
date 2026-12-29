@@ -11,16 +11,3 @@ export interface ProductsModel extends BaseUIDModel {
   meta: Record<string, any>;
   service: boolean;
 }
-
-export type ProductsForCartModel = {
-  sku: string;
-  name: string;
-  price: number;
-  quantity: number;
-  // locked?: boolean;
-};
-
-export type ProductsSearchResults = {
-  products: ProductsModel[];
-  count: number;
-};

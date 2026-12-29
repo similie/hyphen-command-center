@@ -27,17 +27,6 @@ export class DecoderModel extends HyphenModel<IDecoder> {
     const thisUrl = this.formatUrl(`test`);
     return this.connect<{ results: any }>(thisUrl, HttpMethod.POST, payload);
   }
-
-  async nameCheck(name: string) {
-    const thisUrl = this.formatUrl(`check`);
-    const results = await this.connectRaw(thisUrl, HttpMethod.GET, { name });
-    if (!results.ok) {
-      throw new Error("Failed to check decoder name");
-    }
-
-    const values = await results.json();
-    return values.ok;
-  }
 }
 
 export class ForwardMapModel extends HyphenModel<IForwardMap> {

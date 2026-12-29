@@ -12,14 +12,6 @@ export type CartItem = {
   image: UUID;
 };
 
-export type CartSnapshot = {
-  id: UUID;
-  userId?: string | null;
-  items: CartItem[];
-  createdAt: string; // ISO
-  updatedAt: string; // ISO
-};
-
 export enum PaymentType {
   CASH = "cash",
   INVOICE = "invoice",

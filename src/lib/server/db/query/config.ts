@@ -1,7 +1,7 @@
 import { and, eq, sql } from "drizzle-orm";
 import { ConfigTable, UserConfigTable, UserTable } from "../schema";
 import { ModelQuery } from "./model-query";
-import type { SiteConfig, SystemConfig, UserConfig, UUID } from "$lib/types";
+import type { SiteConfig, UserConfig, UUID } from "$lib/types";
 import { CacheKeys, createCacheKey } from "$lib/utils/cache";
 import { RedisCache } from "$lib/server/cache/redis";
 import type { Preferences } from "$lib/preferences";
@@ -80,18 +80,6 @@ export class ConfigQuery extends ModelQuery<SiteConfig> {
             .returning({ theme, times, units });
       return saved as Preferences;
     });
-  }
-
-  public async getSystemConfig(
-    userId: UUID,
-    key = "default",
-  ): Promise<SystemConfig> {
-    const site = await this.getSiteConfig(key);
-    const user = await this.getUserConfig(userId);
-    return {
-      site,
-      user,
-    };
   }
 
   public async getSiteConfig(key = "default"): Promise<SiteConfig> {

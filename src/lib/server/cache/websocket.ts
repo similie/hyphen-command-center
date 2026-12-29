@@ -204,31 +204,6 @@ export class SocketServer {
     this._io.to(SocketServer.roomFor(from)).emit(topic, data);
   }
 
-  public async sendToClient(
-    clientId: string,
-    message: SocketMessage,
-  ): Promise<void> {
-    if (!this._io) {
-      throw new Error("IO not initialized");
-    }
-
-    const connected = await this.connected();
-    if (!connected) {
-      throw new Error("Failed to connect to the socket");
-    }
-
-    try {
-      const client = this._io.to(clientId);
-      if (!client) {
-        return;
-      }
-
-      client.emit(message.topic, message.data);
-    } catch (e) {
-      console.error("Error sending message to client:", e);
-    }
-  }
-
   public async broadcast(
     message: SocketMessage,
     from?: UserRoles,

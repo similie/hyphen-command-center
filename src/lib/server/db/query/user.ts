@@ -9,7 +9,6 @@ import {
   type Session,
   UserRoles,
   VerificationContext,
-  type VerificationToken,
 } from "$lib/types";
 import bcrypt from "bcryptjs";
 import { randomBytes, randomUUID } from "node:crypto";
@@ -38,8 +37,6 @@ import type { SerializeOptions } from "cookie";
 import { validate } from "uuid";
 import {
   AUTHENTICATION_TOKEN_COOKIE,
-  CacheKeys,
-  createCacheKey,
   EllipsiesConnector,
   emailRegex,
 } from "$lib";
@@ -596,35 +593,6 @@ export class UserQuery extends ModelQuery<UserModel> {
     return this.sendPasswordLink(person, config, url);
   }
 
-  public async getCounts() {
-    const query = `SELECT
-  COALESCE(p.name, 'all') AS plan,
-  COUNT(*)::int4                AS count
-FROM api_key AS k
-JOIN api_plan AS p
-  ON k.plan = p.uid
-WHERE k.active IS TRUE
-GROUP BY ROLLUP(p.name)
-ORDER BY
-  -- put the total first (labeled “all”), then alphabetically:
-  CASE WHEN p.name IS NULL THEN 0 ELSE 1 END,
-  plan;`;
-    return this.db.execute(query);
-  }
-
-  public async metrics() {
-    const total = await this.countAll();
-    const active = await this.count({ active: true });
-    const inactive = await this.count({ active: false });
-    const counts = await this.getCounts();
-    return {
-      total,
-      active,
-      inactive,
-      counts,
-    };
-  }
-
   public static applyHyphenApiBase(event: RequestEvent, config: SiteConfig) {
     const { cookies } = event;
     const sessionToken = cookies.get(UserQuery.SESSION_COOKIE);
@@ -711,15 +679,6 @@ ORDER BY
     return cookies.get(UserQuery.SESSION_COOKIE) || "";
   }
 
-  public static filterPasswords(users: UserModel[] | UserModel) {
-    const uq = new UserQuery();
-    return uq.filterAllPasswords(Array.isArray(users) ? users : [users]);
-  }
-
-  private filterAllPasswords(users: UserModel[]) {
-    return users.map((user) => this.omitPassword(user));
-  }
-
   public async updatePassword(password: string, uid: UUID) {
     const hashedPassword = await this.hash(password);
     const updated = await this.update(
@@ -761,12 +720,6 @@ ORDER BY
     }
     // Check if the token is about to expire within the threshold
     return timeRemaining < thresholdInSeconds;
-  }
-
-  public static setTokenToHeaders(sessionJWTToken: String) {
-    return {
-      Authorization: `Bearer ${sessionJWTToken}`,
-    };
   }
 
   public get sessionUserCookieMeta(): SerializeOptions & {

@@ -23,11 +23,6 @@ export const APPLICATION_ROUTING = () => {
   };
 };
 
-export const isPhone = (value: string) => {
-  const phoneRegex = /^\+?[1-9]\d{1,14}$/; // E.164 format
-  return phoneRegex.test(value);
-};
-
 export const isEmail = (value: string) => {
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
   return emailRegex.test(value);

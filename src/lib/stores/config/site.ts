@@ -22,9 +22,3 @@ export const siteConfig = writable<SiteConfig>({
   applicationURL: "http://localhost:5173/",
   twoFactorAuth: false,
 });
-
-export const siteConfigInstance = () => {
-  return new Promise<SiteConfig>((resolve) => {
-    siteConfig.subscribe(resolve);
-  });
-};

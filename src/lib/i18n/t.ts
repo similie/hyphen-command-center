@@ -40,12 +40,3 @@ export const t = (key: string, options: any = {}) => {
   const $format = unwrapFunctionStore(format);
   return $format(key, options);
 };
-
-export const getCurrentLanguage = (): string => {
-  const locale = getLocaleFromNavigator(); // Get the current locale
-  return locale || AvailableLanguages[0].key;
-};
-
-export const getShortLocale = (): string => {
-  return getCurrentLanguage().split("-")[0];
-};
