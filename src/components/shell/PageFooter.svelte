@@ -14,7 +14,6 @@
   <LicenseAgreement
     bind:open={agreement}
     licenseAgreement={page.data.licenseAgreement}
-    contentOnly
   />
 {/if}
 <LicenseSimilie bind:open={license} />

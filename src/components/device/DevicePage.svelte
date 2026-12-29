@@ -1,10 +1,10 @@
 <script lang="ts">
   import { page } from "$app/state";
-  import { DeviceFlashTools } from "$components";
+  import Flash from "$components/flash/Flash.svelte";
   import Loaded from "$components/fleet/Loaded.svelte";
   import DeviceStatus from "$components/models/current/devices/DeviceStatus.svelte";
   import DeviceProblems from "$components/problems/DeviceProblems.svelte";
-  import { Button, Drawer } from "$components/ui";
+  import { Button } from "$components/ui";
   import { Page } from "$layouts";
   import { _t, clock, siteUser, UserRoles, type IDevice } from "$lib";
   import { forDevice } from "$lib/forwarders";
@@ -96,7 +96,5 @@
 </Page>
 
 {#if manages}
-  <Drawer bind:open={flashing} wide title={$_t("Flash utilities")}>
-    <DeviceFlashTools device={open.device} />
-  </Drawer>
+  <Flash device={open.device} bind:open={flashing} />
 {/if}

@@ -25,7 +25,7 @@ test("a function says its value and answer, and never a password", () => {
     { kind: "call", name: "mystery", answer: "0" },
   ]), [
     ["Set publication interval", "{value}, and the device answered {answer}", { value: "5 minutes", answer: "1" }, false],
-    ["Set wifi", "The device answered {answer}", { answer: "1" }, false],
+    ["Set WiFi", "The device answered {answer}", { answer: "1" }, false],
     ["Set publication interval", "{value}, without an answer", { value: "5 minutes" }, true],
     ["Mystery", "The device answered {answer}", { answer: "0" }, false],
   ]);

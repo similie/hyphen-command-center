@@ -14,10 +14,8 @@
     viewAs,
     watchConnection,
   } from "$lib";
-  import { flowbite } from "$lib/flowbite";
   import { roleFor } from "$lib/navigation";
   import { DeviceProfileStore } from "$lib/stores/deviceProfiles";
-  import { ThemeProvider } from "flowbite-svelte";
   import { onMount } from "svelte";
   let { children } = $props();
   const real = $derived(page.data?.session?.user);
@@ -49,9 +47,7 @@
 </script>
 
 <Toasts />
-<ThemeProvider theme={flowbite}>
-  <Primary>
-    {#if hidden}<NotForThem />{:else}{@render children()}{/if}
-  </Primary>
-  <SessionEnded />
-</ThemeProvider>
+<Primary>
+  {#if hidden}<NotForThem />{:else}{@render children()}{/if}
+</Primary>
+<SessionEnded />

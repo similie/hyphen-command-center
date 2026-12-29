@@ -1,7 +1,7 @@
 <script lang="ts">
   import { afterNavigate } from "$app/navigation";
   import { page } from "$app/state";
-  import { CreateNewDevice } from "$components";
+  import NewDevice from "$components/device/NewDevice.svelte";
   import DeviceCard from "$components/fleet-map/DeviceCard.svelte";
   import FleetMap from "$components/fleet-map/FleetMap.svelte";
   import Headline from "$components/fleet-map/Headline.svelte";
@@ -9,7 +9,7 @@
   import ReplayBar from "$components/fleet-map/ReplayBar.svelte";
   import SiteList from "$components/fleet-map/SiteList.svelte";
   import GetStarted from "$components/models/current/devices/GetStarted.svelte";
-  import { Button, Drawer, EmptyState, Message, Panel } from "$components/ui";
+  import { Button, EmptyState, Message, Panel } from "$components/ui";
   import {
     _t,
     clock,
@@ -178,9 +178,7 @@
   {/if}
 </div>
 
-<Drawer bind:open={creating} wide title={$_t("Create a device")}>
-  <CreateNewDevice />
-</Drawer>
+<NewDevice bind:open={creating} />
 
 <style>
   .fleet {

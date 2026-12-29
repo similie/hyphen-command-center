@@ -11,8 +11,16 @@ import {
 } from "drizzle-orm/pg-core";
 
 import { UserTable } from "./user";
-import { PaymentType } from "$lib/types";
 import { generateUniqueId } from "$lib/utils/tools";
+
+enum PaymentType {
+  CASH = "cash",
+  INVOICE = "invoice",
+  PAYPAL = "paypal",
+  STRIPE = "stripe",
+  SCHOLARSHIP = "scholarship",
+  BANK_TRANSFER = "bank_transfer",
+}
 
 /**
  * @name CartInvoiceTable

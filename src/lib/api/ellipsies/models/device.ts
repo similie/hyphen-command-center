@@ -1,7 +1,8 @@
 import { HttpMethod } from "@similie/http-connector";
 import { type UUID } from "@similie/model-connect-entities";
 import type { Visit } from "$lib/field/visit";
-import { HyphenModel } from "./base";
+import { fromBuild } from "$lib/flashing";
+import { HyphenModel, Refused } from "./base";
 import {
   type DayOfReadings,
   type DeviceStatistics,
@@ -157,37 +158,57 @@ export class DeviceModel extends HyphenModel<IDevice> {
   public async buildArtifact(deviceId: string, buildId: string) {
     const thisUrl = this.formatUrl(`artifacts/${deviceId}/${buildId}`);
     const results = await this.connectRaw(thisUrl);
-    const blob = await results.blob();
-    return blob;
+    if (!results.ok) throw new Refused(results.status);
+    return results.blob();
   }
 
-  public async buildCloudFlashConfig(
-    deviceId: string,
+  /** Tells a device to fetch a build and install it. */
+  public updateOverTheAir(
+    identity: string,
     buildId: string,
     /** Where the device downloads it from. */
     host: string,
   ): Promise<IDeviceConfig> {
-    const thisUrl = this.formatUrl(`ota`);
-    const results = await this.connectRaw(thisUrl, HttpMethod.POST, {
-      deviceId,
+    return this.ask("ota", HttpMethod.POST, {
+      deviceId: identity,
       buildId,
       host,
     });
-    const config = await results.json();
-    return config;
   }
-  public async flashDeviceLocal(
+
+  /** Builds firmware for a device. Gives back the id of the build, if there is one. */
+  public async build(
     device: IDevice,
-    config: Record<string, any>,
-    cb: (data: string) => Promise<void>,
-  ) {
-    const thisUrl = this.formatUrl(`local-flash`);
-    return await this.streamer(
-      thisUrl,
-      HttpMethod.POST,
-      { device: device.id, config },
-      cb,
-    );
+    config: Record<string, unknown>,
+    onlog: (text: string) => void,
+  ): Promise<string | undefined> {
+    const url = this.formatUrl("local-flash");
+    const response = await this.connectRaw(url, HttpMethod.POST, {
+      device: device.id,
+      config,
+    });
+    if (!response.ok || !response.body) {
+      const answer = await response.json().catch(() => undefined);
+      throw new Refused(response.status, answer?.message);
+    }
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let build: string | undefined;
+    let rest = "";
+    const take = (chunk: string) => {
+      const said = fromBuild(chunk);
+      build = said.build ?? build;
+      if (said.text) onlog(`${said.text}\n`);
+    };
+    for (;;) {
+      const { done, value } = await reader.read();
+      const all = rest + decoder.decode(value, { stream: !done });
+      // A line can arrive in two halves.
+      const end = done ? all.length : all.lastIndexOf("\n") + 1;
+      take(all.slice(0, end));
+      rest = all.slice(end);
+      if (done) return build;
+    }
   }
 }
 

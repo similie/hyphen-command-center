@@ -9,8 +9,8 @@
     type SocketMessage,
     _t,
   } from "$lib";
-  import PaginationControls from "$components/input/PaginationControls.svelte";
   import {
+    Pages,
     Button,
     DataTable,
     EmptyState,
@@ -251,10 +251,5 @@
     </Panel>
   {/if}
 
-  <PaginationControls
-    count={matches}
-    {limit}
-    bind:currentPage={page}
-    onChange={load}
-  />
+  <Pages count={matches} {limit} bind:page onchange={load} />
 </div>

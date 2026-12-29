@@ -1,36 +1,9 @@
-import type { Component } from "svelte";
 
 // Define the form field type
 export type SelectOptionValues = {
   name: string;
   value: number | string | undefined;
 };
-export type FormField = {
-  name: string;
-  print?: string;
-  label: string;
-  type: string;
-  value: any;
-  required: boolean;
-  max?: number | string | Date;
-  min?: number | string | Date;
-  locale?: string;
-  pattern?: string;
-  steps?: number;
-  template?: Component<any>;
-  props?: any;
-  bindOn?: string[];
-  time?: boolean;
-  selectOptions?: SelectOptionValues[];
-  validate?: (value: any) => boolean;
-  placeholder?: string;
-  errors?: Record<string, boolean>;
-  isDirty?: boolean;
-  hasError?: boolean;
-  multiple?: boolean;
-  accept?: string;
-};
-
 // this ensures we can use it in the frontend
 export type UUID = `${string}-${string}-${string}-${string}-${string}`;
 export interface BaseModel {

@@ -15,7 +15,7 @@ const inText = (value: unknown) =>
       : JSON.stringify(value);
 
 /** What was typed, as the kind of value it was meant to be. */
-const valueOf = (text: string, kind: string) => {
+export const valueOf = (text: string, kind: string) => {
   if (kind === "string") return text;
   if (kind === "number")
     return Number.isFinite(Number(text)) ? Number(text) : text;

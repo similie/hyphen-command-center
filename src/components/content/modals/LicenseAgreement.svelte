@@ -1,45 +1,14 @@
 <script lang="ts">
-  import { type LicenseAgreementModel, type Registration, _t } from "$lib";
-  import { Modal, Button } from "flowbite-svelte";
+  import { Dialog } from "$components/ui";
+  import { _t, type LicenseAgreementModel } from "$lib";
   import { MarkdownContentRender } from "../markdown";
+  /** What the people who run this install wrote about using it. */
   let {
-    open = $bindable(),
-    registration,
+    open = $bindable(false),
     licenseAgreement,
-    onAccept,
-    onClose,
-    contentOnly = false,
-  } = $props<{
-    open: boolean;
-    registration?: Partial<Registration>;
-    licenseAgreement: LicenseAgreementModel;
-    onAccept?: (reg: Partial<Registration>) => void;
-    onClose?: () => void;
-    contentOnly?: boolean;
-  }>();
+  }: { open?: boolean; licenseAgreement: LicenseAgreementModel } = $props();
 </script>
 
-<Modal
-  autoclose={false}
-  outsideclose={false}
-  dismissable={contentOnly || false}
-  title={$_t("Terms of Service")}
-  bind:open
->
+<Dialog bind:open wide title={$_t("Usage agreement")}>
   <MarkdownContentRender content={licenseAgreement.content} />
-
-  {#snippet footer()}
-    {#if !contentOnly}
-      <Button
-        onclick={() => {
-          open = false;
-          onClose && onClose();
-        }}
-        color="alternative">{$_t("Decline")}</Button
-      >
-      <Button class="ml-auto" onclick={() => onAccept && onAccept(registration)}
-        >{$_t("I accept")}</Button
-      >
-    {/if}
-  {/snippet}
-</Modal>
+</Dialog>

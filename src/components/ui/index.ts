@@ -10,5 +10,6 @@ export { default as Drawer } from "./Drawer.svelte";
 export { default as Message } from "./Message.svelte";
 export { default as EmptyState } from "./EmptyState.svelte";
 export { default as Status } from "./Status.svelte";
+export { default as Pages } from "./Pages.svelte";
 export { default as Strip } from "./Strip.svelte";
 export { default as PageHead } from "./PageHead.svelte";

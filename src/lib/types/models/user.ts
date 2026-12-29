@@ -24,15 +24,6 @@ export const UserRolesStringsNames = {
   "0": "Blocked",
 };
 
-export enum UserRolesStrings {
-  BLOCKED = "Blocked",
-  GUEST = "Guest",
-  USER = "Visitor",
-  MANAGER = "Manager",
-  USER_MANAGER = "User Manager",
-  ADMIN = "Admin",
-}
-
 export type UserValidityCheck = {
   username?: string;
   email?: string;

@@ -1,0 +1,57 @@
+<script lang="ts">
+  import { Drawer, Tabs } from "$components/ui";
+  import { _t, type IDevice } from "$lib";
+  import { asked } from "$lib/flashing";
+  import type { Setting } from "$lib/profiles";
+  import { DeviceProfileStore } from "$lib/stores/deviceProfiles";
+  import { untrack } from "svelte";
+  import OverTheAir from "./OverTheAir.svelte";
+  import Usb from "./Usb.svelte";
+  /** New firmware for one device, by cable or over the air. */
+  let { device, open = $bindable(false) }: { device: IDevice; open?: boolean } =
+    $props();
+  const id = $props.id();
+  const profile = $derived(
+    $DeviceProfileStore.find((one) => one.id === device.profile),
+  );
+  let way = $state("usb");
+  let busy = $state(false);
+  let rows = $state<Setting[]>([]);
+  // The settings are asked anew each time, and stay while somebody switches between the two.
+  $effect(() => {
+    if (!open) return;
+    const found = profile;
+    untrack(() => {
+      rows = found ? asked(found) : [];
+      way = found?.cloudFlash && device.lastTouched ? "air" : "usb";
+    });
+  });
+</script>
+
+<Drawer
+  bind:open
+  wide
+  keep
+  title={$_t("Flash {name}", { values: { name: device.name } })}
+>
+  <div class="grid gap-5">
+    {#if profile?.cloudFlash && !busy}
+      <Tabs
+        label={$_t("How to flash")}
+        tabs={[
+          { value: "usb", label: $_t("USB") },
+          { value: "air", label: $_t("Over the air") },
+        ]}
+        bind:current={way}
+        panel="{id}-panel"
+      />
+    {/if}
+    <div id="{id}-panel" class="grid gap-5">
+      {#if way === "air" && profile}
+        <OverTheAir {device} {profile} bind:rows bind:busy />
+      {:else}
+        <Usb {device} {profile} bind:rows bind:busy />
+      {/if}
+    </div>
+  </div>
+</Drawer>

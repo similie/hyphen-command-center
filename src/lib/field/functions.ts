@@ -3,6 +3,11 @@ import { describe } from "../commands.ts";
 
 export type Offered = { name: string; about: ICommandDescription };
 
+/** Short for something, however somebody typed it. */
+const SHORT_FOR = new Set(
+  "ADC API APN BLE CPU DNS GPIO GPS HTTP HTTPS ID IP LED LTE MAC MQTT NTP OTA PIN SDI SIM SSID TCP TLS UDP URL USB UTC".split(" "),
+);
+
 /** What a device calls a function, to read: "setBatterySleepThreshold" is "Set battery sleep threshold". */
 export const nameInWords = (name: string) => {
   const words = name
@@ -11,7 +16,11 @@ export const nameInWords = (name: string) => {
     .split(/[\s_-]+/)
     .filter(Boolean)
     // An abbreviation such as APN stays as it is.
-    .map((word) => (/^\p{Lu}{2,}\d*$/u.test(word) ? word : word.toLowerCase()))
+    .map((word) => {
+      if (SHORT_FOR.has(word.toUpperCase())) return word.toUpperCase();
+      if (word.toLowerCase() === "wifi") return "WiFi";
+      return /^\p{Lu}{2,}\d*$/u.test(word) ? word : word.toLowerCase();
+    })
     .join(" ");
   return words ? words[0].toUpperCase() + words.slice(1) : name;
 };

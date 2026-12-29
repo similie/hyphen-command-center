@@ -1,6 +1,7 @@
 <script lang="ts">
-  import { CreateNewDevice, DevicesTable } from "$components";
-  import { Button, Drawer } from "$components/ui";
+  import NewDevice from "$components/device/NewDevice.svelte";
+  import DevicesTable from "$components/models/current/devices/DevicesTable.svelte";
+  import { Button } from "$components/ui";
   import { Page } from "$layouts";
   import { _t, siteUser, UserRoles } from "$lib";
 
@@ -31,6 +32,4 @@
   <DevicesTable {editable} bind:count oncreate={() => (creating = true)} />
 </Page>
 
-<Drawer bind:open={creating} wide title={$_t("Create a device")}>
-  <CreateNewDevice />
-</Drawer>
+<NewDevice bind:open={creating} />

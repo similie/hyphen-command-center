@@ -51,14 +51,6 @@ export type Measured = {
   values: Record<string, unknown>;
 };
 
-export enum ConnectionType {
-  WIFI_PREFERRED,
-  CELLULAR_PREFERRED,
-  WIFI_ONLY,
-  CELLULAR_ONLY,
-  NONE,
-}
-
 export const ConnectionTypeNames = {
   "0": "WiFi Preferred",
   "1": "Cellular Preferred",

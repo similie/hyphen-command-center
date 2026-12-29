@@ -1,4 +1,4 @@
-import { generateUserApiKey } from "$lib/server/utils/security";
+import CryptoJS from "crypto-js";
 import { UserRoles } from "$lib/types";
 import {
   pgTable,
@@ -10,6 +10,15 @@ import {
   text,
 } from "drizzle-orm/pg-core";
 import { UserTable } from "./user";
+
+/**
+ * Generates a cryptographically secure API key.
+ * @returns A 32-character hexadecimal string (128 bits).
+ */
+const generateUserApiKey = (): string => {
+  const apiKey = CryptoJS.lib.WordArray.random(16).toString(CryptoJS.enc.Hex);
+  return apiKey;
+};
 
 export const SpaceTagsTable = pgTable("space_tags", {
   uid: uuid("uid").notNull().defaultRandom().primaryKey(),

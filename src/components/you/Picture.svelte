@@ -1,8 +1,8 @@
 <script lang="ts">
-  import ImageCropperModal from "$components/content/modals/ImageCropperModal.svelte";
   import { Button } from "$components/ui";
   import UserAvatar from "$components/user/UserAvatar.svelte";
-  import { _t, type ApplicationDocumentModel, type UserRoles, type UUID } from "$lib";
+  import { _t, type UserRoles, type UUID } from "$lib";
+  import CropPicture from "./CropPicture.svelte";
   /** A picture and the ways to change it. It is kept together with the rest of the form. */
   let {
     avatar = $bindable(),
@@ -20,22 +20,11 @@
     role?: UserRoles;
   } = $props();
   let open = $state(false);
-  let fileUrl = $state("");
-
-  const choose = () => {
-    // Always a new file, never the one that was there.
-    fileUrl = "";
-    open = true;
-  };
-  const take = (picture: ApplicationDocumentModel) => {
-    avatar = picture.uid;
-    open = false;
-  };
 </script>
 
 <div class="flex flex-wrap items-center gap-3">
   <UserAvatar {avatar} {square} />
-  <Button {disabled} onclick={choose}
+  <Button {disabled} onclick={() => (open = true)}
     >{avatar ? $_t("Change picture") : $_t("Add a picture")}</Button
   >
   {#if avatar}
@@ -44,11 +33,9 @@
     >
   {/if}
 </div>
-<ImageCropperModal
+<CropPicture
+  bind:open
   {title}
   {role}
-  aspect={1}
-  document={take}
-  bind:fileUrl
-  bind:open
+  onpicture={({ uid }) => (avatar = uid)}
 />

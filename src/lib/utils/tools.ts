@@ -1,56 +1,14 @@
 import type { UUID } from "$lib/types";
 import CryptoJS from "crypto-js";
 import { v4 } from "uuid";
-import { generateFromEmail, generateUsername } from "unique-username-generator";
 export const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
 
 export const copyToClipboard = (text: string, cb: () => void) => {
   navigator.clipboard.writeText(text).then(cb);
 };
 
-export const generateRandomUsername = (
-  email?: string,
-  capitalize: boolean = false,
-  separator: string = " ",
-) => {
-  if (email && emailRegex.test(email)) {
-    return generateFromEmail(email, 0);
-  }
-  // blueWhale
-  let username = generateUsername(separator, 0, 20);
-  if (capitalize) {
-    username = username
-      .split(separator)
-      .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-      .join(separator);
-  }
-  return username;
-};
-
-export function isNumeric(str: string): boolean {
-  if (typeof str !== "string") return false; // we only process strings
-  const trimmed = str.trim();
-  if (trimmed === "") return false;
-  return !isNaN(Number(trimmed));
-}
-
 export const generateUniqueUUID = () => {
   return v4() as UUID;
-};
-
-export const extractFormToJson = <T extends Record<string, any> = {}>(
-  form: FormData,
-) => {
-  const asObject = Object.fromEntries(form.entries());
-  const data: any = {};
-  for (const key of Object.keys(asObject)) {
-    try {
-      data[key] = JSON.parse(asObject[key] as string);
-    } catch {
-      data[key] = asObject[key];
-    }
-  }
-  return data as T;
 };
 
 export const delay = (timeout = 1000) =>
@@ -86,14 +44,6 @@ export const fileToUint8Array = (file: File): Promise<Uint8Array> => {
 
 
 
-
-export const fileListToFile = async (file: File): Promise<File> => {
-  const uint8Array = await fileToUint8Array(file);
-  return new File([uint8Array as BlobPart], file.name, {
-    type: file.type,
-    lastModified: file.lastModified,
-  });
-};
 
 export const formatMessageServerMessage = (message: string) => {
   const backup = "Failed to send verification email";
