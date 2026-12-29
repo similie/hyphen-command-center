@@ -20,6 +20,8 @@
   let failed = $state(false);
   let gone = $state(false);
   let asked = 0;
+  /** The address only says how the page starts. */
+  let opened = false;
 
   const read = async (id: string) => {
     const byName = { name: "ASC" } as const;
@@ -52,6 +54,9 @@
     try {
       const found = await read(id);
       if (mine !== asked) return;
+      // The lists link to what runs.
+      if (!opened && page.url.searchParams.get("view") === "live") found?.turnTo("live");
+      opened = true;
       studio = found;
       gone = !found;
     } catch (error) {
@@ -63,6 +68,7 @@
   const id = $derived(page.params.id!);
   $effect(() => {
     studio = undefined;
+    opened = false;
     void load(id);
   });
   // Back after the connection was gone. What is drawn stays as it is.

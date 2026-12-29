@@ -179,6 +179,18 @@ const PROBLEMS: Record<string, string> = {
   same_name: "Several fields become \"{name}\". The last one in the message wins, and the others are lost.",
   topic_devices: "Devices listen to \"{topic}\". A flow can't send commands.",
   topic_ours: "Hyphen listens to \"{topic}\" itself, so this message would come back",
+  no_value: "\"{reference}\" is empty in this message, and it is needed here",
+  not_text: "\"{field}\" isn't text, so there is nothing to decode",
+  not_decoded: "\"{field}\" can't be decoded: {reason}",
+  not_object: "\"{field}\" can't be set, because the part before it holds a value",
+  no_fields: "There are no fields in \"{field}\"",
+  not_list: "This isn't a list",
+  too_many: "This makes more than {most} messages out of one",
+  nothing_back: "The code gave nothing back. Return the message, or null to stop here.",
+  too_long: "The code took longer than {seconds} seconds",
+  too_big: "The result is too big",
+  behind: "More comes in than may go out, and the line is a day long",
+  gone: "The connection is gone",
 };
 export const problemWords = ({ code, values, text }: FlowProblem) => {
   if (code === "code")

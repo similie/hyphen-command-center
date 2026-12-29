@@ -31,6 +31,9 @@ make a backup of the database and run `npm run migrate`, see "Update an existing
 * **Your account:** day or night, times at the site, your own or UTC, and metric or US units
 * **Messages:** everything the fleet sends, live, with search and pause
 * **Flows:** draw what happens with the messages of your devices, with the new package `@xyflow/svelte`. The drawing saves itself, what is missing shows on the step that has it, and nothing runs until you publish it. You can go back to every published version
+* **Trying a flow:** choose a message that a device really sent and see what every step makes of it, while you draw. Nothing is sent
+* **Flows, live:** how many messages went along every wire in the last hour, day or week, and where something is stuck
+* **Not delivered:** what still didn't arrive after several tries, with the reason. Send it again after you corrected the flow, or send the messages of a whole past period
 * **Connections:** the systems that flows send to or ask. One message can go to several, and each is tried again by itself
 * **Hyphen Field:** a phone app for work next to a device, over Bluetooth and without a signal
 * **Flashing:** firmware over the air or over USB, with what happens on the screen

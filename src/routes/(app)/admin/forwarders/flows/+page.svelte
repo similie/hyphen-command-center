@@ -10,12 +10,15 @@
     FlowModel,
     SensorModel,
     SiteModel,
+    type FlowSummary,
   } from "$lib";
   import { runningOf } from "$lib/flows/running";
 
   const load = async () => {
     const records = await new FlowModel().find().sort({ createdAt: "ASC" }).fetch();
-    const [versions, connections, site, profile, sensor, device] = await Promise.all([
+    const [counts, versions, connections, site, profile, sensor, device] = await Promise.all([
+      // The list is useful without them too.
+      new FlowModel().allLive().catch(() => ({}) as Record<string, FlowSummary>),
       runningOf(records),
       new ConnectionModel().all(),
       new SiteModel().find().fetch(),
@@ -23,7 +26,7 @@
       new SensorModel().find().fetch(),
       new DeviceModel().find().fetch(),
     ]);
-    return { records, versions, connections, places: { site, profile, sensor, device } };
+    return { records, counts, versions, connections, places: { site, profile, sensor, device } };
   };
   let creating = $state(false);
 </script>
@@ -42,10 +45,11 @@
     ),
   }}
 >
-  {#snippet row(flow, { versions, connections, places }, again)}
+  {#snippet row(flow, { counts, versions, connections, places }, again)}
     <FlowRow
       {flow}
       version={versions.get(flow.version as string)}
+      counts={counts[flow.id as string]}
       {connections}
       {places}
       onchanged={again}

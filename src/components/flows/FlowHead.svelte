@@ -6,6 +6,7 @@
   import { useStudio } from "$lib/flows/studio.svelte";
   import { RedoOutline, UndoOutline } from "flowbite-svelte-icons";
   import DetailsDialog from "./DetailsDialog.svelte";
+  import Modes from "./Modes.svelte";
   import PublishDialog from "./PublishDialog.svelte";
   import VersionsDialog from "./VersionsDialog.svelte";
   /** The name of the flow, what runs, and what can be done with the whole of it. */
@@ -105,8 +106,9 @@
     </div>
   </div>
   <div class="flex flex-wrap items-center gap-2.5">
+    <Modes />
     {#if flow.version}
-      <div class="mr-1.5">
+      <div class="mx-1.5">
         <Switch
           label={$_t("On")}
           disabled={turning}
@@ -115,26 +117,28 @@
         />
       </div>
     {/if}
-    <div class="flex gap-1.5" role="group" aria-label={$_t("Changes")}>
-      <button
-        type="button"
-        class={tool}
-        title={$_t("Undo")}
-        aria-label={$_t("Undo")}
-        disabled={!studio.canUndo}
-        onclick={() => studio.undo()}
-        ><UndoOutline class="size-[18px]" aria-hidden="true" /></button
-      >
-      <button
-        type="button"
-        class={tool}
-        title={$_t("Redo")}
-        aria-label={$_t("Redo")}
-        disabled={!studio.canRedo}
-        onclick={() => studio.redo()}
-        ><RedoOutline class="size-[18px]" aria-hidden="true" /></button
-      >
-    </div>
+    {#if studio.mode !== "live"}
+      <div class="flex gap-1.5" role="group" aria-label={$_t("Changes")}>
+        <button
+          type="button"
+          class={tool}
+          title={$_t("Undo")}
+          aria-label={$_t("Undo")}
+          disabled={!studio.canUndo}
+          onclick={() => studio.undo()}
+          ><UndoOutline class="size-[18px]" aria-hidden="true" /></button
+        >
+        <button
+          type="button"
+          class={tool}
+          title={$_t("Redo")}
+          aria-label={$_t("Redo")}
+          disabled={!studio.canRedo}
+          onclick={() => studio.redo()}
+          ><RedoOutline class="size-[18px]" aria-hidden="true" /></button
+        >
+      </div>
+    {/if}
     {#if flow.version}
       <Button onclick={() => (dialog = "versions")}>{$_t("Versions")}</Button>
     {/if}

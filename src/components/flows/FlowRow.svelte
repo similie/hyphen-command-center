@@ -7,18 +7,21 @@
     FlowModel,
     t,
     type IConnection,
+    type FlowSummary,
     type IFlow,
     type IFlowVersion,
   } from "$lib";
   import { whyNot } from "$lib/editing.svelte";
   import { worksLike } from "$lib/flows/drawing";
   import { startWords, type Around } from "$lib/flows/words";
+  import { messageWords } from "$lib/flows/states";
   import { ago } from "$lib/time-zones";
   import { locale } from "svelte-i18n";
   /** One flow in the list: what comes in, where it goes, and whether it runs. */
   let {
     flow,
     version,
+    counts,
     connections,
     places,
     onchanged,
@@ -26,6 +29,8 @@
     flow: IFlow;
     /** What runs. */
     version?: IFlowVersion;
+    /** The last 24 hours. */
+    counts?: FlowSummary;
     connections: IConnection[];
     places: Around["places"];
     onchanged: () => Promise<unknown>;
@@ -113,6 +118,35 @@
         {#each targets as target (target)}{@render part(target)}{/each}
       {/if}
     </div>
+    {#if version && counts && (counts.came || counts.sent || counts.failed || counts.trying)}
+      <p class="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px]/5 text-muted">
+        <a
+          class="underline decoration-border-strong underline-offset-4 hover:text-ink hover:decoration-ink"
+          href="/admin/forwarders/flows/{flow.id}?view=live"
+          >{$_t("{came} came in and {sent} sent in the last 24 hours", {
+            values: { came: messageWords(counts.came), sent: counts.sent },
+          })}</a
+        >
+        {#if counts.trying}
+          <Status kind="attention"
+            >{$_t("{count, plural, one {# is tried again} other {# are tried again}}", {
+              values: { count: counts.trying },
+            })}</Status
+          >
+        {/if}
+        {#if counts.failed}
+          <a
+            class="underline decoration-border-strong underline-offset-4 hover:decoration-ink"
+            href="/admin/forwarders/lost?flow={flow.id}"
+            ><Status kind="offline"
+              >{$_t("{count, plural, one {# not delivered} other {# not delivered}}", {
+                values: { count: counts.failed },
+              })}</Status
+            ></a
+          >
+        {/if}
+      </p>
+    {/if}
     {#if flow.notes}
       <p class="mt-2 line-clamp-2 max-w-[62ch] text-[13px]/5 text-muted">{flow.notes}</p>
     {/if}

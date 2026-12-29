@@ -29,8 +29,10 @@
   const summary = $derived(
     step ? summaryOf(step, studio.around) : startWords(studio.shown, studio.around),
   );
+  const state = $derived(studio.stateOf(id));
+  const TONES = { plain: "text-muted", good: "text-brand-text", warn: "text-warn", bad: "text-offline" };
   const said = $derived.by(() => {
-    if (studio.looking) return undefined;
+    if (studio.looking || studio.mode !== "draw") return undefined;
     const { problems, warnings } = studio.problemsOf(id);
     return problems[0] ?? warnings[0];
   });
@@ -39,18 +41,29 @@
 <div
   class="flex size-full flex-col rounded-xl border bg-raised text-left {selected
     ? 'border-ink ring-1 ring-ink'
-    : said
+    : said || state?.tone === 'warn'
       ? 'border-warn'
-      : 'border-hairline hover:border-border-strong'}"
+      : state?.tone === 'bad'
+        ? 'border-offline'
+        : state?.tone === 'good' && studio.mode === 'try'
+          ? 'border-on'
+          : 'border-hairline hover:border-border-strong'} {state?.dim ? 'border-dashed' : ''}"
 >
   <div class="flex items-center gap-3 px-3.5" style="height:{CARD.height - 2}px">
     <StepIcon kind={step?.kind ?? "start"} />
     <div class="min-w-0 flex-1">
-      <p class="truncate text-sm/5 font-medium">{name}</p>
+      <p class="truncate text-sm/5 font-medium {state?.dim ? 'text-muted' : ''}">{name}</p>
       {#if said}
         <p class="flex items-center gap-1 text-[13px]/5 text-warn">
           <ExclamationCircleOutline class="size-4 flex-none" aria-hidden="true" />
           <span class="truncate">{problemWords(said)}</span>
+        </p>
+      {:else if state?.words}
+        <p class="flex items-center gap-1 text-[13px]/5 {TONES[state.tone]}">
+          {#if state.tone === "warn" || state.tone === "bad"}
+            <ExclamationCircleOutline class="size-4 flex-none" aria-hidden="true" />
+          {/if}
+          <span class="truncate">{state.words}</span>
         </p>
       {:else}
         <p class="truncate text-[13px]/5 text-muted">{summary || " "}</p>

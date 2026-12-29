@@ -12,6 +12,7 @@
     whyNoWire,
     wireId,
   } from "$lib/flows/drawing";
+  import { messageWords } from "$lib/flows/states";
   import { useStudio } from "$lib/flows/studio.svelte";
   import {
     nameOf,
@@ -37,7 +38,7 @@
     ObjectsColumnOutline,
     PlusOutline,
   } from "flowbite-svelte-icons";
-  import { onMount, untrack } from "svelte";
+  import { onMount, tick, untrack } from "svelte";
   import StepCard from "./StepCard.svelte";
   import { STEP_DATA } from "./StepList.svelte";
   import Wire from "./Wire.svelte";
@@ -65,7 +66,8 @@
   const describe = (id: string) => {
     const step = stepOf(studio.shown, id);
     const { problems, warnings } = studio.problemsOf(id);
-    const said = [...problems, ...warnings].map(problemWords);
+    const state = studio.stateOf(id);
+    const said = state ? [state.words] : [...problems, ...warnings].map(problemWords);
     const summary = step ? summaryOf(step, studio.around) : startWords(studio.shown, studio.around);
     return [nameOf(studio.shown, id), summary, ...said].filter(Boolean).join(". ");
   };
@@ -114,9 +116,12 @@
         sourceHandle: wire.out ?? null,
         target: wire.to,
         selected: !!chosen && wireId(chosen) === wireId(wire),
-        ariaLabel: $_t("From {from} to {to}", {
-          values: { from: nameOf(shown, wire.from), to: nameOf(shown, wire.to) },
-        }),
+        ariaLabel: [
+          $_t("From {from} to {to}", {
+            values: { from: nameOf(shown, wire.from), to: nameOf(shown, wire.to) },
+          }),
+          ...(studio.countOn(wire) === undefined ? [] : [messageWords(studio.countOn(wire)!)]),
+        ].join(". "),
         domAttributes: { "aria-roledescription": $_t("wire") },
         data: { wire },
       }));
@@ -230,7 +235,7 @@
     view.fitView({ padding, maxZoom: 1, duration: smooth() });
   /** Small enough to see it all, but never too small to read. Then it starts at the left. */
   const READABLE = 0.85;
-  const begin = () => {
+  const begin = (least = READABLE, duration = 0) => {
     if (!element) return;
     const { shown } = studio;
     const cards = Object.entries(placesOf(shown));
@@ -244,7 +249,7 @@
       y: element.clientHeight - 116,
     };
     const zoom = Math.max(
-      READABLE,
+      least,
       Math.min(1, room.x / width, room.y / height),
     );
     void view.setViewport({
@@ -252,9 +257,18 @@
       x: covered.left + 32 - left * zoom,
       y: 32 + Math.max(0, room.y - height * zoom) / 2 - top * zoom,
       zoom,
-    });
+    }, { duration });
   };
-  onMount(begin);
+  onMount(() => begin());
+  // Trying and watching open a panel. What it covers is what people want to see then.
+  let before = studio.mode;
+  $effect(() => {
+    const { mode } = studio;
+    if (mode === before) return;
+    before = mode;
+    if (mode !== "draw")
+      void tick().then(() => begin(0.7, smooth()));
+  });
   // A card that was just added or chosen elsewhere can be out of sight or under a panel.
   $effect(() => {
     const id = studio.one;

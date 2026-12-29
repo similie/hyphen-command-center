@@ -48,6 +48,7 @@ export const NAVIGATION: NavLink[] = [
     tabs: [
       { href: "/admin/forwarders", label: "Forwarders" },
       { href: "/admin/forwarders/flows", label: "Flows" },
+      { href: "/admin/forwarders/lost", label: "Not delivered" },
       { href: "/admin/forwarders/connections", label: "Connections" },
       { href: "/admin/forwarders/templates", label: "Templates" },
       { href: "/admin/forwarders/forwardmaps", label: "Forward maps" },

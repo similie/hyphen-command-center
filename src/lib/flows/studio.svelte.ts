@@ -34,6 +34,9 @@ import {
   type Spot,
 } from "./drawing";
 import { KINDS } from "./kinds";
+import { Live } from "./live.svelte";
+import { liveState, trialState, wentAlong, type CardState } from "./states";
+import { Trial } from "./trial.svelte";
 import { samplesFrom } from "./values";
 import type { Around } from "./words";
 
@@ -44,6 +47,8 @@ const SAME_CHANGE = 1500;
 const MOST_UNDO = 100;
 
 type Saving = "saved" | "waiting" | "saving" | "failed" | "clash";
+/** Drawing, trying the draft on a message, or watching what runs. */
+export type Mode = "draw" | "try" | "live";
 /** The draft of one flow while somebody works on it. */
 export class Studio {
   public flow = $state.raw<IFlow>()!;
@@ -53,6 +58,12 @@ export class Studio {
   /** An earlier version somebody looks at. Nothing can be changed then. */
   public looking = $state.raw<IFlowVersion | undefined>();
   public around = $state.raw<Around>()!;
+
+  public mode = $state<Mode>("draw");
+  /** Next to the settings of a step: what a trial or the last hours say about it. */
+  public tab = $state<"now" | "settings">("now");
+  public readonly trial = new Trial(() => this.drawing);
+  public readonly live = new Live(() => this.flow.id as string);
 
   public chosen = $state.raw<string[]>([]);
   public wire = $state.raw<FlowWire | undefined>();
@@ -75,8 +86,12 @@ export class Studio {
   private saves: Promise<unknown> = Promise.resolve();
   private asked = 0;
 
-  public readonly shown = $derived(this.looking?.document ?? this.drawing);
-  public readonly editable = $derived(!this.looking);
+  public readonly shown = $derived(
+    this.looking?.document ??
+      (this.mode === "live" ? this.version?.document : undefined) ??
+      this.drawing,
+  );
+  public readonly editable = $derived(!this.looking && this.mode !== "live");
   /** The one step whose settings are open. */
   public readonly one = $derived(
     this.chosen.length === 1 ? this.chosen[0] : undefined,
@@ -105,6 +120,34 @@ export class Studio {
     this.version = version;
   }
 
+  // ---------- drawing, trying or watching
+  public turnTo(mode: Mode) {
+    if (mode === this.mode && !this.looking) return;
+    if (mode === "live" && !this.version) return;
+    // What was chosen is maybe not in the other drawing.
+    this.view();
+    this.mode = mode;
+    this.tab = "now";
+    if (mode === "live") this.live.start();
+    else this.live.stop();
+    if (mode === "try") void this.trial.begin();
+    else this.trial.stop();
+  }
+  /** What the card of a step says now, or nothing while somebody draws. */
+  public stateOf(id: string): CardState | undefined {
+    if (this.looking) return undefined;
+    const { result } = this.trial;
+    if (this.mode === "try") return result && trialState(this.shown, result, id);
+    const { now } = this.live;
+    return this.mode === "live" && now ? liveState(this.shown, now, id) : undefined;
+  }
+  /** How many messages went along a wire, or nothing while somebody draws. */
+  public countOn(wire: FlowWire): number | undefined {
+    if (this.looking || this.mode === "draw") return undefined;
+    const counts = this.mode === "try" ? this.trial.result : this.live.now;
+    return counts && wentAlong(counts.wires, wire);
+  }
+
   // ---------- changing
   /** `what` is the same for every letter that goes into one field. */
   public change(next: FlowDocument, what = "") {
@@ -123,6 +166,7 @@ export class Studio {
     this.chosen = this.chosen.filter((id) => id === START || stepOf(next, id));
     this.wire = next.wires.find((one) => this.wire && sameWire(one, this.wire));
     if (from !== JSON.stringify(next.start.from)) void this.listen();
+    if (this.mode === "try") this.trial.soon();
     this.saveSoon();
     this.checkSoon();
   }
@@ -331,6 +375,7 @@ export class Studio {
   }
   /** Looks at an earlier version, or back to the draft. */
   public view(version?: IFlowVersion) {
+    if (version && this.mode !== "draw") this.turnTo("draw");
     this.looking = version;
     this.adding = undefined;
     this.choose();
@@ -366,6 +411,7 @@ export class Studio {
         version ??
         (await new FlowVersionModel().find({ id: flow.version! }).fetchOne()) ??
         undefined;
+      if (this.mode === "live") void this.live.look();
       return true;
     } catch (error) {
       console.error("Error publishing a flow:", error);
@@ -376,6 +422,8 @@ export class Studio {
   public stop() {
     clearTimeout(this.saver);
     clearTimeout(this.checker);
+    this.trial.stop();
+    this.live.stop();
   }
 }
 

@@ -25,8 +25,10 @@
 
   const beside = new MediaQuery("(min-width: 900px)");
   const wide = new MediaQuery("(min-width: 1280px)");
-  const list = $derived(wide.current && studio.editable);
-  const settings = $derived(studio.chosen.length > 0 || !!studio.wire);
+  const list = $derived(wide.current && studio.editable && studio.mode === "draw");
+  const settings = $derived(
+    studio.chosen.length > 0 || !!studio.wire || studio.mode !== "draw",
+  );
   const width = $derived(settings ? 380 : 300);
   const covered = $derived({
     left: list ? 252 : 0,

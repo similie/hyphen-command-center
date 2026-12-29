@@ -2,10 +2,20 @@ import { HttpMethod } from "@similie/http-connector";
 import type {
   FlowCheck,
   FlowDocument,
+  FlowLive,
+  FlowLost,
+  FlowStart,
+  FlowSummary,
+  FlowTrial,
   IConnection,
   IFlow,
+  IFlowDelivery,
+  IFlowRun,
   IFlowVersion,
+  LostChoice,
+  PastPeriod,
   Service,
+  StoredMessage,
 } from "../types";
 import { HyphenModel } from "./base";
 
@@ -24,6 +34,76 @@ export class FlowModel extends HyphenModel<IFlow> {
       HttpMethod.POST,
       version ? { version } : {},
     );
+  }
+
+  /** Stored messages that this start would get, the newest first. */
+  public messages(start: FlowStart, before?: string): Promise<StoredMessage[]> {
+    return this.ask("messages", HttpMethod.POST, { start, before });
+  }
+  /** What every step makes of a message. Nothing is sent. */
+  public try(trial: {
+    document: FlowDocument;
+    message: { stored?: string; device?: string; content?: unknown };
+    /** What another system would say, by step. */
+    answers?: Record<string, unknown>;
+    /** Steps that really may ask it. */
+    ask?: string[];
+  }): Promise<FlowTrial> {
+    return this.ask("try", HttpMethod.POST, trial);
+  }
+
+  public live(id: string, hours: number): Promise<FlowLive> {
+    return this.ask(`${id}/live?hours=${hours}`);
+  }
+  /** The last 24 hours of every flow, by its id. */
+  public allLive(): Promise<Record<string, FlowSummary>> {
+    return this.ask("live");
+  }
+
+  /** What didn't arrive, a page at a time. */
+  public lost(
+    of: { flow?: string; step?: string },
+    after?: FlowLost,
+  ): Promise<{ lost: FlowLost[]; more: boolean }> {
+    const query = new URLSearchParams({
+      ...(of.flow && { flow: of.flow }),
+      ...(of.step && { step: of.step }),
+      ...(after && { before: `${after.at},${after.id}` }),
+    });
+    return this.ask(`lost?${query}`);
+  }
+  /** They go on where they stopped. `anew` went through a flow that was changed before that. */
+  public again(
+    which: LostChoice,
+  ): Promise<{ count: number; anew: number; left: number }> {
+    return this.ask("again", HttpMethod.POST, which);
+  }
+  public drop(which: LostChoice): Promise<{ count: number }> {
+    return this.ask("drop", HttpMethod.POST, which);
+  }
+
+  public countPast(
+    id: string,
+    period: PastPeriod,
+  ): Promise<{ messages: number; devices: number; most: number; days: number }> {
+    return this.ask(`${id}/past/count`, HttpMethod.POST, period);
+  }
+  public sendPast(id: string, period: PastPeriod): Promise<{ messages: number }> {
+    return this.ask(`${id}/past`, HttpMethod.POST, period);
+  }
+  public stopPast(id: string, past: string): Promise<{ stopped: number }> {
+    return this.ask(`${id}/past/stop`, HttpMethod.POST, { past });
+  }
+}
+
+export class FlowRunModel extends HyphenModel<IFlowRun> {
+  constructor() {
+    super("flowruns");
+  }
+}
+export class FlowDeliveryModel extends HyphenModel<IFlowDelivery> {
+  constructor() {
+    super("flowdeliveries");
   }
 }
 
