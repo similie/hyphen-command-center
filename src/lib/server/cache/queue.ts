@@ -7,6 +7,8 @@ import {
   type Job,
   type JobsOptions,
 } from "bullmq";
+import { surviveOutages } from "./redis";
+
 const getRedisConfig = () => {
   return process.env.REDIS_CONFIG_URL || "redis://localhost:6379/1";
 };
@@ -65,6 +67,7 @@ export class QueueManager {
       opt.connection = this._connection;
     }
     const q = new Queue(name, opt);
+    surviveOutages(q, `queue ${name}`);
     this._qMap.set(name, q);
     return q;
   }
@@ -83,6 +86,7 @@ export class QueueManager {
     }
 
     const w = new Worker(name, cb, opt);
+    surviveOutages(w, `work ${name}`);
     this._wMap.set(name, w);
     return w;
   }

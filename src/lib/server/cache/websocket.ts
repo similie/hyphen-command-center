@@ -3,6 +3,7 @@ import { parse } from "cookie";
 import { AUTHENTICATION_TOKEN_COOKIE } from "../../api/base/session-cookie";
 import { UserRoles } from "../../types/models/user";
 import { readSession } from "../session-token";
+import { surviveOutages } from "./redis";
 import { Server, type Socket } from "socket.io";
 import type { ViteDevServer } from "vite";
 import { createAdapter } from "@socket.io/redis-adapter";
@@ -38,6 +39,8 @@ export class SocketServer {
     >;
 
     this.subClient = this.pubClient.duplicate();
+    surviveOutages(this.pubClient, "live feed");
+    surviveOutages(this.subClient, "live feed, listening");
 
     this._io = new Server(server.httpServer, { cors: { origin: "*" } });
     this._io.adapter(
@@ -142,7 +145,8 @@ export class SocketServer {
       throw new Error("Failed to connect to the socket");
     }
 
-    await this.pubClient.connect();
+    // An open client connects again by itself.
+    if (!this.pubClient.isOpen) await this.pubClient.connect();
     attempts--;
     return await this.connected(attempts);
   }

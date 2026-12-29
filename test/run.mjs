@@ -14,6 +14,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import postgres from "postgres";
+import { door } from "./support/door.mjs";
 import { startMailbox } from "./support/mailbox.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -99,6 +100,7 @@ try {
   const redisPort = container("redis", 6379, "redis:7-alpine");
   const database = `postgres://postgres:test@127.0.0.1:${pgPort}/postgres`;
   const redis = `redis://127.0.0.1:${redisPort}/1`;
+  const redisDoor = await door(redisPort);
   mailbox = await startMailbox();
 
   const sql = postgres(database, { max: 1, onnotice: () => {} });
@@ -116,7 +118,7 @@ try {
       PATH: process.env.PATH,
       HOME: home,
       DATABASE_URL: database,
-      REDIS_CONFIG_URL: redis,
+      REDIS_CONFIG_URL: `redis://127.0.0.1:${redisDoor.port}/1`,
       JWT_CLIENT_SECRET: secret,
       ENV_SECRET_KEY: secret,
       PUBLIC_API_URL: "http://127.0.0.1:9/api/v2/", // nothing listens here
@@ -160,7 +162,7 @@ try {
   await sql`delete from "user"`;
   await sql.end();
 
-  const stack = { app: url, api, database, redis, mailbox: mailbox.url, secret };
+  const stack = { app: url, api, database, redis, redisDoor: redisDoor.control, mailbox: mailbox.url, secret };
   if (serve) {
     writeFileSync(stackFile, JSON.stringify(stack));
     console.log("Test app is up. Stop it with Ctrl+C.");

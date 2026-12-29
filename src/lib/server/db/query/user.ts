@@ -51,7 +51,7 @@ import {
   greaterThanEqualModelSearch,
   minutesElapse,
 } from "$lib/server/utils/tools";
-import { RedisCache } from "$lib/server/cache";
+import { CacheAway, RedisCache } from "$lib/server/cache";
 
 /** Compared with when there is nobody to compare with. Nothing matches it. */
 const noPassword = bcrypt.hashSync(randomUUID(), 10);
@@ -258,6 +258,10 @@ export class UserQuery extends ModelQuery<UserModel> {
       }
       return session;
     } catch (e: any) {
+      // Then nobody knows whether it still counts, so they stay signed in.
+      if (e instanceof CacheAway) {
+        throw error(503, { message: "Hyphen is not ready. Try again in a moment." });
+      }
       console.warn("Session refused:", e.message);
       return null;
     }

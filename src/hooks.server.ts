@@ -79,7 +79,8 @@ export async function handle({ event, resolve }) {
     // needed, so it is never taken from the request.
     try {
       const key = createCacheKey(CacheKeys.SITE_CONFIG, SITE_KEY);
-      const cachedConfig = await RedisCache.get<SiteConfig>(key);
+      // Without Redis the settings come from the database.
+      const cachedConfig = await RedisCache.get<SiteConfig>(key).catch(() => null);
       if (cachedConfig) {
         JobsManager.start(cachedConfig);
         return cachedConfig;
@@ -87,7 +88,9 @@ export async function handle({ event, resolve }) {
       const config = await cQuery.getSiteConfig(SITE_KEY);
 
       if (config) {
-        await ConfigQuery.remember(config);
+        await ConfigQuery.remember(config).catch((e) =>
+          console.warn("The settings were not kept in Redis:", e.message),
+        );
         JobsManager.start(config);
       }
       return config;
@@ -110,14 +113,16 @@ export async function handle({ event, resolve }) {
   ): Promise<SiteRoutingModel[]> => {
     try {
       const key = createCacheKey(CacheKeys.PUBLIC_ROUTES, config.id);
-      const siteRoutingModels = await RedisCache.get<SiteRoutingModel[]>(key);
+      const siteRoutingModels = await RedisCache.get<SiteRoutingModel[]>(
+        key,
+      ).catch(() => null);
       if (siteRoutingModels) {
         return siteRoutingModels;
       }
 
       const publicRoutes =
         (await srQuery.publicRoutes(config)) || ([] as SiteRoutingModel[]);
-      RedisCache.set(key, publicRoutes);
+      RedisCache.set(key, publicRoutes).catch(() => {});
       return publicRoutes;
     } catch (e: any) {
       console.error("Failed to get site path values", e.message);
