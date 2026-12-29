@@ -26,7 +26,7 @@ export const PATCH: RequestHandler = async (event) => {
   if (!session.user.resetPassword) {
     const { uid } = session.user;
     if (await countTry(event, "sign-in", uid)) {
-      throw error(429, "Too many tries. Please wait 15 minutes");
+      throw error(429, "Too many tries. Wait 15 minutes");
     }
     if (!(await query.validPassword(current, uid))) {
       throw error(400, "That isn't your current password");
@@ -34,7 +34,7 @@ export const PATCH: RequestHandler = async (event) => {
     await uncountTry(event, "sign-in", uid);
   }
   if (await query.validPassword(password, session.user.uid)) {
-    throw error(400, "Please choose a different password");
+    throw error(400, "Choose a different password");
   }
   const user = await query.updatePassword(password, session.user.uid);
   // This ended every session, so this browser needs a new one.

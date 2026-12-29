@@ -116,7 +116,8 @@
         {/each}
       {/if}
       {#if bars}
-        {#each known as point (point.at)}
+        <!-- Two messages can come in at the same moment. -->
+        {#each known as point, i (i)}
           <rect
             x={x(point.at) - thick / 2}
             width={thick}
@@ -126,7 +127,7 @@
           />
         {/each}
       {:else}
-        {#each lines as line (line[0].at)}
+        {#each lines as line, i (i)}
           {#if zone && line.length > 1}
             <path
               d="M{x(line[0].at)},{HEIGHT - 6}L{along(line)}L{x(

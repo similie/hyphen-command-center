@@ -131,3 +131,13 @@ test("'It wasn't me' takes nothing else", async () => {
   assert.notEqual((await findUser(user.uid)).password, user.password);
   assert.equal((await signIn(user, NEW)).status, 200, "nothing happened");
 });
+
+test("the About page says when the last email went out, and never to whom", async () => {
+  const user = await createUser();
+  await post("/api/v1/users/account/password/reset", { identifier: user.email });
+  assert.equal((await mailTo(user.email)).length, 1);
+  const { status, text } = await get("/about/__data.json", { as: await createUser() });
+  assert.equal(status, 200);
+  assert.match(text, /"sent"/);
+  assert.ok(!text.includes(user.email), "no address");
+});

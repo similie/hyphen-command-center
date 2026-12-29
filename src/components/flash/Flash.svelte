@@ -18,7 +18,8 @@
   let busy = $state(false);
   let rows = $state<Setting[]>([]);
   // The settings are asked anew each time, and stay while somebody switches between the two.
-  $effect(() => {
+  // Before the window shows, or what has the keyboard would be replaced at once.
+  $effect.pre(() => {
     if (!open) return;
     const found = profile;
     untrack(() => {

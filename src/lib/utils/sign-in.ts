@@ -6,7 +6,7 @@ export const signInProblem = (answer: LoginResponse | null) => {
     return "Your account is waiting for approval. Someone who manages users has to let you in first.";
   }
   if (answer?.limited) {
-    return "Too many tries. Please wait and try again.";
+    return "Too many tries. Wait an hour, then try again.";
   }
   return "That username or password is not right. Try again, or reset your password.";
 };

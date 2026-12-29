@@ -12,7 +12,7 @@
   import FunctionRow from "./FunctionRow.svelte";
   /** What this device registered that it can do. */
   const open = openDevice();
-  const names = $derived(open.registration?.functions ?? []);
+  const names = $derived([...new Set(open.registration?.functions)]);
   const isListed = (name: string) =>
     open.descriptionOf(DeviceConfigActionType.FUNCTION, name)?.listed !== false;
   const listed = $derived(names.filter(isListed));

@@ -10,7 +10,7 @@
   /** What this device can be asked. An answer stays until the next one. */
   const open = openDevice();
   const type = DeviceConfigActionType.VARIABLE;
-  const names = $derived(open.registration?.variables ?? []);
+  const names = $derived([...new Set(open.registration?.variables)]);
   const asked = (name: string) =>
     open.commands.filter(
       (one) => one.actionType === type && one.actionName === name,

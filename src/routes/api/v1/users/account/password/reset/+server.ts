@@ -10,7 +10,7 @@ export const POST: RequestHandler = async (event) => {
     return SendJsonError(403, "Invalid registration");
   }
   if (await countTry(event, "reset", identifier)) {
-    return SendJsonError(429, "Too many tries. Please wait an hour");
+    return SendJsonError(429, "Too many tries. Wait an hour");
   }
 
   const query: { username?: string; email?: string; active: boolean } = {

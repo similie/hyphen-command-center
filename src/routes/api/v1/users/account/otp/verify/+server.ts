@@ -9,10 +9,10 @@ export const POST: RequestHandler = async (event) => {
   const { code } = await event.request.json();
   const step = await readSignInStep(event);
   if (!step) {
-    return SendJsonError(401, "Please sign in again");
+    return SendJsonError(401, "Sign in again");
   }
   if (await countTry(event, "code", step.uid)) {
-    return SendJsonError(429, "Too many tries. Please wait an hour");
+    return SendJsonError(429, "Too many tries. Wait an hour");
   }
   if (!(await new OtpQuery().useCode(step.uid, code))) {
     return SendJsonError(403, "Invalid OTP Provided");
@@ -26,7 +26,7 @@ export const POST: RequestHandler = async (event) => {
   const started =
     user && (await uq.startSession(event, user, { code: true, issued }));
   if (!started) {
-    return SendJsonError(401, "Please sign in again");
+    return SendJsonError(401, "Sign in again");
   }
   return json({ otp: true } satisfies ValidOTP);
 };

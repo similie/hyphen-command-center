@@ -133,7 +133,9 @@
     </div>
     <Field
       label={$_t("Clock of the device, hours from UTC")}
-      hint={$_t("When you change it, the device is told too.")}
+      hint={Number.isInteger(tzOffsetHours ?? 0)
+        ? $_t("When you change it, the device is told too.")
+        : $_t("HyphenOS keeps whole hours. Pages here show the part too.")}
     >
       {#snippet children(attributes)}
         <input

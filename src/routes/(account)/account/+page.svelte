@@ -26,7 +26,7 @@
       "We sent a link there less than an hour ago. Look in spam, or try again later.",
     "Email already registered":
       "There is an account with this address already. Sign in, or reset your password.",
-    "Too many tries. Please wait an hour": requestProblem(429),
+    "Too many tries. Wait an hour": requestProblem(429),
     "Failed to send validation email":
       "The email could not be sent. Check the address, or try again later.",
   };

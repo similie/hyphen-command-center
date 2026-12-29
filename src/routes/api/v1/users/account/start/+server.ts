@@ -24,7 +24,7 @@ export const POST: RequestHandler = async (event) => {
   }
 
   if (await countTry(event, "sign-up", email)) {
-    return SendJsonError(429, "Too many tries. Please wait an hour");
+    return SendJsonError(429, "Too many tries. Wait an hour");
   }
 
   const rq = new RegistrationQuery();

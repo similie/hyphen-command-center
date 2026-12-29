@@ -51,15 +51,14 @@
     >
   </span>
   <span class="text-[13px]/5 text-muted min-[620px]:text-right">
-    <span class="min-[620px]:block"
+    <span class="block"
       >{ago(
         problem.endedAt ?? problem.startedAt,
         $clock,
         $locale ?? undefined,
       )}</span
-    >{#if problem.takenName || !problem.endedAt}<span class="min-[620px]:hidden"
-        >,&nbsp;</span
-      ><span class="min-[620px]:block {problem.takenName ? 'text-ink' : ''}"
+    >{#if problem.takenName || !problem.endedAt}<span
+        class="block {problem.takenName ? 'text-ink' : ''}"
         >{problem.takenName ?? $_t("Nobody yet")}</span
       >{/if}
   </span>

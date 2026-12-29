@@ -9,7 +9,7 @@ export const POST: RequestHandler = async (event) => {
   const user = step && (await new UserQuery().findOne({ uid: step.uid }));
   const config = await event.locals.config();
   if (!user || !config) {
-    return SendJsonError(401, "Please sign in again");
+    return SendJsonError(401, "Sign in again");
   }
   const otpQuery = new OtpQuery();
   const recent = await otpQuery.count({
@@ -20,7 +20,7 @@ export const POST: RequestHandler = async (event) => {
     return SendJson({ otp: false });
   }
   if (await countTry(event, "send-code", user.uid)) {
-    return SendJsonError(429, "Too many tries. Please wait an hour");
+    return SendJsonError(429, "Too many tries. Wait an hour");
   }
   await otpQuery.loginOtp(user, config);
   return SendJson({ otp: true });

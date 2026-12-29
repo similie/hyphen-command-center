@@ -46,6 +46,17 @@
     if (!open && element.open) element.close();
   });
 
+  // A next step can replace the button somebody just pressed. Then the keyboard stays here.
+  $effect(() => {
+    if (!open || !element) return;
+    const steps = new MutationObserver(() => {
+      if (element?.open && document.activeElement === document.body)
+        element.focus();
+    });
+    steps.observe(element, { childList: true, subtree: true });
+    return () => steps.disconnect();
+  });
+
   const closed = () => {
     if (!open) return;
     open = false;
@@ -73,7 +84,8 @@
 <dialog
   bind:this={element}
   aria-labelledby={id}
-  class="max-w-none flex-col border border-border-strong bg-raised p-0 text-left whitespace-normal text-ink open:flex {place}"
+  tabindex="-1"
+  class="max-w-none outline-none flex-col border border-border-strong bg-raised p-0 text-left whitespace-normal text-ink open:flex {place}"
   onclose={(event) => event.target === element && closed()}
   onclick={outside}
 >
