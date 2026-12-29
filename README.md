@@ -130,7 +130,10 @@ Version 2 needs version 2 of the API. Do the API first.
    It asks before it removes or renames anything. Version 2 needs neither, so say no and look into it.
 5. Start both: `docker compose up -d`
 
-The images are called `latest` in the Compose file, so a restart can bring a new version. To choose
+NGINX has a fixed version in the Compose file. Look at its
+[security advisories](https://nginx.org/en/security_advisories.html) now and then, and raise it.
+
+Our own images are called `latest` in the Compose file, so a restart can bring a new version. To choose
 the moment yourself, write a version there, such as `similie/hyphen-command-center:2.0.0`.
 
 ## Work on it

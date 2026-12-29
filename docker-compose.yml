@@ -1,6 +1,8 @@
 services:
   nginx:
-    image: nginx:stable-alpine
+    # A version, because Docker keeps what it once got under a name like "stable".
+    # Newer ones: https://nginx.org/en/security_advisories.html
+    image: nginx:1.30.9-alpine
     container_name: nginx_hyphen
     restart: unless-stopped
     ports:
