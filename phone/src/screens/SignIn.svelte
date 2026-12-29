@@ -64,7 +64,7 @@
 {:else if step === "person"}
   <h1 tabindex="-1" class="outline-none!">{$_t("Sign in")}</h1>
   <p class="break-all text-muted">{account.address}</p>
-  {#if account.person && !account.keys}
+  {#if account.person && !account.syncedAt}
     <Message title={$_t("Your devices are no longer on this phone")}>
       {$_t(
         "It had no contact with Command Center for {days} days, so it forgot them. Visits that weren't sent are still here.",

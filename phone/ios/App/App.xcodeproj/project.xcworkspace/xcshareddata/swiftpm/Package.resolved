@@ -1,0 +1,15 @@
+{
+  "originHash" : "2a55696bbb2a3ef85518146cd0f3587dfec9f60256f3ba481547e2028bb549b3",
+  "pins" : [
+    {
+      "identity" : "keychain-swift",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/evgenyneu/keychain-swift.git",
+      "state" : {
+        "revision" : "5e1b02b6a9dac2a759a1d5dbc175c86bd192a608",
+        "version" : "24.0.0"
+      }
+    }
+  ],
+  "version" : 3
+}

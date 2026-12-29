@@ -22,3 +22,6 @@ build
 .env
 install.txt
 image_builds
+
+# The phone app is built and delivered on its own.
+phone

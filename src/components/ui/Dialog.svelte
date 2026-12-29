@@ -91,7 +91,8 @@
         <CloseOutline class="size-5" />
       </button>
     </div>
-    <div class="min-h-0 flex-1 overflow-y-auto p-5" data-scroll>
+    <!-- Not flex-1: Safari then gives a dialog without a height of its own nothing to show. -->
+    <div class="min-h-0 flex-auto overflow-y-auto p-5" data-scroll>
       {@render children()}
     </div>
     {#if footer}

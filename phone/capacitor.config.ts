@@ -5,7 +5,7 @@ const config: CapacitorConfig = {
   appName: "Hyphen Field",
   webDir: "dist",
   backgroundColor: "#0b1014",
-  // The log of a phone is no place for what people type.
-  loggingBehavior: "debug",
+  // It would write every request to the log of the phone: passwords and keys too.
+  loggingBehavior: "none",
 };
 export default config;

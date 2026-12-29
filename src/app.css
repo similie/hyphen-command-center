@@ -7,6 +7,8 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* The phone app has styles of its own. */
+@source not "../phone";
 @source "../node_modules/flowbite-svelte/dist";
 /* Define keyframes for a fade-in animation */
 @source "../node_modules/flowbite-svelte-icons/dist";

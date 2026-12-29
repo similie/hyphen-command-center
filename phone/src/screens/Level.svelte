@@ -66,7 +66,7 @@
     </Message>
   {:else}
     {#if looksDown}
-      <svg class="w-full rounded-xl bg-raised" viewBox="0 0 340 190" aria-hidden="true">
+      <svg class="aspect-[340/190] w-full rounded-xl bg-raised" viewBox="0 0 340 190" aria-hidden="true">
         <path d="M0 128q42-12 85 0t85 0 85 0 85 0V190H0z" fill="var(--color-on)" opacity=".28" />
         <path d="M0 128q42-12 85 0t85 0 85 0 85 0" fill="none" stroke="var(--color-on)" stroke-width="2" />
         <path d="M60 24h84v10H60z" fill="var(--color-border-strong)" />
