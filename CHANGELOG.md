@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## 2.0.2 (2026-12-30)
+
+Goes together with version 2.0.2 of the API. The database needs no update after 2.0.1.
+
+### Features
+
+* The page of a device shows a new version of the firmware as soon as the device registers, for those who manage devices. It needs HyphenOS 0.1.8, or `setup()` of Hyphen Connect 1.4.0 with a version
+
+### Fixes
+
+* **Hyphen Field:** a visit says what a device answered, and the app notices when a device refuses something
+
 ## 2.0.1 (2026-12-30)
 
 Goes together with version 2.0.1 of the API. The database needs no update after 2.0.0.
