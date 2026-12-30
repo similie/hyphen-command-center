@@ -433,3 +433,23 @@ test("an agent that signs in can be changed like any other", async () => {
   assert.equal((await ask(access_token)).status, 200);
   assert.equal((await request("POST", "/api/v1/agents/sign-ins", { as: person })).status, 400);
 });
+
+test("who is signed in but doesn't exist any more signs in again", async () => {
+  const client = await program();
+  const asked = question(client, proof().challenge);
+  for (const change of ["gone", "blocked"]) {
+    const person = await manager();
+    if (change === "gone") await sql`delete from "user" where uid = ${person.uid}`;
+    else await sql`update "user" set active = false where uid = ${person.uid}`;
+    const page = await get(`/oauth/approve${asked}`, { as: person });
+    assert.equal(page.status, 303, change);
+    const to = new URL(page.location, stack.app);
+    assert.deepEqual([to.pathname, to.searchParams.get("next")], ["/signin", `/oauth/approve${asked}`]);
+    assert.equal(page.cookies.e_ses_val, "", "the old session is forgotten");
+    // Also when that happened while the page was open, and with a key.
+    for (const res of [await letIn(person, asked), await post("/api/v1/agents", YES, { as: person })]) {
+      assert.equal(res.status, 401, res.text);
+      assert.equal(res.cookies.e_ses_val, "");
+    }
+  }
+});

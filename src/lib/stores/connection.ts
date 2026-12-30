@@ -123,8 +123,11 @@ const signedInAgain = () =>
     });
   });
 
-/** Signing in answers 401 itself, for a wrong password. */
-const SIGNING_IN = /\/users\/(login|logout|tap|account\/)/;
+/**
+ * Signing in answers 401 itself, for a wrong password. The page where somebody
+ * lets an agent in goes to the sign-in page by itself.
+ */
+const SIGNING_IN = /\/users\/(login|logout|tap|account\/)|\/agents\/sign-ins/;
 
 /**
  * Sends a request from a page. When the session turns out to have ended, the

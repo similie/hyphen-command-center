@@ -27,6 +27,7 @@ import {
   UserTable,
 } from "../schema";
 import { db } from "./db.server";
+import { UserQuery } from "./user";
 
 const DAY = 24 * 60 * 60_000;
 /** Such a key is easy to recognise when somebody publishes one by accident. */
@@ -37,13 +38,30 @@ const KEY = new RegExp(`^${START}(a_)?[\\w-]{43}$`);
 export const mayHaveOne = ({ active, role }: { active: boolean; role: number }) =>
   active && role >= UserRoles.MANAGER;
 
-/** The person of this request, if they may connect agents. */
-export const agentOwner = async (event: RequestEvent) => {
+/**
+ * The person of this request, as the database has them now. A session can be
+ * older than the database, after a backup was put back. Then it is forgotten,
+ * and they sign in again.
+ */
+export const personHere = async (event: RequestEvent) => {
   const session = await event.locals.auth();
-  if (!session || !(session.user.role >= UserRoles.MANAGER)) {
+  if (!session) return null;
+  const [now] = await db
+    .select({ active: UserTable.active, role: UserTable.role })
+    .from(UserTable)
+    .where(eq(UserTable.uid, session.uid));
+  if (now?.active) return { ...session.user, role: now.role };
+  UserQuery.forgetSession(event);
+  return null;
+};
+
+/** That person, if they may connect agents. */
+export const agentOwner = async (event: RequestEvent) => {
+  const person = await personHere(event);
+  if (!person || !(person.role >= UserRoles.MANAGER)) {
     throw error(401, "Unauthorized");
   }
-  return session.user;
+  return person;
 };
 
 /** One to get new access with, that nobody used yet. */

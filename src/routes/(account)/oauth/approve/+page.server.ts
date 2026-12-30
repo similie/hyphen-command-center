@@ -1,12 +1,17 @@
 import { readApi } from "$lib/server";
-import { agentFrom, readAsk } from "$lib/server/db/query";
+import { agentFrom, personHere, readAsk } from "$lib/server/db/query";
 import { backTo, issuerOf, isThisComputer } from "$lib/server/oauth";
-import { UserRoles, type AgentRules, type ISite } from "$lib";
-import type { ServerLoadEvent } from "@sveltejs/kit";
+import { APPLICATION_ROUTING, UserRoles, type AgentRules, type ISite } from "$lib";
+import { redirect, type ServerLoadEvent } from "@sveltejs/kit";
 
 /** What a program wants, for the person who has to say yes. Nobody is sent on without a click. */
 export const load = async (event: ServerLoadEvent) => {
-  const { session, config } = await event.parent();
+  const { config } = await event.parent();
+  const person = await personHere(event);
+  if (!person) {
+    const next = encodeURIComponent(event.url.pathname + event.url.search);
+    throw redirect(303, `${APPLICATION_ROUTING().USERS.signin}?next=${next}`);
+  }
   event.setHeaders({
     "cache-control": "no-store",
     // Another site can't show this page inside its own, to have it clicked.
@@ -35,9 +40,9 @@ export const load = async (event: ServerLoadEvent) => {
     here: isThisComputer(address),
     back: back("access_denied"),
   };
-  if (!session || session.user.role < UserRoles.MANAGER) return { ...about, notYou: true };
+  if (person.role < UserRoles.MANAGER) return { ...about, notYou: true };
   const [before, sites, rules] = await Promise.all([
-    agentFrom(session.user, program.uid),
+    agentFrom(person, program.uid),
     readApi(event, `sites/?sort=${encodeURIComponent('{"name":"ASC"}')}`),
     readApi(event, "agents/rules"),
   ]);
