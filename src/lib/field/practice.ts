@@ -12,7 +12,7 @@ export const DEVICE_LIMITS = {
   /** After the button, when no phone pairs. */
   windowMs: 5 * 60_000,
   /** Connected without the code. */
-  pairMs: 60_000,
+  pairMs: 30_000,
   /** Paired and silent. */
   idleMs: 10 * 60_000,
   wrongCodes: 3,

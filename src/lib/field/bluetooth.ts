@@ -83,13 +83,13 @@ export const bluetooth = (client: Client): Radio => ({
     );
     try {
       // This is locked until the phone is paired, so the phone asks for the
-      // code here. The device waits for 60 seconds.
+      // code here. Bluetooth gives up after 30 seconds by itself.
       await client.startNotifications(
         id,
         SERVICE,
         FROM_DEVICE,
         (value) => heard.frame(bytesOf(value)),
-        { timeout: 65_000 },
+        { timeout: 40_000 },
       );
       if (!open) throw new Error("Not connected");
       const mtu = await client.getMtu(id).catch(() => SMALLEST_MTU);

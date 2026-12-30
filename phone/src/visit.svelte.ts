@@ -37,8 +37,8 @@ export type Screen =
 type Heard = Nearby & { at: number };
 type LogLine = { at: number; line: string };
 
-/** The device drops a phone that doesn't pair by then. */
-export const PAIR_SECONDS = 60;
+/** Bluetooth itself gives up on a pairing after this long. */
+export const PAIR_SECONDS = 30;
 const REFRESH = 10_000;
 /** The device closes a quiet link after ten minutes. A forgotten phone lets it. */
 const NOBODY_HERE = 5 * 60_000;
@@ -58,6 +58,11 @@ export class FieldVisit {
 
   public device = $state.raw<Carried>();
   private near = $state.raw<Nearby>();
+  /**
+   * The nonce of a connection that failed. The phone remembers it and tells it
+   * once more, before it hears the new one. A device it never reached keeps it.
+   */
+  private tried = { nonce: "", until: 0 };
   public code = $state("");
   public connecting = $state(false);
   public until = $state(0);
@@ -117,6 +122,8 @@ export class FieldVisit {
     try {
       const stop = await kit.radio.scan((one) => {
         if (mine !== this.looking) return;
+        const { nonce, until } = this.tried;
+        if (String(one.nonce) === nonce && Date.now() < until) return;
         const others = this.heard.filter(({ name }) => name !== one.name);
         this.heard = [...others, { ...one, at: Date.now() }];
         if (this.screen === "pair" && one.name === this.near?.name) void this.offer(one);
@@ -188,6 +195,7 @@ export class FieldVisit {
       console.error("Pairing failed:", error);
       this.connecting = false;
       this.code = "";
+      this.tried = { nonce: String(near.nonce), until: Date.now() + 3000 };
       this.pairProblem = t(
         "It didn't pair. The code was wrong, it took too long, or you were too far away.",
       );

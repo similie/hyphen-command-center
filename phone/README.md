@@ -53,7 +53,7 @@ works until the device has the new one.
 Use a board with HyphenOS that has Bluetooth, on an iPhone and on an Android phone.
 
 1. Hold the button for 3 seconds. The device appears in the app under "Found", with its name.
-2. Connect. The phone asks for a code itself. Type the one from the app within 60 seconds.
+2. Connect. The phone asks for a code itself. Type the one from the app within 30 seconds.
 3. Type a wrong code three times. The device switches Bluetooth off until you hold the button again.
 4. Compare the checks with the board: battery, solar, network, each sensor. Unplug a sensor and
    wait for one reading.
