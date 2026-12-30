@@ -5,6 +5,7 @@
   import { _t } from "$lib/i18n";
   import { readTheme } from "$lib/theme";
   import { Account } from "./account.svelte";
+  import { Lock } from "./lock.svelte";
   import { FieldVisit, type Screen } from "./visit.svelte";
   import { Button } from "./ui";
   import AccountSheet from "./screens/AccountSheet.svelte";
@@ -14,24 +15,30 @@
   import Find from "./screens/Find.svelte";
   import Leave from "./screens/Leave.svelte";
   import Level from "./screens/Level.svelte";
+  import Locked from "./screens/Locked.svelte";
   import Log from "./screens/Log.svelte";
   import Lost from "./screens/Lost.svelte";
   import Pair from "./screens/Pair.svelte";
   import SignIn from "./screens/SignIn.svelte";
 
-  const account = new Account();
+  const lock = new Lock();
+  const account = new Account(lock.isSecure);
   const visit = new FieldVisit(account);
   let showsAccount = $state(false);
 
   const start = async () => {
     readTheme();
     await account.load();
+    await lock.start(!!account.person);
     account.online = (await Network.getStatus()).connected;
     await Network.addListener("networkStatusChange", ({ connected }) => {
       account.online = connected;
       if (connected) account.freshen();
     });
+    await Phone.addListener("pause", lock.left);
     await Phone.addListener("resume", () => {
+      void lock.back(!!account.person);
+      void account.checkPhone();
       if (account.online) account.freshen();
       if (visit.screen === "find") void visit.look();
     });
@@ -69,7 +76,7 @@
   });
 </script>
 
-{#if account.ready}
+{#if account.ready && lock.decided}
   <div class="mx-auto flex min-h-dvh max-w-[560px] flex-col">
     {#if visit.kit?.pretend && inside}
       <aside
@@ -143,4 +150,5 @@
   {#if account.person}
     <AccountSheet bind:open={showsAccount} {account} {visit} />
   {/if}
+  {#if lock.locked}<Locked {lock} />{/if}
 {/if}

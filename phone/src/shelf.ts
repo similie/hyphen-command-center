@@ -35,5 +35,6 @@ export const safe: Safe = {
       false,
       KeychainAccess.whenUnlockedThisDeviceOnly,
     ),
+  remove: (name) => SecureStorage.remove(name, false),
   clear: () => SecureStorage.clear(false),
 };

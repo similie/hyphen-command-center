@@ -127,6 +127,17 @@
     </section>
 
     <section class="grid gap-3 border-t border-hairline pt-4">
+      {#if !account.signedOut && (account.stays || account.noCode)}
+        <p class="text-[15px] text-muted">
+          {account.stays
+            ? $_t("This phone stays signed in until {days} days after its last contact.", {
+                values: { days: KEEP_DAYS },
+              })
+            : $_t(
+                "This phone has no code to unlock it, so it only stays signed in for an hour. Set one, then sign out and in again.",
+              )}
+        </p>
+      {/if}
       <p class="text-[15px] text-muted">
         {$_t(
           "To pair without a signal, this phone keeps a key for each device in its secure storage. It forgets them when you sign out, or after {days} days without contact.",

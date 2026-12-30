@@ -2,7 +2,7 @@ import { Capacitor, CapacitorCookies, CapacitorHttp } from "@capacitor/core";
 
 /** Status 0 is no answer at all. */
 export type Answer<T> = { status: number; data?: T; message?: string };
-type Request = { method?: string; body?: unknown; wait?: number };
+export type Request = { method?: string; body?: unknown; wait?: number };
 
 const read = <T>(status: number, body: unknown): Answer<T> => {
   let data = body;

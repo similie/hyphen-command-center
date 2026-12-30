@@ -22,6 +22,8 @@
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSFaceIDUsageDescription</key>
+	<string>To show that this is your phone when you open the app.</string>
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>To find the device you stand next to, check it and change its settings.</string>
 	<key>UIApplicationSceneManifest</key>

@@ -4,6 +4,7 @@ import { isExpired, seenAt, type Contact } from "../../src/lib/field/bag.ts";
 export type Safe = {
   get: (name: string) => Promise<string | null>;
   set: (name: string, value: string) => Promise<void>;
+  remove: (name: string) => Promise<unknown>;
   clear: () => Promise<void>;
 };
 type Kept = Contact & { keys: Record<string, string> };
@@ -59,5 +60,6 @@ export class Vault {
 
   private save = (kept: Kept) => this.safe.set(NAME, JSON.stringify(kept));
 
-  public wipe = () => this.safe.clear();
+  /** Not everything there: how this phone signs in is somebody else's. */
+  public wipe = () => this.safe.remove(NAME);
 }

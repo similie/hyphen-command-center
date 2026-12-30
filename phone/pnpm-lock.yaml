@@ -8,6 +8,9 @@ importers:
 
   .:
     dependencies:
+      '@aparajita/capacitor-biometric-auth':
+        specifier: 11.0.0
+        version: 11.0.0(@capacitor/app@9.0.3(@capacitor/core@9.2.1))(@capacitor/core@9.2.1)
       '@aparajita/capacitor-secure-storage':
         specifier: 9.0.0
         version: 9.0.0(@capacitor/core@9.2.1)
@@ -38,6 +41,13 @@ importers:
         version: 9.2.1
 
 packages:
+
+  '@aparajita/capacitor-biometric-auth@11.0.0':
+    resolution: {integrity: sha512-MoQe6nKs19ygPQRrD/hevdlhE1GkEfVhaszqgOuuw/5uHQoG26+s3WZVeENb0h5PoFW7jm243Q/Vc32i+KabiA==}
+    engines: {node: '>=24.0.0'}
+    peerDependencies:
+      '@capacitor/app': '>=9.0.0'
+      '@capacitor/core': '>=9.0.0'
 
   '@aparajita/capacitor-secure-storage@9.0.0':
     resolution: {integrity: sha512-xHF3llt1hAonagmo72eSa2rBRwb8mcZmIstCLzUG5M55uCmjjMhmjcqY3mO0egMiX6jM3qIOGiwLiwdeCELLpg==}
@@ -434,6 +444,11 @@ packages:
     resolution: {integrity: sha512-p4a9I6X6nu6IhoGmBqAcbJy1mlC4j27vEPZX9F4L4/vZT3Lyq1VkFHw/V/PUcB9Buo+DG3iHkT0x3Qya58zc3g==}
 
 snapshots:
+
+  '@aparajita/capacitor-biometric-auth@11.0.0(@capacitor/app@9.0.3(@capacitor/core@9.2.1))(@capacitor/core@9.2.1)':
+    dependencies:
+      '@capacitor/app': 9.0.3(@capacitor/core@9.2.1)
+      '@capacitor/core': 9.2.1
 
   '@aparajita/capacitor-secure-storage@9.0.0(@capacitor/core@9.2.1)':
     dependencies:

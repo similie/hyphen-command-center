@@ -9,7 +9,8 @@ import {
   type Visit,
   type VisitBody,
 } from "$lib/field/visit";
-import { call, forgetSession } from "./server";
+import { Pass, phoneName } from "./pass";
+import { call, forgetSession, type Request } from "./server";
 import { safe, shelf } from "./shelf";
 import { Vault } from "./vault";
 
@@ -54,7 +55,16 @@ export class Account {
   public busy = $state(false);
   /** Why the last try to get or send something didn't work. */
   public problem = $state("");
+  /** It signs in again by itself, for a month after the last contact. */
+  public stays = $state(false);
+  /** Anybody can open this phone, so it doesn't stay signed in. */
+  public noCode = $state(false);
+  /** Nothing when the phone doesn't say. */
+  private readonly isSecure: () => Promise<boolean | undefined>;
   private readonly vault = new Vault(safe);
+  private readonly pass = new Pass(safe, (path, request) =>
+    call(this.address, path, request),
+  );
   private running?: Promise<void>;
 
   public mine = $derived(
@@ -66,17 +76,22 @@ export class Account {
       : [],
   );
 
+  public constructor(isSecure: Account["isSecure"]) {
+    this.isSecure = isSecure;
+  }
+
   // ------------------------------------------------------------- this phone
   public async load() {
     // An iPhone keeps the keychain of an app that was removed.
     if (!(await shelf.get("installed"))) {
-      await this.vault.wipe();
+      await safe.clear();
       await shelf.set("installed", true);
     }
     this.address = (await shelf.get("address")) ?? "";
     this.person = await shelf.get("person");
     this.waiting = (await shelf.get("waiting")) ?? [];
     this.draft = await shelf.get("draft");
+    await this.checkPhone();
     const kept = await this.vault.read(Date.now());
     if (kept) {
       this.keys = kept.keys;
@@ -118,6 +133,34 @@ export class Account {
   }
 
   // ---------------------------------------------------------------- sign in
+  /** Asks as this person. When the session ran out, it gets a new one first. */
+  private ask = async <T>(path: string, request?: Request) => {
+    const answer = await call<T>(this.address, path, request);
+    if (answer.status !== 401) return answer;
+    const status = await this.pass.renew();
+    return status === 200
+      ? call<T>(this.address, path, request)
+      : { ...answer, status };
+  };
+
+  /**
+   * Only on a phone with a code of its own. Whoever finds one without it could
+   * use it for a month.
+   */
+  private async stay() {
+    if (await this.isSecure()) {
+      await this.pass.get(phoneName(navigator.userAgent)).catch(() => false);
+    }
+    this.stays = !!(await this.pass.read());
+  }
+
+  /** Somebody can take the code off their phone later. */
+  public async checkPhone() {
+    this.noCode = (await this.isSecure()) === false;
+    if (this.noCode) await this.pass.forget();
+    this.stays = !!(await this.pass.read());
+  }
+
   /** What went wrong, or nothing. */
   public async choose(typed: string) {
     const address = readAddress(typed, isForTests);
@@ -182,6 +225,7 @@ export class Account {
     this.person = data;
     await shelf.set("person", data);
     this.signedOut = false;
+    await this.stay();
     await this.sync();
     return "";
   }
@@ -200,9 +244,13 @@ export class Account {
   public async signOut() {
     await this.settle();
     if (this.online) {
-      await call(this.address, "/api/v1/users/logout", { method: "POST", body: {} });
+      const phone = await this.pass.read();
+      const body = { phone: phone ?? undefined };
+      await call(this.address, "/api/v1/users/logout", { method: "POST", body });
     }
     await forgetSession();
+    await this.pass.forget();
+    this.stays = false;
     await this.empty();
     this.person = undefined;
     this.signedOut = false;
@@ -240,7 +288,7 @@ export class Account {
     this.busy = true;
     this.problem = "";
     const send = (body: VisitBody) =>
-      call<Visit>(this.address, "/api/v2/visits/record", { method: "POST", body });
+      this.ask<Visit>("/api/v2/visits/record", { method: "POST", body });
     const { waiting, sent, stopped } = await sendVisits(this.mine, send, { again });
     // Another one can have come in meanwhile.
     const done = new Set(sent.map(({ id }) => id));
@@ -257,10 +305,11 @@ export class Account {
 
   private ended() {
     this.signedOut = true;
+    this.stays = false;
   }
 
   private async refresh() {
-    const get = <T>(path: string) => call<T>(this.address, path);
+    const get = <T>(path: string) => this.ask<T>(path);
     const [me, keys, latest, sites, highlights, sensors, profiles, commands, visits] =
       await Promise.all([
         get<Person>("/api/v1/users/me"),
