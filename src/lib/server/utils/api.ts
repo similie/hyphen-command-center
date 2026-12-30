@@ -58,6 +58,14 @@ export const passToApi = async (event: RequestEvent) => {
   });
 };
 
+/** What the API may know about a call. The last three are about a question of an agent. */
+const CALL_HEADERS = [
+  "accept",
+  "content-type",
+  "mcp-protocol-version",
+  "mcp-method",
+  "mcp-name",
+];
 const ANSWER_HEADERS = ["content-type", "content-disposition", "cache-control"];
 
 /** Passes a call from a page on to the API, as the person of this session. */
@@ -71,7 +79,7 @@ export const callApi = async (
   }
 
   const headers = new Headers({ authentication: `Bearer ${session}` });
-  for (const name of ["accept", "content-type"]) {
+  for (const name of CALL_HEADERS) {
     const value = request.headers.get(name);
     if (value) {
       headers.set(name, value);

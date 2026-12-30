@@ -35,6 +35,7 @@ export const FOR_ROLE: Record<number, string> = {
 export const MAY = [
   { what: "Look at the fleet, devices, events and sites", from: 2 },
   { what: "Change devices and sites, flash firmware and take problems", from: 3 },
+  { what: "Connect agents that can look at the fleet", from: 3 },
   { what: "Change sensors, highlights, profiles and forwarders for everyone", from: 4 },
   { what: "Invite, change and block people", from: 4 },
   { what: "Make someone an admin, or change an admin", from: 5 },

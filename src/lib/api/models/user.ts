@@ -1,5 +1,5 @@
 import type { Preferences } from "$lib/preferences";
-import { ApiModel } from "../base";
+import { ApiModel, RequestError } from "../base";
 import {
   isUUID,
   type ChangedUser,
@@ -15,32 +15,10 @@ import {
   type UUID,
 } from "$lib";
 
-/** A request that was answered with something other than what it asked for. */
-export class RequestError extends Error {
-  public constructor(
-    public readonly status: number,
-    message = "",
-  ) {
-    super(message || `Status ${status}`);
-  }
-}
-
 export class UserApi extends ApiModel<UserModel> {
   public constructor() {
     super("users");
   }
-  /** The answer, or an error with the reason when it was refused. */
-  private async answer<R>(response: Response): Promise<R> {
-    const body = await response.json().catch(() => null);
-    if (!response.ok) {
-      throw new RequestError(
-        response.status,
-        body?.message || response.statusText,
-      );
-    }
-    return body;
-  }
-
   /** One page of a list on the Users page. A search can also be one id. */
   public async people(list: PeopleList, search = "", page = 1) {
     const query = new URLSearchParams({ list, search, page: String(page) });

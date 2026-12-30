@@ -38,6 +38,7 @@ make a backup of the database and run `npm run migrate`, see "Update an existing
 * **Log:** a step that shows what comes through it, live and in a trial, with what code writes with `console.log`
 * **Not delivered:** what still didn't arrive after several tries, with the reason. Send it again after you corrected the flow, or send the messages of a whole past period
 * **Connections:** the systems that flows send to or ask. One message can go to several, and each is tried again by itself
+* **Agents:** connect an assistant such as Claude, with a key, over the Model Context Protocol. It looks at the whole fleet or some sites, and changes nothing. This adds the table `agent`
 * **Hyphen Field:** a phone app for work next to a device, over Bluetooth and without a signal
 * **Flashing:** firmware over the air or over USB, with what happens on the screen
 * Sign-in with a code from an email, and people choose their own password

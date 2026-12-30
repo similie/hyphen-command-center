@@ -14,6 +14,7 @@ import bcrypt from "bcryptjs";
 import { randomBytes, randomUUID } from "node:crypto";
 import { and, desc, eq, gt, gte, isNull, lte, or, type SQL } from "drizzle-orm";
 import {
+  AgentTable,
   OtpTable,
   RegistrationTable,
   UserConfigTable,
@@ -1009,6 +1010,8 @@ export class UserQuery extends ModelQuery<UserModel> {
       VerificationContext.NOT_ME,
     );
     await this.updatePassword(randomPassword(), user.uid);
+    // Whoever chose that password could have connected an agent.
+    await this.db.delete(AgentTable).where(eq(AgentTable.person, user.uid));
     const { sent } = await this.sendPasswordLink(user, config, url);
     return { sent };
   }

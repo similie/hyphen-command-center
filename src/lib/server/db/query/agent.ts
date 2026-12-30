@@ -1,0 +1,155 @@
+import { KEY_LASTS, LONGEST_NAME, MOST_AGENTS, MOST_SITES } from "$lib/agents";
+import { hashOf } from "$lib/server/utils/security";
+import {
+  UserRoles,
+  type ConnectedAgent,
+  type ListedAgent,
+  type NewAgent,
+  type UserModel,
+  type UUID,
+} from "$lib/types";
+import { error, type RequestEvent } from "@sveltejs/kit";
+import { and, desc, eq, sql } from "drizzle-orm";
+import { randomBytes } from "node:crypto";
+import { validate } from "uuid";
+import { AgentTable, UserTable } from "../schema";
+import { db } from "./db.server";
+
+const DAY = 24 * 60 * 60_000;
+/** Such a key is easy to recognise when somebody publishes one by accident. */
+const START = "hyphen_";
+const KEY = new RegExp(`^${START}[\\w-]{43}$`);
+
+const mayHaveOne = ({ active, role }: { active: boolean; role: number }) =>
+  active && role >= UserRoles.MANAGER;
+
+/** The person of this request, if they may connect agents. */
+export const agentOwner = async (event: RequestEvent) => {
+  const session = await event.locals.auth();
+  if (!session || !(session.user.role >= UserRoles.MANAGER)) {
+    throw error(401, "Unauthorized");
+  }
+  return session.user;
+};
+
+/** Everything but the hash of the key. */
+const COLUMNS = {
+  uid: AgentTable.uid,
+  name: AgentTable.name,
+  person: { uid: UserTable.uid, name: UserTable.name },
+  sites: AgentTable.sites,
+  ending: AgentTable.ending,
+  expiresAt: AgentTable.expiresAt,
+  lastUsedAt: AgentTable.lastUsedAt,
+  createdAt: AgentTable.created_at,
+};
+
+/** Whoever manages people sees every agent, and others their own. */
+const visibleTo = ({ uid, role }: UserModel) =>
+  role >= UserRoles.USER_MANAGER ? undefined : eq(AgentTable.person, uid);
+
+export const listAgents = async (viewer: UserModel, uid?: UUID) => {
+  const found = await db
+    .select({ ...COLUMNS, active: UserTable.active, role: UserTable.role })
+    .from(AgentTable)
+    .innerJoin(UserTable, eq(UserTable.uid, AgentTable.person))
+    .where(and(visibleTo(viewer), uid && eq(AgentTable.uid, uid)))
+    .orderBy(desc(AgentTable.created_at), AgentTable.uid);
+  return found.map(({ active, role, ...agent }) => ({
+    ...agent,
+    allowed: mayHaveOne({ active, role }),
+  })) as unknown as ListedAgent[];
+};
+
+const checked = (body: unknown): NewAgent => {
+  const { name, sites, days } = (body ?? {}) as Record<string, unknown>;
+  if (typeof name !== "string" || !name.trim() || name.trim().length > LONGEST_NAME) {
+    throw error(400, "Fill in a name");
+  }
+  const some = Array.isArray(sites) && sites.length > 0 && sites.length <= MOST_SITES;
+  if (sites !== null && !(some && sites.every((id) => typeof id === "string" && validate(id)))) {
+    throw error(400, "Choose the whole fleet or at least one site");
+  }
+  if (!KEY_LASTS.some((one) => one.days === days)) {
+    throw error(400, "Choose how long the key works");
+  }
+  return {
+    name: name.trim(),
+    sites: sites && ([...new Set(sites as UUID[])] as UUID[]),
+    days: days as number | null,
+  };
+};
+
+/** Makes the key of a new agent. This is the only time that anybody sees it. */
+export const connectAgent = async (
+  person: UserModel,
+  body: unknown,
+): Promise<ConnectedAgent> => {
+  const { name, sites, days } = checked(body);
+  if ((await db.$count(AgentTable, eq(AgentTable.person, person.uid))) >= MOST_AGENTS) {
+    throw error(409, "You have many agents already. End one that you don't use any more");
+  }
+  const key = START + randomBytes(32).toString("base64url");
+  const [{ uid }] = await db
+    .insert(AgentTable)
+    .values({
+      name,
+      sites,
+      person: person.uid,
+      keyHash: hashOf(key),
+      ending: key.slice(-4),
+      expiresAt: days ? new Date(Date.now() + days * DAY) : null,
+    })
+    .returning({ uid: AgentTable.uid });
+  const [agent] = await listAgents(person, uid as UUID);
+  return { agent, key };
+};
+
+/** Its key stops working at once. */
+export const endAgent = async (viewer: UserModel, uid: unknown) => {
+  const [ended] =
+    typeof uid === "string" && validate(uid)
+      ? await db
+          .delete(AgentTable)
+          .where(and(eq(AgentTable.uid, uid), visibleTo(viewer)))
+          .returning({ uid: AgentTable.uid })
+      : [];
+  if (!ended) throw error(404, "This agent was ended already");
+  return ended;
+};
+
+/** The agent of a key that still works, with its person as they are now. */
+export const agentBehind = async (key: string | undefined) => {
+  if (!key || !KEY.test(key)) return undefined;
+  const [found] = await db
+    .select({
+      uid: AgentTable.uid,
+      name: AgentTable.name,
+      sites: AgentTable.sites,
+      ended: sql<boolean>`coalesce(${AgentTable.expiresAt} <= now(), false)`,
+      person: {
+        uid: UserTable.uid,
+        name: UserTable.name,
+        role: UserTable.role,
+        active: UserTable.active,
+      },
+    })
+    .from(AgentTable)
+    .innerJoin(UserTable, eq(UserTable.uid, AgentTable.person))
+    .where(eq(AgentTable.keyHash, hashOf(key)));
+  if (!found || found.ended) return undefined;
+  return { ...found, allowed: mayHaveOne(found.person) };
+};
+
+const USED_EVERY = 5 * 60_000;
+const lately = new Map<string, number>();
+/** Notes that an agent is in use. Not at every call, and never in its way. */
+export const noteUsed = (uid: string, now = Date.now()) => {
+  if (now - (lately.get(uid) ?? 0) < USED_EVERY) return;
+  lately.set(uid, now);
+  db.update(AgentTable)
+    // Without this it would count as a change to the agent.
+    .set({ lastUsedAt: new Date(now), updated_at: AgentTable.updated_at as any })
+    .where(eq(AgentTable.uid, uid))
+    .catch((e: any) => console.error("Last use not saved:", e.message));
+};

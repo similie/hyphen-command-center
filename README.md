@@ -22,6 +22,7 @@ talks to the devices.
 - **Flows:** draw what happens with a message: change it, direct it, and send it to one system or to several. Start from a template or an empty drawing, try it on a real message first, watch it live with a log of what comes through, see what the other systems answer and pass that on, and send again what didn't arrive
 - **Connections:** the systems that flows send to or ask, with what signs in there kept encrypted
 - **People:** invite them, and choose what each may do
+- **Agents:** let an assistant such as Claude look at the fleet and answer questions about it. See [Connect an agent](#connect-an-agent)
 - **Hyphen Field:** a phone app for work next to a device, also without a signal. See [`phone/`](phone/README.md)
 
 ![One device: its water level over the last 24 hours, where it is, and its battery and signal](.github/pictures/device.jpg)
@@ -37,9 +38,31 @@ themselves.
 | --- | --- |
 | Admin | Everything, with the settings of the install |
 | User manager | People, device profiles, forwarders, flows and highlights |
-| Manager | Devices: change them, send commands, update firmware |
+| Manager | Devices: change them, send commands, update firmware. Connect agents |
 | Visitor | Look at everything about devices, change nothing |
 | Guest | Nothing, until someone lets them in |
+
+### Connect an agent
+
+Command Center speaks the [Model Context Protocol](https://modelcontextprotocol.io), so assistants such
+as Claude can work with it.
+
+1. Open **Agents** and choose **Connect an agent**. Give it the whole fleet or some sites, and say how
+   long its key works.
+2. Copy the key. It is shown once.
+3. Fill in the address, `https://hyphen.example.org/mcp`, and the key in your assistant. For Claude Code:
+
+   ```bash
+   claude mcp add --transport http hyphen https://hyphen.example.org/mcp --header "Authorization: Bearer <key>"
+   ```
+
+Then ask it something, such as "which devices are offline, and since when?" or "where did it rain in the
+last hour?". It finds devices, their latest values, what they sent and what was sent to them. It can't
+change anything, and it can't send anything to a device.
+
+An agent acts for the person who connected it. It stops when somebody ends it on that page, when its key
+runs out, or when that person is no longer a manager. What it reads goes to the company behind the
+assistant, so choose one that you trust with your data.
 
 ## How the parts fit together
 
@@ -47,6 +70,7 @@ themselves.
 flowchart TD
   People["People, in a browser"] <--> CC["Command Center (this repository)"]
   Phone["Hyphen Field, on a phone"] <--> CC
+  Agents["Agents, such as Claude"] <--> CC
   CC <--> API["Command Center API"]
   API <--> MQTT["AWS IoT Core"]
   MQTT <--> Devices["Devices with HyphenOS or Hyphen Connect"]

@@ -1,6 +1,16 @@
 import { type BaseModel, type BaseUIDModel } from "$lib/types";
 import { BaseApi } from "./base-api";
 
+/** A request that was answered with something other than what it asked for. */
+export class RequestError extends Error {
+  public constructor(
+    public readonly status: number,
+    message = "",
+  ) {
+    super(message || `Status ${status}`);
+  }
+}
+
 export abstract class ApiModel<
   T extends BaseModel | BaseUIDModel,
 > extends BaseApi {
@@ -17,6 +27,18 @@ export abstract class ApiModel<
     >,
   ): string {
     return super.urlSet(`${this.modelUrl}/${path}`, params);
+  }
+
+  /** The answer, or an error with the reason when it was refused. */
+  protected async answer<R>(response: Response): Promise<R> {
+    const body = await response.json().catch(() => null);
+    if (!response.ok) {
+      throw new RequestError(
+        response.status,
+        body?.message || response.statusText,
+      );
+    }
+    return body;
   }
 
   public async findAll(): Promise<T[]> {

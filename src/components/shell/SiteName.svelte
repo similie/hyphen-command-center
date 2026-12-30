@@ -22,7 +22,7 @@
   {/if}
   {$siteConfig?.siteName || "Hyphen"}
   <span
-    class="text-[15px]/none font-normal tracking-normal text-muted max-[480px]:hidden"
+    class="text-[15px]/none font-normal tracking-normal text-muted max-[480px]:hidden xl:max-[1400px]:hidden"
     >{$_t("Command Center")}</span
   >
 </a>

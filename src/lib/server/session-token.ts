@@ -21,6 +21,22 @@ export const signSession = (user: UserModel, issued: number, code: boolean) =>
     algorithm: "HS256",
   });
 
+const CALL_SECONDS = 60;
+
+/**
+ * For one call of an agent. The API opens nothing else with it, and it is no
+ * session here. It says who the person is, and not how to reach them.
+ */
+export const signCall = (
+  { uid, name, role }: Pick<UserModel, "uid" | "name" | "role">,
+  agent: { id: string; name: string; sites: string[] | null },
+) =>
+  jwt.sign(
+    { uid, user: { uid, name, role }, issued: Date.now(), code: true, agent },
+    sessionSecret(),
+    { expiresIn: CALL_SECONDS, algorithm: "HS256" },
+  );
+
 /** When this session was first issued, in milliseconds. */
 export const issuedAt = ({ issued, iat }: Session) => issued ?? iat * 1000;
 
@@ -73,6 +89,9 @@ export const readSession = async (
   const { uid, user, exp } = session;
   if (!uid || !exp || user?.uid !== uid || !(user.role >= UserRoles.USER)) {
     throw new Error("No access");
+  }
+  if ("agent" in session) {
+    throw new Error("This is for one call of an agent");
   }
   if (await wasEnded(session, read)) {
     throw new Error("This session was ended");
