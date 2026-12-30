@@ -2,6 +2,21 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## 2.1.0 (2026-12-31)
+
+Goes together with version 2.0.2 of the API, which stays as it is. After 2.0.2 the database of Command Center
+needs one update, for a new table: `docker compose run --rm hyphen pnpm run migrate`. Nothing else in it changes.
+
+### Features
+
+* **Hyphen Field:** stays signed in until 30 days after its last contact, on a phone with a screen lock
+* **Hyphen Field:** asks for your face, your finger or the code of the phone when it opens, and after five minutes away. It needs no signal for that, and a visit goes on meanwhile
+* "Your account" lists your phones, and signs one out that you lost
+
+### Changes
+
+* Signing out in a browser no longer signs out your phones. A new password, blocking somebody and "Sign out everywhere" still do
+
 ## 2.0.2 (2026-12-30)
 
 Goes together with version 2.0.2 of the API. The database needs no update after 2.0.1.
