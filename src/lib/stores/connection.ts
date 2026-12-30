@@ -25,7 +25,10 @@ export const outage = writable<Outage | null>(null);
  */
 export const sessionEnded = writable(0);
 
-/** Goes up when the connection returns. Lists load again then, because they missed messages. */
+/**
+ * Goes up when the connection returns, or the person after their session ended.
+ * Lists load again then, because they missed messages.
+ */
 export const returned = writable(0);
 
 type Answer = "fine" | "signed out" | "nothing";
@@ -102,6 +105,12 @@ export const watchConnection = () => {
     window.removeEventListener("online", check);
     document.removeEventListener("visibilitychange", wake);
   };
+};
+
+/** They signed in again, and go on with the same page. */
+export const resume = () => {
+  sessionEnded.set(0);
+  returned.update((times) => times + 1);
 };
 
 const signedInAgain = () =>

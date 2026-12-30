@@ -6,6 +6,7 @@
     _t,
     requestProblem,
     RequestError,
+    resume,
     sessionEnded,
     signInProblem,
     siteUser,
@@ -30,7 +31,7 @@
   const carryOn = async () => {
     // The details in the page may be old: a role can have changed.
     await invalidateAll();
-    sessionEnded.set(0);
+    resume();
     askCode = false;
     Toast.success(t("Welcome back"), 4000);
   };

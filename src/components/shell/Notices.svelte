@@ -9,7 +9,6 @@
     fleetQuiet,
     outage,
     preferences,
-    returned,
     sessionEnded,
     t,
   } from "$lib";
@@ -31,11 +30,11 @@
   const time = (at: number) =>
     timeIn(zoneFor(undefined, $preferences.times), at, $locale ?? undefined);
 
-  let times = $returned;
+  let away = false;
   $effect(() => {
-    if ($returned === times) return;
-    times = $returned;
-    untrack(() => Toast.success(t("Connected again"), 4000));
+    if (away && !$outage)
+      untrack(() => Toast.success(t("Connected again"), 4000));
+    away = !!$outage;
   });
 
   // A page can take a while to open on a bad connection, and shows nothing.
