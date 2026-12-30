@@ -2,7 +2,7 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
-## 2.0.0 (not released yet)
+## 2.0.0 (2026-12-30)
 
 A new Command Center, by day and by night. It needs version 2.0.0 of the API. **Before you start it:**
 make a backup of the database and run `npm run migrate`, see "Update an existing install" in the README.

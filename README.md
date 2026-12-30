@@ -19,8 +19,7 @@ talks to the devices.
 - **Sites, sensors and highlights:** you decide what the values of your devices mean. A highlight such as "Temperature" can come from `t` in one device profile and from `temp` in another
 - **Firmware:** build it, then send it over the air or write it over USB from the browser
 - **Forwarders:** pass measurements on to your own systems
-- **Flows:** draw what happens with a message: change it, direct it, and send it to one system or to several. Start from a template or an empty drawing, try it on a real message first, watch it live with a log of what comes through, see what the other systems answer and pass that on, and send again what didn't arrive
-- **Connections:** the systems that flows send to or ask, with what signs in there kept encrypted
+- **Flows:** draw what happens with a message, and send it to one system or to several. See [Draw a flow](#draw-a-flow)
 - **People:** invite them, and choose what each may do
 - **Agents:** let an assistant such as Claude look at the fleet, answer questions about it and, where you allow it, run functions on devices. See [Connect an agent](#connect-an-agent)
 - **Hyphen Field:** a phone app for work next to a device, also without a signal. See [`phone/`](phone/README.md)
@@ -41,6 +40,44 @@ themselves.
 | Manager | Devices: change them, send commands, update firmware. Connect agents |
 | Visitor | Look at everything about devices, change nothing |
 | Guest | Nothing, until someone lets them in |
+
+### Draw a flow
+
+A flow takes a message from a device through steps, and on to other systems. You draw it, so you see where
+everything goes.
+
+![A flow: a message gets readable names, goes to one system, and to a second one when it is warm](.github/pictures/flow.jpg)
+
+1. Under **Forwarders > Connections**, add the system that you send to: any web API, the message broker of
+   your install, or Parabl. What signs in there is kept encrypted.
+2. Under **Forwarders > Flows**, create a flow, empty or from a template such as "Readings to Parabl". Say
+   which devices and messages it is for.
+3. Add steps. Draw a second line from a step to send the same message to one more place.
+4. Press **Try** and choose a message that a device really sent. You see what every step makes of it, and
+   nothing is sent.
+5. Press **Publish**. Until then nothing runs, and you can go back to every published version.
+
+| Steps that | Are |
+|---|---|
+| Send | Send, to another system through a connection |
+| Change data | Rename fields, Set values, Decode, Code (JavaScript) |
+| Direct it | Condition, Several paths, For each, Only when changed, Wait, Pace, Collect |
+| Look up | Ask a system, Remember |
+| Debug | Log |
+
+Then watch it under **Live**: what went along every line, what the other systems answered, and what came
+through a **Log** step. An answer can go on to a next step, or start another flow.
+
+- **Every system is tried again by itself.** When one is down, the others still get their messages.
+- **What didn't arrive** is on one list with the reason, and stays there for 30 days. Send it again after you
+  corrected the flow.
+- **Messages of the past** can go through a flow too, for a day that it missed or from before you made it.
+- **No orders to devices, and no alerts.** A flow only passes on what devices send.
+
+A service with a web API needs one JSON file to become a connection of its own, and no code. See
+[Add a service that flows can use](https://github.com/similie/hyphen-command-center-api/blob/main/docs/connections.md).
+
+The older forwarders still work beside flows.
 
 ### Connect an agent
 
@@ -104,8 +141,8 @@ goes to the company behind the assistant, so choose one that you trust with your
 
 #### For who runs the install
 
-- **Address of Command Center** in the settings has to be the address that people use, with `https://`. Programs sign in
-  at that address and at no other.
+- **Address of Command Center** in the settings has to be the address that people use, with `https://`.
+  Programs sign in at that address and at no other.
 - An assistant that runs somewhere else, such as claude.ai, has to reach that address from the internet. One
   on your own computer, such as Claude Code, only has to reach it from there.
 - A proxy in front has to pass on `/mcp`, `/oauth/` and `/.well-known/oauth-*`.
