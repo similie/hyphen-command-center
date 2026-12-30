@@ -22,7 +22,7 @@ talks to the devices.
 - **Flows:** draw what happens with a message, and send it to one system or to several. See [Draw a flow](#draw-a-flow)
 - **People:** invite them, and choose what each may do
 - **Agents:** let an assistant such as Claude look at the fleet, answer questions about it and, where you allow it, run functions on devices. See [Connect an agent](#connect-an-agent)
-- **Hyphen Field:** a phone app for work next to a device, also without a signal. See [`phone/`](phone/README.md)
+- **Hyphen Field:** a phone app for work next to a device, also without a signal. It stays signed in for a month and opens with your face or finger. See [`phone/`](phone/README.md)
 
 ![One device: its water level over the last 24 hours, where it is, and its battery and signal](.github/pictures/device.jpg)
 

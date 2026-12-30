@@ -35,11 +35,11 @@ const phone: Guard = {
     }
   },
 };
-/** To build the app with, in a browser. The first try fails, to see the lock. */
+/** To build the app with, in a browser. Every first try fails, to see the lock. */
 let tries = 0;
 const browser: Guard = {
   isSecure: async () => true,
-  ask: async () => ++tries > 1,
+  ask: async () => ++tries % 2 === 0,
 };
 const guard = Capacitor.isNativePlatform() ? phone : browser;
 
