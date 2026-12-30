@@ -53,7 +53,13 @@
           >
           {#if one.repeat}<span>{$_t("Safe to repeat")}</span>{/if}
           {#if one.confirm}<span>{$_t("Asks first")}</span>{/if}
-          {#if !one.listed}<span>{$_t("Used by other pages")}</span>{/if}
+          {#if !one.listed}
+            <span>{$_t("Used by other pages")}</span>
+          {:else if one.agents === "never" || one.input.secret}
+            <span>{$_t("Not for agents")}</span>
+          {:else if one.agents === "safe" && one.type === DeviceConfigActionType.FUNCTION}
+            <span>{$_t("Safe for agents")}</span>
+          {/if}
         </p>
       </div>
       <Button href="/admin/devices/commands/{one.id}"

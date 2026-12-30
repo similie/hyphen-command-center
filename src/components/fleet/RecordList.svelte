@@ -15,6 +15,8 @@
     load,
     empty,
     row,
+    actions: others,
+    above,
     below,
   }: {
     title: string;
@@ -25,6 +27,9 @@
     load: () => Promise<D>;
     empty: { title: string; text: string };
     row: Snippet<[D["records"][number], D, () => Promise<void>]>;
+    /** Buttons before the one that adds. */
+    actions?: Snippet;
+    above?: Snippet<[D, () => Promise<void>]>;
     below?: Snippet<[D, () => Promise<void>]>;
   } = $props();
 
@@ -40,6 +45,7 @@
 <Page {title} {tabs}>
   {#snippet lead()}{lead}{/snippet}
   {#snippet actions()}
+    {@render others?.()}
     {#if editable}
       <Button kind="main" href={create.href} onclick={create.onclick}
         >{create.label}</Button
@@ -49,6 +55,7 @@
   <Loaded {load}>
     {#snippet children(data, again)}
       <div class="grid gap-5">
+        {@render above?.(data, again)}
         <Panel flush>
           {#if data.records.length}
             <ul class="divide-y divide-hairline">

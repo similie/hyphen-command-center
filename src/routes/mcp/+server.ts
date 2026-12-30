@@ -33,10 +33,15 @@ export const POST: RequestHandler = async ({ request, locals }) => {
     );
   }
   noteUsed(agent.uid);
-  const { uid: id, name, sites, person } = agent;
+  const { uid: id, name, may, sites, person } = agent;
   return callApi(request, {
     base: apiUrl(await locals.config()),
     path: "mcp",
-    session: signCall(person as Parameters<typeof signCall>[0], { id, name, sites }),
+    session: signCall(person as Parameters<typeof signCall>[0], {
+      id,
+      name,
+      may,
+      sites,
+    }),
   });
 };

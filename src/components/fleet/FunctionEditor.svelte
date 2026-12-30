@@ -1,11 +1,12 @@
 <script lang="ts">
   import CommandValue from "$components/device/CommandValue.svelte";
-  import { Button, Field, Panel, Switch } from "$components/ui";
+  import { Button, Choices, Field, Panel, Switch } from "$components/ui";
   import {
     _t,
     CommandDescriptionModel,
     DeviceConfigActionType,
     type CommandInput,
+    type ForAgents,
     type ICommandDescription,
     type IDeviceProfile,
   } from "$lib";
@@ -49,6 +50,7 @@
   let repeat = $state(record?.repeat ?? false);
   let confirm = $state(record?.confirm ?? "");
   let hidden = $state(record?.listed === false);
+  let agents = $state<ForAgents>(record?.agents ?? "ask");
   let example = $state("");
 
   const isFunction = $derived(type === DeviceConfigActionType.FUNCTION);
@@ -87,6 +89,7 @@
     repeat: isFunction && repeat,
     confirm: (isFunction && !repeat && confirm.trim()) || null,
     listed: !(isFunction && hidden),
+    agents: isFunction || agents === "never" ? agents : "safe",
   });
 </script>
 
@@ -358,5 +361,48 @@
         </p>
       </Panel>
     {/if}
+    <Panel title={$_t("Agents")}>
+      {#if isFunction && (hidden || (kind === "text" && secret))}
+        <p class="text-[13px]/5 text-muted">
+          {hidden
+            ? $_t("Agents can't use it, because another page takes care of it.")
+            : $_t("Agents can't use it, because it is a secret.")}
+        </p>
+      {:else if isFunction}
+        <Choices
+          legend={$_t("What an agent such as Claude may do with it")}
+          bind:value={agents}
+          choices={[
+            {
+              value: "safe",
+              label: $_t("Safe"),
+              about: $_t("It does no harm at a wrong moment. An agent that runs safe functions can use it."),
+            },
+            {
+              value: "ask",
+              label: $_t("Needs approval"),
+              about: $_t("Only for agents that run every function, and they are told to ask a person first."),
+            },
+            {
+              value: "never",
+              label: $_t("Not for agents"),
+              about: $_t("Only people use it."),
+            },
+          ]}
+        />
+      {:else}
+        <Choices
+          legend={$_t("What an agent such as Claude may do with it")}
+          bind:value={
+            () => (agents === "never" ? "never" : "safe"),
+            (value) => (agents = value)
+          }
+          choices={[
+            { value: "safe", label: $_t("Read it") },
+            { value: "never", label: $_t("Not for agents") },
+          ]}
+        />
+      {/if}
+    </Panel>
   {/snippet}
 </EditorPage>

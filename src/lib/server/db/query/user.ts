@@ -41,6 +41,7 @@ import {
   emailRegex,
 } from "$lib";
 import { error, type RequestEvent } from "@sveltejs/kit";
+import { keepBack } from "$lib/server/agent-orders";
 import { SystemEmail } from "$lib/server/email";
 import { personFields } from "$lib/server/utils/person-fields";
 import { secureCookies } from "$lib/server/settings";
@@ -1011,7 +1012,15 @@ export class UserQuery extends ModelQuery<UserModel> {
     );
     await this.updatePassword(randomPassword(), user.uid);
     // Whoever chose that password could have connected an agent.
-    await this.db.delete(AgentTable).where(eq(AgentTable.person, user.uid));
+    const ended = await this.db
+      .delete(AgentTable)
+      .where(eq(AgentTable.person, user.uid))
+      .returning({ uid: AgentTable.uid });
+    if (ended.length) {
+      // Nobody is signed in here. This one is only for the API, and never sent out.
+      const session = await this.issueSession(user.uid, true);
+      await keepBack(config, session ?? "", ended.map(({ uid }) => uid));
+    }
     const { sent } = await this.sendPasswordLink(user, config, url);
     return { sent };
   }

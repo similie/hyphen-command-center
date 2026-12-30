@@ -125,6 +125,8 @@ export type CommandMeta = {
   described?: boolean;
   /** Why the device refused it. */
   reason?: string;
+  /** The agent that gave it, for the person in `user`. */
+  agent?: { id: string; name: string };
 };
 
 /** What to type for a function, or how to read a variable. */
@@ -138,6 +140,9 @@ export type CommandInput = {
   hint?: string;
   secret?: boolean;
 };
+
+/** What agents may do with it: use it, use it once a person approved, or nothing. */
+export type ForAgents = "safe" | "ask" | "never";
 
 /** What a function or variable does, and what its answers mean. */
 export interface ICommandDescription extends IEntity {
@@ -154,6 +159,7 @@ export interface ICommandDescription extends IEntity {
   confirm?: string | null;
   /** False when another page takes care of it. */
   listed: boolean;
+  agents: ForAgents;
 }
 export type IPv4 = `${number}.${number}.${number}.${number}`;
 

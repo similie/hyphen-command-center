@@ -1,30 +1,41 @@
 <script lang="ts">
   import { page } from "$app/state";
+  import { Toast } from "$components/toasts";
   import { Button, Choices, Drawer, Field, Message } from "$components/ui";
   import {
     _t,
     AgentApi,
     requestProblem,
     RequestError,
+    t,
+    type AgentRight,
+    type AgentRules,
     type ConnectedAgent,
     type ISite,
+    type ListedAgent,
     type UUID,
   } from "$lib";
-  import { KEY_LASTS, LONGEST_NAME } from "$lib/agents";
+  import { KEY_LASTS, LONGEST_NAME, RIGHTS } from "$lib/agents";
   import ToCopy from "./ToCopy.svelte";
-  /** Makes a key for an agent, and shows it once. */
+  /** Connects an agent and shows its key once, or changes what one may do. */
   let {
     open = $bindable(false),
+    agent,
     sites,
-    onconnected,
+    rules,
+    ondone,
   }: {
     open?: boolean;
+    /** The one to change. Without it, it makes a new one. */
+    agent?: ListedAgent;
     sites: ISite[];
-    onconnected: () => Promise<unknown>;
+    rules: AgentRules;
+    ondone: () => Promise<unknown>;
   } = $props();
   const id = $props.id();
 
   let name = $state("");
+  let may = $state<AgentRight>("look");
   let about = $state<"all" | "some">("all");
   let chosen = $state<string[]>([]);
   let lasts = $state(0);
@@ -32,27 +43,43 @@
   let problem = $state("");
   let made = $state.raw<ConnectedAgent>();
 
+  let was = false;
   $effect(() => {
-    if (open) return;
-    [name, about, chosen, lasts, problem, made] = ["", "all", [], 0, "", undefined];
+    if (open === was) return;
+    was = open;
+    // It keeps what is on it until it is gone.
+    if (!open) return;
+    name = agent?.name ?? "";
+    may = agent?.may ?? "look";
+    about = agent?.sites ? "some" : "all";
+    // One that was deleted can't be chosen again.
+    chosen = (agent?.sites ?? []).filter((one) => sites.some((site) => site.id === one));
+    [lasts, problem, made] = [0, "", undefined];
   });
 
   const address = $derived(`${page.url.origin}/mcp`);
-  const connect = async (event: Event) => {
+  const save = async (event: Event) => {
     event.preventDefault();
     if (busy) return;
     busy = true;
     problem = "";
+    const settings = {
+      name,
+      may,
+      sites: about === "all" ? null : (chosen as UUID[]),
+    };
     try {
-      made = await new AgentApi().connect({
-        name,
-        sites: about === "all" ? null : (chosen as UUID[]),
-        days: KEY_LASTS[lasts].days,
-      });
-      await onconnected().catch(() => {});
+      if (agent) {
+        await new AgentApi().change(agent.uid, settings);
+        open = false;
+        Toast.success(t("Saved. It holds from its next question on"), 4000);
+      } else {
+        made = await new AgentApi().connect({ ...settings, days: KEY_LASTS[lasts].days });
+      }
+      await ondone().catch(() => {});
     } catch (error) {
       const { status, message } = error as RequestError;
-      problem = [400, 409].includes(status) ? message : requestProblem(status);
+      problem = [400, 404, 409].includes(status) ? message : requestProblem(status);
     }
     busy = false;
   };
@@ -62,13 +89,15 @@
   bind:open
   title={made
     ? $_t("{name} can come in", { values: { name: made.agent.name } })
-    : $_t("Connect an agent")}
+    : agent
+      ? $_t("Change {name}", { values: { name: agent.name } })
+      : $_t("Connect an agent")}
 >
   {#if made}
     <div class="grid gap-5">
       <Message kind="warning" title={$_t("Copy the key now")}>
         {$_t(
-          "Nobody can read it again, not even an admin. Whoever has it can look at what this agent can look at.",
+          "Nobody can read it again, not even an admin. Whoever has it can do what this agent can do.",
         )}
       </Message>
       <ToCopy label={$_t("Address")} value={address} />
@@ -85,11 +114,11 @@
       />
     </div>
   {:else}
-    <form {id} class="grid gap-5" onsubmit={connect}>
+    <form {id} class="grid gap-5" onsubmit={save}>
       {#if problem}<Message kind="problem" title={$_t(problem)} />{/if}
       <p>
         {$_t(
-          "An agent looks at the fleet for you. It can't change anything, and it can't send anything to a device. What it reads goes to the company that runs it.",
+          "An agent looks at the fleet for you, and does with your devices what you allow here. What it reads goes to the company that runs it.",
         )}
       </p>
       <Field
@@ -107,9 +136,27 @@
           />
         {/snippet}
       </Field>
+      <div class="grid gap-2">
+        <Choices
+          legend={$_t("What it may do")}
+          bind:value={may}
+          choices={RIGHTS.map(({ value, label, about }) => ({
+            value,
+            label: $_t(label),
+            about: $_t(about),
+          }))}
+        />
+        {#if !rules.control}
+          <p class="text-[13px]/5 text-muted">
+            {$_t(
+              "For now nothing an agent does reaches a device. An admin allows that on this page.",
+            )}
+          </p>
+        {/if}
+      </div>
       {#if sites.length}
         <Choices
-          legend={$_t("What it can look at")}
+          legend={$_t("Which devices")}
           bind:value={about}
           choices={[
             {
@@ -147,18 +194,20 @@
           </fieldset>
         {/if}
       {/if}
-      <Field
-        label={$_t("The key works for")}
-        hint={$_t("You can end it at any moment.")}
-      >
-        {#snippet children(field)}
-          <select {...field} class="control" bind:value={lasts}>
-            {#each KEY_LASTS as { label }, i (label)}
-              <option value={i}>{$_t(label)}</option>
-            {/each}
-          </select>
-        {/snippet}
-      </Field>
+      {#if !agent}
+        <Field
+          label={$_t("The key works for")}
+          hint={$_t("You can end it at any moment.")}
+        >
+          {#snippet children(field)}
+            <select {...field} class="control" bind:value={lasts}>
+              {#each KEY_LASTS as { label }, i (label)}
+                <option value={i}>{$_t(label)}</option>
+              {/each}
+            </select>
+          {/snippet}
+        </Field>
+      {/if}
     </form>
   {/if}
   {#snippet footer()}
@@ -172,7 +221,7 @@
         form={id}
         {busy}
         disabled={about === "some" && !chosen.length}
-        >{$_t("Make its key")}</Button
+        >{agent ? $_t("Save") : $_t("Make its key")}</Button
       >
     {/if}
   {/snippet}

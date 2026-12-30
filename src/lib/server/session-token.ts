@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import jwt from "jsonwebtoken";
 import { sessionSecret } from "./settings";
+import type { AgentRight } from "../types/models/agent";
 import { UserRoles, type Session, type UserModel } from "../types/models/user";
 
 export const SESSION_SECONDS = 60 * 60;
@@ -29,7 +30,7 @@ const CALL_SECONDS = 60;
  */
 export const signCall = (
   { uid, name, role }: Pick<UserModel, "uid" | "name" | "role">,
-  agent: { id: string; name: string; sites: string[] | null },
+  agent: { id: string; name: string; may: AgentRight; sites: string[] | null },
 ) =>
   jwt.sign(
     { uid, user: { uid, name, role }, issued: Date.now(), code: true, agent },

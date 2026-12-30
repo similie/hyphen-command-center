@@ -33,6 +33,13 @@
             >
           </p>
           <CommandStatus {command} when />
+          {#if command.meta.agent}
+            <p class="text-[13px]/5 break-words text-muted">
+              {$_t("By the agent {name}", {
+                values: { name: command.meta.agent.name },
+              })}
+            </p>
+          {/if}
         </li>
       {/each}
     </ul>

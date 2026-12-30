@@ -1,7 +1,15 @@
-import { KEY_LASTS, LONGEST_NAME, MOST_AGENTS, MOST_SITES } from "$lib/agents";
+import {
+  KEY_LASTS,
+  LONGEST_NAME,
+  MOST_AGENTS,
+  MOST_SITES,
+  RIGHTS,
+} from "$lib/agents";
 import { hashOf } from "$lib/server/utils/security";
 import {
   UserRoles,
+  type AgentRight,
+  type AgentSettings,
   type ConnectedAgent,
   type ListedAgent,
   type NewAgent,
@@ -20,7 +28,7 @@ const DAY = 24 * 60 * 60_000;
 const START = "hyphen_";
 const KEY = new RegExp(`^${START}[\\w-]{43}$`);
 
-const mayHaveOne = ({ active, role }: { active: boolean; role: number }) =>
+export const mayHaveOne = ({ active, role }: { active: boolean; role: number }) =>
   active && role >= UserRoles.MANAGER;
 
 /** The person of this request, if they may connect agents. */
@@ -37,6 +45,7 @@ const COLUMNS = {
   uid: AgentTable.uid,
   name: AgentTable.name,
   person: { uid: UserTable.uid, name: UserTable.name },
+  may: AgentTable.may,
   sites: AgentTable.sites,
   ending: AgentTable.ending,
   expiresAt: AgentTable.expiresAt,
@@ -61,23 +70,41 @@ export const listAgents = async (viewer: UserModel, uid?: UUID) => {
   })) as unknown as ListedAgent[];
 };
 
-const checked = (body: unknown): NewAgent => {
-  const { name, sites, days } = (body ?? {}) as Record<string, unknown>;
+const settingsIn = (body: unknown): AgentSettings => {
+  const { name, may, sites } = (body ?? {}) as Record<string, unknown>;
   if (typeof name !== "string" || !name.trim() || name.trim().length > LONGEST_NAME) {
     throw error(400, "Fill in a name");
+  }
+  if (!RIGHTS.some(({ value }) => value === may)) {
+    throw error(400, "Choose what it may do");
   }
   const some = Array.isArray(sites) && sites.length > 0 && sites.length <= MOST_SITES;
   if (sites !== null && !(some && sites.every((id) => typeof id === "string" && validate(id)))) {
     throw error(400, "Choose the whole fleet or at least one site");
   }
+  return {
+    name: name.trim(),
+    may: may as AgentRight,
+    sites: sites && ([...new Set(sites as UUID[])] as UUID[]),
+  };
+};
+/** Those of one person. */
+export const agentsOf = async (person: unknown) => {
+  if (typeof person !== "string" || !validate(person)) return [];
+  const found = await db
+    .select({ uid: AgentTable.uid })
+    .from(AgentTable)
+    .where(eq(AgentTable.person, person));
+  return found.map(({ uid }) => uid);
+};
+
+const checked = (body: unknown): NewAgent => {
+  const settings = settingsIn(body);
+  const { days } = body as Record<string, unknown>;
   if (!KEY_LASTS.some((one) => one.days === days)) {
     throw error(400, "Choose how long the key works");
   }
-  return {
-    name: name.trim(),
-    sites: sites && ([...new Set(sites as UUID[])] as UUID[]),
-    days: days as number | null,
-  };
+  return { ...settings, days: days as number | null };
 };
 
 /** Makes the key of a new agent. This is the only time that anybody sees it. */
@@ -85,7 +112,7 @@ export const connectAgent = async (
   person: UserModel,
   body: unknown,
 ): Promise<ConnectedAgent> => {
-  const { name, sites, days } = checked(body);
+  const { name, may, sites, days } = checked(body);
   if ((await db.$count(AgentTable, eq(AgentTable.person, person.uid))) >= MOST_AGENTS) {
     throw error(409, "You have many agents already. End one that you don't use any more");
   }
@@ -94,6 +121,7 @@ export const connectAgent = async (
     .insert(AgentTable)
     .values({
       name,
+      may,
       sites,
       person: person.uid,
       keyHash: hashOf(key),
@@ -103,6 +131,36 @@ export const connectAgent = async (
     .returning({ uid: AgentTable.uid });
   const [agent] = await listAgents(person, uid as UUID);
   return { agent, key };
+};
+
+const placeOf = (right: AgentRight) =>
+  RIGHTS.findIndex(({ value }) => value === right);
+
+/**
+ * It acts for its person, so nobody else gives it more. `less` when it could
+ * do something before that it can't any more.
+ */
+export const changeAgent = async (person: UserModel, uid: unknown, body: unknown) => {
+  const settings = settingsIn(body);
+  const mine = and(
+    eq(AgentTable.uid, uid as UUID),
+    eq(AgentTable.person, person.uid),
+  );
+  const [before] =
+    typeof uid === "string" && validate(uid)
+      ? await db.select(COLUMNS).from(AgentTable).innerJoin(UserTable, eq(UserTable.uid, AgentTable.person)).where(mine)
+      : [];
+  if (!before) throw error(404, "This agent was ended already");
+  await db.update(AgentTable).set(settings).where(mine);
+  const { may, sites } = settings;
+  const [agent] = await listAgents(person, uid as UUID);
+  if (!agent) throw error(404, "This agent was ended already");
+  return {
+    agent,
+    less:
+      placeOf(may) < placeOf(before.may) ||
+      (!!sites && (!before.sites || before.sites.some((id) => !sites.includes(id as UUID)))),
+  };
 };
 
 /** Its key stops working at once. */
@@ -125,6 +183,7 @@ export const agentBehind = async (key: string | undefined) => {
     .select({
       uid: AgentTable.uid,
       name: AgentTable.name,
+      may: AgentTable.may,
       sites: AgentTable.sites,
       ended: sql<boolean>`coalesce(${AgentTable.expiresAt} <= now(), false)`,
       person: {

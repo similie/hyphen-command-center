@@ -22,7 +22,7 @@ talks to the devices.
 - **Flows:** draw what happens with a message: change it, direct it, and send it to one system or to several. Start from a template or an empty drawing, try it on a real message first, watch it live with a log of what comes through, see what the other systems answer and pass that on, and send again what didn't arrive
 - **Connections:** the systems that flows send to or ask, with what signs in there kept encrypted
 - **People:** invite them, and choose what each may do
-- **Agents:** let an assistant such as Claude look at the fleet and answer questions about it. See [Connect an agent](#connect-an-agent)
+- **Agents:** let an assistant such as Claude look at the fleet, answer questions about it and, where you allow it, run functions on devices. See [Connect an agent](#connect-an-agent)
 - **Hyphen Field:** a phone app for work next to a device, also without a signal. See [`phone/`](phone/README.md)
 
 ![One device: its water level over the last 24 hours, where it is, and its battery and signal](.github/pictures/device.jpg)
@@ -47,8 +47,8 @@ themselves.
 Command Center speaks the [Model Context Protocol](https://modelcontextprotocol.io), so assistants such
 as Claude can work with it.
 
-1. Open **Agents** and choose **Connect an agent**. Give it the whole fleet or some sites, and say how
-   long its key works.
+1. Open **Agents** and choose **Connect an agent**. Say what it may do, give it the whole fleet or some
+   sites, and say how long its key works.
 2. Copy the key. It is shown once.
 3. Fill in the address, `https://hyphen.example.org/mcp`, and the key in your assistant. For Claude Code:
 
@@ -57,8 +57,36 @@ as Claude can work with it.
    ```
 
 Then ask it something, such as "which devices are offline, and since when?" or "where did it rain in the
-last hour?". It finds devices, their latest values, what they sent and what was sent to them. It can't
-change anything, and it can't send anything to a device.
+last hour?". It finds devices, their latest values, what they sent and what was sent to them.
+
+#### Let it use devices
+
+An agent reaches no device until an admin turns on **Agents can reach devices** on the same page. Then:
+
+| The agent may | It can |
+|---|---|
+| Only look | Read what Hyphen knows, and ask a device for a variable |
+| Run safe functions | Also run the functions that somebody marked as safe |
+| Run every function | Also run those that need approval, such as a restart |
+
+Under **Profiles > Functions** you say for each function whether it is *safe*, *needs approval* or is *not for
+agents*. Until you do, it needs approval. Functions with a secret, or that another page takes care of, are
+never for agents.
+
+- **Approval is up to the program.** Hyphen labels each tool in the way of the protocol, so that Claude and
+  others ask a person first. It can't check that they do. Only allow every function to a program that you
+  trust with it.
+- **One device at a time,** and by default 10 orders and 60 questions in a minute for each agent.
+- **Nothing late by accident.** Nothing is sent to a device that is offline, unless the agent asks to wait,
+  for a day at most.
+- **You see what it did.** The history of a device names the agent, and **What it did** shows the last 90 days
+  of each one.
+- **Stop all agents** is there for everyone who can connect one. Only an admin lets them in again.
+
+An agent can be wrong, slow or offline. What must never go wrong, such as a pump that runs dry, belongs in
+the device itself.
+
+#### Whose it is
 
 An agent acts for the person who connected it. It stops when somebody ends it on that page, when its key
 runs out, or when that person is no longer a manager. What it reads goes to the company behind the

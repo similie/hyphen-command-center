@@ -1,4 +1,5 @@
 import type {
+  AgentSettings,
   BaseUIDModel,
   ConnectedAgent,
   ListedAgent,
@@ -22,6 +23,12 @@ export class AgentApi extends ApiModel<BaseUIDModel> {
   public async connect(agent: NewAgent) {
     const results = await this.post(this.urlSet(""), this.parseBody(agent));
     return this.answer<ConnectedAgent>(results);
+  }
+
+  /** Its key stays the same. */
+  public async change(uid: UUID, settings: AgentSettings) {
+    const results = await this.put(this.urlSet(uid), this.parseBody(settings));
+    return this.answer<ListedAgent>(results);
   }
 
   public async end(uid: UUID) {

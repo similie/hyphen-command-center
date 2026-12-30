@@ -38,7 +38,8 @@ make a backup of the database and run `npm run migrate`, see "Update an existing
 * **Log:** a step that shows what comes through it, live and in a trial, with what code writes with `console.log`
 * **Not delivered:** what still didn't arrive after several tries, with the reason. Send it again after you corrected the flow, or send the messages of a whole past period
 * **Connections:** the systems that flows send to or ask. One message can go to several, and each is tried again by itself
-* **Agents:** connect an assistant such as Claude, with a key, over the Model Context Protocol. It looks at the whole fleet or some sites, and changes nothing. This adds the table `agent`
+* **Agents:** connect an assistant such as Claude, with a key, over the Model Context Protocol. It works with the whole fleet or some sites. This adds the table `agent`
+* **Agents and devices:** an agent can ask a device for a variable and run functions, once an admin allows it. You say what each one may do, and which functions are safe, need approval or are not for agents. See what each agent did in the last 90 days, and stop all of them with one button
 * **Hyphen Field:** a phone app for work next to a device, over Bluetooth and without a signal
 * **Flashing:** firmware over the air or over USB, with what happens on the screen
 * Sign-in with a code from an email, and people choose their own password

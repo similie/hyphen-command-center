@@ -1,5 +1,11 @@
 import { readBody, siteUrl } from "$lib/server";
-import { InvitationQuery, UserQuery } from "$lib/server/db/query";
+import { keepBack } from "$lib/server/agent-orders";
+import {
+  agentsOf,
+  InvitationQuery,
+  mayHaveOne,
+  UserQuery,
+} from "$lib/server/db/query";
 import { error, json, type RequestHandler } from "@sveltejs/kit";
 
 /** The id in a filter that names one person and nothing else. */
@@ -27,6 +33,10 @@ export const PUT: RequestHandler = async (event) => {
   if (user.uid === sessionUser.uid) {
     await query.renewSession(event, session);
   }
+  if (!mayHaveOne(user)) {
+    const agents = await agentsOf(user.uid);
+    await keepBack(config, UserQuery.getSession(event), agents);
+  }
   return json([user]);
 };
 
@@ -37,7 +47,14 @@ export const DELETE: RequestHandler = async (event) => {
     throw error(401, "Unauthorized");
   }
   const query = new UserQuery();
-  return json([await query.removePerson(sessionUser, uid)]);
+  const agents = await agentsOf(uid);
+  const removed = await query.removePerson(sessionUser, uid);
+  await keepBack(
+    await event.locals.config(),
+    UserQuery.getSession(event),
+    agents,
+  );
+  return json([removed]);
 };
 
 /** Invites someone. They get a link by email, and choose the rest themselves. */

@@ -1,3 +1,4 @@
+import type { AgentRight } from "$lib/types";
 import { pgTable, timestamp, uuid, varchar } from "drizzle-orm/pg-core";
 import { UserTable } from "./user";
 
@@ -12,6 +13,11 @@ export const AgentTable = pgTable("agent", {
   keyHash: varchar("key_hash", { length: 64 }).notNull().unique(),
   /** Its last characters, to tell two apart. */
   ending: varchar("ending", { length: 4 }).notNull(),
+  /** What it may do with devices. */
+  may: varchar("may", { length: 8 })
+    .$type<AgentRight>()
+    .notNull()
+    .default("look"),
   /** Without them it is about the whole fleet. */
   sites: uuid("sites").array(),
   expiresAt: timestamp("expires_at", { withTimezone: true }),
