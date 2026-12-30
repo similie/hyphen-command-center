@@ -215,11 +215,6 @@ test("only a question comes in, and never from a page elsewhere", async () => {
   for (const method of ["GET", "DELETE", "PUT"]) assert.equal((await request(method, "/mcp", { headers })).status, 405, method);
   assert.equal((await ask(key, { headers: { "sec-fetch-site": "cross-site" } })).status, 403);
   assert.equal(api.calls.length, 0);
-  // Some look here for a way to sign in. The sign-in page would confuse them.
-  for (const path of ["oauth-protected-resource", "oauth-protected-resource/mcp", "oauth-authorization-server"]) {
-    const res = await get(`/.well-known/${path}`);
-    assert.deepEqual([res.status, typeof res.json], [404, "object"], path);
-  }
 });
 
 test("who says that a new password wasn't theirs ends the connections too", async () => {

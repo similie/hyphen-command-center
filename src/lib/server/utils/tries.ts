@@ -13,6 +13,8 @@ const LIMITS = {
   "send-code": { account: 10, address: 100, minutes: 60 },
   "sign-up": { account: 5, address: 100, minutes: 60 },
   reset: { account: 5, address: 100, minutes: 60 },
+  // Programs that ask for a client ID. All of them together count as one account.
+  register: { account: 200, address: 30, minutes: 60 },
 };
 type Action = keyof typeof LIMITS;
 type Kind = "account" | "address";

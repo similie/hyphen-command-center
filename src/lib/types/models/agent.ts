@@ -16,7 +16,7 @@ export type NewAgent = {
   days: number | null;
 };
 
-/** An agent on the Agents page. Its key is shown once and never again. */
+/** An agent on the Agents page. It has a key, or it signs in from a program. */
 export type ListedAgent = {
   uid: UUID;
   name: string;
@@ -24,7 +24,11 @@ export type ListedAgent = {
   may: AgentRight;
   sites: UUID[] | null;
   /** The last characters of its key, to tell two apart. */
-  ending: string;
+  ending: string | null;
+  /** What the program it signs in from calls itself. */
+  program: string | null;
+  /** Whether that program can still come in without asking its person again. */
+  signedIn: boolean;
   expiresAt: string | null;
   lastUsedAt: string | null;
   createdAt: string;
@@ -33,3 +37,16 @@ export type ListedAgent = {
 };
 
 export type ConnectedAgent = { agent: ListedAgent; key: string };
+
+/** A program with a client ID that somebody made here. */
+export type AgentProgram = {
+  /** Its client ID. */
+  uid: UUID;
+  name: string;
+  addresses: string[];
+  person: { uid: UUID; name: string };
+  createdAt: string;
+};
+export type NewAgentProgram = Pick<AgentProgram, "name" | "addresses">;
+/** The secret is shown once and never again. */
+export type MadeAgentProgram = { program: AgentProgram; secret: string };

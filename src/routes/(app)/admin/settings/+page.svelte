@@ -80,7 +80,7 @@
             </Field>
             <Field
               label={$_t("Address of Command Center")}
-              hint={$_t("Links in emails start with it. If it is wrong, they lead nowhere.")}
+              hint={$_t("Links in emails start with it, and agents sign in there. If it is wrong, neither works.")}
             >
               {#snippet children(attributes)}
                 <input {...attributes} class="control" type="url" required maxlength="128" bind:value={values.applicationURL} />

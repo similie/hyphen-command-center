@@ -17,3 +17,7 @@ export const localTarget = (
     return null;
   }
 };
+
+/** The page that somebody wanted when they had to sign in first. */
+export const afterSignIn = (url: URL) =>
+  localTarget(url.searchParams.get("next"), url.origin) ?? "/";

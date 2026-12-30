@@ -3,6 +3,7 @@
   import { DestroyModelModal, Toast } from "$components";
   import AgentCalls from "$components/agents/AgentCalls.svelte";
   import AgentForm from "$components/agents/AgentForm.svelte";
+  import AgentPrograms from "$components/agents/AgentPrograms.svelte";
   import AgentRules from "$components/agents/AgentRules.svelte";
   import RecordList from "$components/fleet/RecordList.svelte";
   import { Button, Message, Status } from "$components/ui";
@@ -25,7 +26,7 @@
   import { whyNot } from "$lib/editing.svelte";
   import { ago } from "$lib/time-zones";
   import { locale } from "svelte-i18n";
-  /** Who else works with the fleet: agents such as Claude, each with a key. */
+  /** Who else works with the fleet: agents such as Claude. */
   let filling = $state(false);
   let asking = $state(false);
   let stopping = $state(false);
@@ -37,14 +38,16 @@
   const isAdmin = $derived($siteUser?.role === UserRoles.ADMIN);
 
   const load = async () => {
-    const [agents, sites, now] = await Promise.all([
+    const [agents, programs, sites, now] = await Promise.all([
       new AgentApi().all(),
+      new AgentApi().programs(),
       new SiteModel().all(),
       new AgentRulesModel().rules(),
     ]);
     [rules, some] = [now, agents.length > 0];
     return {
       records: agents.map((agent) => ({ ...agent, id: agent.uid })),
+      programs,
       sites,
       rules: now,
     };
@@ -73,7 +76,9 @@
             values: { ago: ago(agent.lastUsedAt, $clock, $locale ?? undefined) },
           })
         : $_t("Not used yet"),
-      $_t("Key ends with {ending}", { values: { ending: agent.ending } }),
+      agent.ending
+        ? $_t("Key ends with {ending}", { values: { ending: agent.ending } })
+        : $_t("Signs in from {program}", { values: { program: agent.program ?? "" } }),
       ranOut(agent)
         ? ""
         : agent.expiresAt
@@ -86,7 +91,7 @@
   const end = async (again: () => Promise<void>) => {
     try {
       await new AgentApi().end(chosen!.uid);
-      Toast.success(t("Ended. Its key doesn't work any more"), 4000);
+      Toast.success(t("Ended. It can't come in any more"), 4000);
     } catch (error) {
       const { status, message } = error as RequestError;
       Toast.error(t(status === 404 ? message : requestProblem(status)));
@@ -168,9 +173,15 @@
         {:else if ranOut(agent)}
           <p class="mt-1.5 text-[13px]/5">
             <Status kind="attention" wrap
-              >{$_t("Its key ran out on {day}. Connect it again.", {
+              >{$_t("Its time ran out on {day}. Connect it again.", {
                 values: { day: day(agent.expiresAt!) },
               })}</Status
+            >
+          </p>
+        {:else if agent.program && !agent.signedIn}
+          <p class="mt-1.5 text-[13px]/5">
+            <Status kind="attention" wrap
+              >{$_t("It has to sign in again, from its program.")}</Status
             >
           </p>
         {/if}
@@ -190,7 +201,8 @@
       </div>
     </li>
   {/snippet}
-  {#snippet below({ sites, rules }, again)}
+  {#snippet below({ programs, sites, rules }, again)}
+    {#if programs.length}<AgentPrograms {programs} ondone={again} />{/if}
     <AgentRules {rules} editable={isAdmin} ondone={again} />
     <AgentForm bind:open={filling} agent={chosen} {sites} {rules} ondone={again} />
     <AgentCalls bind:open={looking} agent={chosen} />
@@ -207,7 +219,7 @@
       bind:open={asking}
       title={$_t("End {name}?", { values: { name: chosen?.name ?? "" } })}
       body={$_t(
-        "Its key stops working at once, wherever it is used. What it still has waiting for a device is canceled.",
+        "It can't come in any more, wherever it runs. What it still has waiting for a device is canceled.",
       )}
       btnText="End"
       onDestroy={() => end(again)}

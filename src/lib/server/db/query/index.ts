@@ -10,3 +10,4 @@ export * from "./document";
 export * from "./license";
 export * from "./system";
 export * from "./agent";
+export * from "./agent-program";

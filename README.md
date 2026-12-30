@@ -47,17 +47,27 @@ themselves.
 Command Center speaks the [Model Context Protocol](https://modelcontextprotocol.io), so assistants such
 as Claude can work with it.
 
-1. Open **Agents** and choose **Connect an agent**. Say what it may do, give it the whole fleet or some
-   sites, and say how long its key works.
-2. Copy the key. It is shown once.
-3. Fill in the address, `https://hyphen.example.org/mcp`, and the key in your assistant. For Claude Code:
+1. Add the address of your install, `https://hyphen.example.org/mcp`, to the assistant, as an MCP server or
+   connector. For Claude Code:
 
    ```bash
-   claude mcp add --transport http hyphen https://hyphen.example.org/mcp --header "Authorization: Bearer <key>"
+   claude mcp add --transport http hyphen https://hyphen.example.org/mcp
+   claude mcp login hyphen
    ```
+
+2. The assistant opens Hyphen. Sign in, and look at the address it goes back to: a program chooses its own
+   name.
+3. Say what it may do, give it the whole fleet or some sites, and say for how long. Then let it in.
 
 Then ask it something, such as "which devices are offline, and since when?" or "where did it rain in the
 last hour?". It finds devices, their latest values, what they sent and what was sent to them.
+
+Two other ways in are on the page **Agents**, under **Connect an agent**:
+
+- **With a key,** for a program that can't open a page to ask you. It sends the key with every question, as
+  `Authorization: Bearer <key>`. You see the key once.
+- **With a client ID,** for a program that asks for a client ID and a secret. Fill in the address that this
+  program goes back to.
 
 #### Let it use devices
 
@@ -88,9 +98,19 @@ the device itself.
 
 #### Whose it is
 
-An agent acts for the person who connected it. It stops when somebody ends it on that page, when its key
-runs out, or when that person is no longer a manager. What it reads goes to the company behind the
-assistant, so choose one that you trust with your data.
+An agent acts for the person who connected it. It stops when somebody ends it on that page, when its time
+runs out, when that person is no longer a manager, or when Hyphen is removed in the assistant. What it reads
+goes to the company behind the assistant, so choose one that you trust with your data.
+
+#### For who runs the install
+
+- **Address of Command Center** in the settings has to be the address that people use, with `https://`. Programs sign in
+  at that address and at no other.
+- An assistant that runs somewhere else, such as claude.ai, has to reach that address from the internet. One
+  on your own computer, such as Claude Code, only has to reach it from there.
+- A proxy in front has to pass on `/mcp`, `/oauth/` and `/.well-known/oauth-*`.
+- Programs sign in with OAuth 2.1 and PKCE, and ask for their client ID by themselves. They go back to an
+  `https://` address or to the same computer. Access lasts an hour, and the program renews it.
 
 ## How the parts fit together
 

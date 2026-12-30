@@ -17,16 +17,22 @@ import {
   type UUID,
 } from "$lib/types";
 import { error, type RequestEvent } from "@sveltejs/kit";
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, exists, gt, isNull, or, sql } from "drizzle-orm";
 import { randomBytes } from "node:crypto";
 import { validate } from "uuid";
-import { AgentTable, UserTable } from "../schema";
+import {
+  AgentProgramTable,
+  AgentTable,
+  AgentTokenTable,
+  UserTable,
+} from "../schema";
 import { db } from "./db.server";
 
 const DAY = 24 * 60 * 60_000;
 /** Such a key is easy to recognise when somebody publishes one by accident. */
 const START = "hyphen_";
-const KEY = new RegExp(`^${START}[\\w-]{43}$`);
+/** One that signs in from a program has "a_" there, see agent-program.ts. */
+const KEY = new RegExp(`^${START}(a_)?[\\w-]{43}$`);
 
 export const mayHaveOne = ({ active, role }: { active: boolean; role: number }) =>
   active && role >= UserRoles.MANAGER;
@@ -40,6 +46,18 @@ export const agentOwner = async (event: RequestEvent) => {
   return session.user;
 };
 
+/** One to get new access with, that nobody used yet. */
+const waysIn = db
+  .select({ hash: AgentTokenTable.hash })
+  .from(AgentTokenTable)
+  .where(
+    and(
+      eq(AgentTokenTable.agent, AgentTable.uid),
+      eq(AgentTokenTable.kind, "refresh"),
+      isNull(AgentTokenTable.usedAt),
+    ),
+  );
+
 /** Everything but the hash of the key. */
 const COLUMNS = {
   uid: AgentTable.uid,
@@ -48,6 +66,8 @@ const COLUMNS = {
   may: AgentTable.may,
   sites: AgentTable.sites,
   ending: AgentTable.ending,
+  program: AgentProgramTable.name,
+  signedIn: sql<boolean>`${exists(waysIn)}`,
   expiresAt: AgentTable.expiresAt,
   lastUsedAt: AgentTable.lastUsedAt,
   createdAt: AgentTable.created_at,
@@ -62,6 +82,7 @@ export const listAgents = async (viewer: UserModel, uid?: UUID) => {
     .select({ ...COLUMNS, active: UserTable.active, role: UserTable.role })
     .from(AgentTable)
     .innerJoin(UserTable, eq(UserTable.uid, AgentTable.person))
+    .leftJoin(AgentProgramTable, eq(AgentProgramTable.uid, AgentTable.program))
     .where(and(visibleTo(viewer), uid && eq(AgentTable.uid, uid)))
     .orderBy(desc(AgentTable.created_at), AgentTable.uid);
   return found.map(({ active, role, ...agent }) => ({
@@ -88,6 +109,16 @@ const settingsIn = (body: unknown): AgentSettings => {
     sites: sites && ([...new Set(sites as UUID[])] as UUID[]),
   };
 };
+
+export const newSettings = (body: unknown): NewAgent => {
+  const settings = settingsIn(body);
+  const { days } = body as Record<string, unknown>;
+  if (!KEY_LASTS.some((one) => one.days === days)) {
+    throw error(400, "Choose how long the key works");
+  }
+  return { ...settings, days: days as number | null };
+};
+
 /** Those of one person. */
 export const agentsOf = async (person: unknown) => {
   if (typeof person !== "string" || !validate(person)) return [];
@@ -98,13 +129,11 @@ export const agentsOf = async (person: unknown) => {
   return found.map(({ uid }) => uid);
 };
 
-const checked = (body: unknown): NewAgent => {
-  const settings = settingsIn(body);
-  const { days } = body as Record<string, unknown>;
-  if (!KEY_LASTS.some((one) => one.days === days)) {
-    throw error(400, "Choose how long the key works");
+/** Stops somebody who has many already. */
+export const roomFor = async (person: UserModel) => {
+  if ((await db.$count(AgentTable, eq(AgentTable.person, person.uid))) >= MOST_AGENTS) {
+    throw error(409, "You have many agents already. End one that you don't use any more");
   }
-  return { ...settings, days: days as number | null };
 };
 
 /** Makes the key of a new agent. This is the only time that anybody sees it. */
@@ -112,10 +141,8 @@ export const connectAgent = async (
   person: UserModel,
   body: unknown,
 ): Promise<ConnectedAgent> => {
-  const { name, may, sites, days } = checked(body);
-  if ((await db.$count(AgentTable, eq(AgentTable.person, person.uid))) >= MOST_AGENTS) {
-    throw error(409, "You have many agents already. End one that you don't use any more");
-  }
+  const { name, may, sites, days } = newSettings(body);
+  await roomFor(person);
   const key = START + randomBytes(32).toString("base64url");
   const [{ uid }] = await db
     .insert(AgentTable)
@@ -140,18 +167,22 @@ const placeOf = (right: AgentRight) =>
  * It acts for its person, so nobody else gives it more. `less` when it could
  * do something before that it can't any more.
  */
-export const changeAgent = async (person: UserModel, uid: unknown, body: unknown) => {
+export const changeAgent = async (
+  person: UserModel,
+  uid: unknown,
+  body: unknown,
+  more: { expiresAt?: Date | null } = {},
+) => {
   const settings = settingsIn(body);
-  const mine = and(
-    eq(AgentTable.uid, uid as UUID),
-    eq(AgentTable.person, person.uid),
-  );
   const [before] =
     typeof uid === "string" && validate(uid)
-      ? await db.select(COLUMNS).from(AgentTable).innerJoin(UserTable, eq(UserTable.uid, AgentTable.person)).where(mine)
+      ? (await listAgents(person, uid as UUID)).filter((one) => one.person.uid === person.uid)
       : [];
   if (!before) throw error(404, "This agent was ended already");
-  await db.update(AgentTable).set(settings).where(mine);
+  await db
+    .update(AgentTable)
+    .set({ ...settings, ...more })
+    .where(eq(AgentTable.uid, before.uid));
   const { may, sites } = settings;
   const [agent] = await listAgents(person, uid as UUID);
   if (!agent) throw error(404, "This agent was ended already");
@@ -176,9 +207,10 @@ export const endAgent = async (viewer: UserModel, uid: unknown) => {
   return ended;
 };
 
-/** The agent of a key that still works, with its person as they are now. */
+/** The agent of a key or an access token that still works, with its person as they are now. */
 export const agentBehind = async (key: string | undefined) => {
   if (!key || !KEY.test(key)) return undefined;
+  const hash = hashOf(key);
   const [found] = await db
     .select({
       uid: AgentTable.uid,
@@ -186,6 +218,8 @@ export const agentBehind = async (key: string | undefined) => {
       may: AgentTable.may,
       sites: AgentTable.sites,
       ended: sql<boolean>`coalesce(${AgentTable.expiresAt} <= now(), false)`,
+      token: AgentTokenTable.hash,
+      usedAt: AgentTokenTable.usedAt,
       person: {
         uid: UserTable.uid,
         name: UserTable.name,
@@ -195,8 +229,24 @@ export const agentBehind = async (key: string | undefined) => {
     })
     .from(AgentTable)
     .innerJoin(UserTable, eq(UserTable.uid, AgentTable.person))
-    .where(eq(AgentTable.keyHash, hashOf(key)));
+    .leftJoin(
+      AgentTokenTable,
+      and(
+        eq(AgentTokenTable.hash, hash),
+        eq(AgentTokenTable.agent, AgentTable.uid),
+        eq(AgentTokenTable.kind, "access"),
+        gt(AgentTokenTable.expiresAt, sql`now()`),
+      ),
+    )
+    .where(or(eq(AgentTable.keyHash, hash), eq(AgentTokenTable.hash, hash)));
   if (!found || found.ended) return undefined;
+  if (found.token && !found.usedAt) {
+    // It arrived, so what it was exchanged for has no use any more.
+    await db
+      .update(AgentTokenTable)
+      .set({ usedAt: new Date() })
+      .where(eq(AgentTokenTable.hash, hash));
+  }
   return { ...found, allowed: mayHaveOne(found.person) };
 };
 

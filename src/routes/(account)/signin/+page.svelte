@@ -5,6 +5,7 @@
   import { Button, Field, Message } from "$components/ui";
   import {
     _t,
+    afterSignIn,
     APPLICATION_ROUTING,
     isEmail,
     maskEmail,
@@ -30,13 +31,13 @@
       const answer = await api.login({ identifier, password });
       if (answer?.code) {
         const sentTo = isEmail(identifier) ? maskEmail(identifier) : "";
-        return await goto(APPLICATION_ROUTING().ACCOUNTS.otp, {
+        return await goto(APPLICATION_ROUTING().ACCOUNTS.otp + page.url.search, {
           state: { sentTo },
         });
       }
       if (answer?.success) {
         // A full load, so every part of the page starts with the new session.
-        location.href = "/";
+        location.href = afterSignIn(page.url);
         return;
       }
       problem = signInProblem(answer);
@@ -59,7 +60,11 @@
         values: { name: $siteUser?.name ?? "" },
       })}{/snippet}
     <div class="flex flex-wrap gap-2.5">
-      <Button kind="main" href="/">{$_t("Go to the fleet")}</Button>
+      {#if afterSignIn(page.url) === "/"}
+        <Button kind="main" href="/">{$_t("Go to the fleet")}</Button>
+      {:else}
+        <Button kind="main" href={afterSignIn(page.url)}>{$_t("Go on")}</Button>
+      {/if}
       <Button onclick={signOut}>{$_t("Sign out")}</Button>
     </div>
   </Step>

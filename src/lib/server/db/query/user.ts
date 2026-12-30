@@ -14,6 +14,7 @@ import bcrypt from "bcryptjs";
 import { randomBytes, randomUUID } from "node:crypto";
 import { and, desc, eq, gt, gte, isNull, lte, or, type SQL } from "drizzle-orm";
 import {
+  AgentCodeTable,
   AgentTable,
   OtpTable,
   RegistrationTable,
@@ -1016,13 +1017,24 @@ export class UserQuery extends ModelQuery<UserModel> {
       .delete(AgentTable)
       .where(eq(AgentTable.person, user.uid))
       .returning({ uid: AgentTable.uid });
-    if (ended.length) {
-      // Nobody is signed in here. This one is only for the API, and never sent out.
-      const session = await this.issueSession(user.uid, true);
-      await keepBack(config, session ?? "", ended.map(({ uid }) => uid));
-    }
+    await this.db.delete(AgentCodeTable).where(eq(AgentCodeTable.person, user.uid));
+    await this.keepBackFor(config, user.uid, ended.map(({ uid }) => uid));
     const { sent } = await this.sendPasswordLink(user, config, url);
     return { sent };
+  }
+
+  /**
+   * Cancels what agents of this person have waiting, when nobody is signed in
+   * here. The session is only for the API, and never sent out.
+   */
+  public async keepBackFor(
+    config: SiteConfig | null,
+    person: UUID,
+    agents: string[],
+  ) {
+    if (!agents.length) return;
+    const session = await this.issueSession(person, true);
+    await keepBack(config, session ?? "", agents);
   }
 
   /** A "wasn't me" link that still works, without using it. */

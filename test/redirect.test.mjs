@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { localTarget } from "../src/lib/utils/redirect.ts";
+import { afterSignIn, localTarget } from "../src/lib/utils/redirect.ts";
 
 const here = "https://hyphen.example.test";
 
@@ -30,4 +30,11 @@ test("a reload never runs a script or leaves the site", () => {
     null,
   ])
     assert.equal(localTarget(value, here), null, String(value));
+});
+
+test("after signing in somebody comes back to the page they wanted", () => {
+  const from = (next) => afterSignIn(new URL(`${here}/signin?${new URLSearchParams({ next })}`));
+  assert.equal(from("/oauth/approve?client_id=1&state=a%26b"), `${here}/oauth/approve?client_id=1&state=a%26b`);
+  for (const next of ["https://evil.example", "//evil.example", "javascript:alert(1)", ""]) assert.equal(from(next), "/", next);
+  assert.equal(afterSignIn(new URL(`${here}/signin`)), "/");
 });

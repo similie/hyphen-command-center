@@ -13,11 +13,13 @@
     type ConnectedAgent,
     type ISite,
     type ListedAgent,
+    type MadeAgentProgram,
     type UUID,
   } from "$lib";
-  import { KEY_LASTS, LONGEST_NAME, RIGHTS } from "$lib/agents";
+  import { KEY_LASTS, LONGEST_NAME } from "$lib/agents";
+  import AgentFields from "./AgentFields.svelte";
   import ToCopy from "./ToCopy.svelte";
-  /** Connects an agent and shows its key once, or changes what one may do. */
+  /** Says how an agent comes in, and makes what it needs for that. Or changes what one may do. */
   let {
     open = $bindable(false),
     agent,
@@ -42,6 +44,11 @@
   let busy = $state(false);
   let problem = $state("");
   let made = $state.raw<ConnectedAgent>();
+  let way = $state<"signs-in" | "key" | "client">("signs-in");
+  /** For a client ID: where the program wants people to come back to. */
+  let back = $state("");
+  let program = $state.raw<MadeAgentProgram>();
+  const makes = $derived(!agent && !made && !program);
 
   let was = false;
   $effect(() => {
@@ -54,10 +61,16 @@
     about = agent?.sites ? "some" : "all";
     // One that was deleted can't be chosen again.
     chosen = (agent?.sites ?? []).filter((one) => sites.some((site) => site.id === one));
-    [lasts, problem, made] = [0, "", undefined];
+    [lasts, problem, made, program] = [0, "", undefined, undefined];
+    [way, back] = ["signs-in", ""];
   });
 
   const address = $derived(`${page.url.origin}/mcp`);
+  /** Programs that sign in compare this one letter by letter. */
+  const signInAt = $derived.by(() => {
+    const url = page.data.config?.applicationURL ?? "";
+    return `${URL.canParse(url) ? new URL(url).origin : page.url.origin}/mcp`;
+  });
   const save = async (event: Event) => {
     event.preventDefault();
     if (busy) return;
@@ -73,6 +86,9 @@
         await new AgentApi().change(agent.uid, settings);
         open = false;
         Toast.success(t("Saved. It holds from its next question on"), 4000);
+      } else if (way === "client") {
+        const addresses = back.split(/\s+/).filter(Boolean);
+        program = await new AgentApi().makeProgram({ name, addresses });
       } else {
         made = await new AgentApi().connect({ ...settings, days: KEY_LASTS[lasts].days });
       }
@@ -89,9 +105,11 @@
   bind:open
   title={made
     ? $_t("{name} can come in", { values: { name: made.agent.name } })
-    : agent
-      ? $_t("Change {name}", { values: { name: agent.name } })
-      : $_t("Connect an agent")}
+    : program
+      ? $_t("{name} can ask to come in", { values: { name: program.program.name } })
+      : agent
+        ? $_t("Change {name}", { values: { name: agent.name } })
+        : $_t("Connect an agent")}
 >
   {#if made}
     <div class="grid gap-5">
@@ -113,105 +131,114 @@
         value={`claude mcp add --transport http hyphen ${address} --header "Authorization: Bearer ${made.key}"`}
       />
     </div>
+  {:else if program}
+    <div class="grid gap-5">
+      <Message kind="warning" title={$_t("Copy the secret now")}>
+        {$_t("Nobody can read it again, not even an admin.")}
+      </Message>
+      <ToCopy label={$_t("Address")} value={signInAt} />
+      <ToCopy label={$_t("Client ID")} value={program.program.uid} />
+      <ToCopy label={$_t("Client secret")} value={program.secret} />
+      <p>
+        {$_t(
+          "Fill these in there. The program then opens Hyphen, and you choose what it may do.",
+        )}
+      </p>
+    </div>
   {:else}
     <form {id} class="grid gap-5" onsubmit={save}>
       {#if problem}<Message kind="problem" title={$_t(problem)} />{/if}
       <p>
         {$_t(
-          "An agent looks at the fleet for you, and does with your devices what you allow here. What it reads goes to the company that runs it.",
+          "An agent looks at the fleet for you, and does with your devices what you allow. What it reads goes to the company that runs it.",
         )}
       </p>
-      <Field
-        label={$_t("Name")}
-        hint={$_t("To recognise it later, such as Claude on my laptop.")}
-      >
-        {#snippet children(field)}
-          <input
-            {...field}
-            class="control"
-            autocomplete="off"
-            maxlength={LONGEST_NAME}
-            required
-            bind:value={name}
-          />
-        {/snippet}
-      </Field>
-      <div class="grid gap-2">
+      {#if !agent}
         <Choices
-          legend={$_t("What it may do")}
-          bind:value={may}
-          choices={RIGHTS.map(({ value, label, about }) => ({
-            value,
-            label: $_t(label),
-            about: $_t(about),
-          }))}
-        />
-        {#if !rules.control}
-          <p class="text-[13px]/5 text-muted">
-            {$_t(
-              "For now nothing an agent does reaches a device. An admin allows that on this page.",
-            )}
-          </p>
-        {/if}
-      </div>
-      {#if sites.length}
-        <Choices
-          legend={$_t("Which devices")}
-          bind:value={about}
+          legend={$_t("How it comes in")}
+          bind:value={way}
           choices={[
             {
-              value: "all",
-              label: $_t("The whole fleet"),
-              about: $_t("Also devices and sites that you add later."),
+              value: "signs-in",
+              label: $_t("You let it in from its program"),
+              about: $_t(
+                "For Claude, Experts and others that only need an address. They open Hyphen, and you choose there what they may do.",
+              ),
             },
             {
-              value: "some",
-              label: $_t("Only some sites"),
-              about: $_t("It never hears that there are others."),
+              value: "key",
+              label: $_t("With a key"),
+              about: $_t("For a program that can't open a page to ask you."),
+            },
+            {
+              value: "client",
+              label: $_t("With a client ID"),
+              about: $_t("For a program that asks you for a client ID and a secret."),
             },
           ]}
         />
-        {#if about === "some"}
-          <fieldset class="grid gap-2">
-            <legend class="mb-1.5 text-[13px]/[18px] text-muted"
-              >{$_t("Sites")}</legend
-            >
-            {#each sites as site (site.id)}
-              <label
-                class="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border border-hairline px-3 py-2 hover:border-border-strong"
-              >
-                <input
-                  type="checkbox"
-                  class="size-4 flex-none rounded border-border-strong bg-surface text-on"
-                  value={site.id}
-                  bind:group={chosen}
-                />
-                <span class="min-w-0 text-[13px]/5 font-medium break-words"
-                  >{site.name}</span
-                >
-              </label>
-            {/each}
-          </fieldset>
-        {/if}
       {/if}
-      {#if !agent}
+      {#if !agent && way === "signs-in"}
+        <ToCopy
+          label={$_t("Address")}
+          value={signInAt}
+          hint={$_t("Add this as an MCP server in the program, sometimes called a connector.")}
+        />
+        <ToCopy
+          label={$_t("Or paste this for Claude Code")}
+          value={`claude mcp add --transport http hyphen ${signInAt}`}
+          hint={$_t("Then start claude, type /mcp, choose hyphen and sign in.")}
+        />
+      {:else if !agent && way === "client"}
         <Field
-          label={$_t("The key works for")}
-          hint={$_t("You can end it at any moment.")}
+          label={$_t("Name of the program")}
+          hint={$_t("You see it when it asks to come in.")}
         >
           {#snippet children(field)}
-            <select {...field} class="control" bind:value={lasts}>
-              {#each KEY_LASTS as { label }, i (label)}
-                <option value={i}>{$_t(label)}</option>
-              {/each}
-            </select>
+            <input
+              {...field}
+              class="control"
+              autocomplete="off"
+              maxlength={LONGEST_NAME}
+              required
+              bind:value={name}
+            />
           {/snippet}
         </Field>
+        <Field
+          label={$_t("Address to go back to")}
+          hint={$_t(
+            "The program shows it as its callback or redirect address. One on each line, if there are more.",
+          )}
+        >
+          {#snippet children(field)}
+            <textarea
+              {...field}
+              class="control min-h-20 font-mono text-[13px]"
+              autocapitalize="none"
+              spellcheck="false"
+              placeholder="https://"
+              required
+              bind:value={back}
+            ></textarea>
+          {/snippet}
+        </Field>
+      {:else}
+        <AgentFields
+          bind:name
+          bind:may
+          bind:about
+          bind:chosen
+          bind:lasts
+          ending={agent ? "" : $_t("The key works for")}
+          places={sites}
+          {rules}
+        />
       {/if}
     </form>
   {/if}
   {#snippet footer()}
-    {#if made}
+    {#if made || program || (makes && way === "signs-in")}
       <Button kind="main" onclick={() => (open = false)}>{$_t("Done")}</Button>
     {:else}
       <Button onclick={() => (open = false)}>{$_t("Cancel")}</Button>
@@ -220,8 +247,12 @@
         type="submit"
         form={id}
         {busy}
-        disabled={about === "some" && !chosen.length}
-        >{agent ? $_t("Save") : $_t("Make its key")}</Button
+        disabled={(agent || way === "key") && about === "some" && !chosen.length}
+        >{agent
+          ? $_t("Save")
+          : way === "key"
+            ? $_t("Make its key")
+            : $_t("Make a client ID")}</Button
       >
     {/if}
   {/snippet}

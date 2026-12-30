@@ -32,6 +32,9 @@ const unrestrictedPaths: RegExp[] = [
   /^\/public/,
 ];
 
+/** Where somebody lets the program of an agent in. */
+const LET_IN = "/oauth/approve";
+
 const findUnrestrictedPath = (
   path: string,
   publicPaths: SiteRoutingModel[] = [],
@@ -92,7 +95,12 @@ export const load = async (event: ServerLoadEvent) => {
     return await fulfillPublicPaths(session, config, event);
   }
 
-  if (!session?.user) throw redirect(303, routing.USERS.signin);
+  if (!session?.user) {
+    // A program is waiting for this person, so they come back here.
+    const next =
+      path === LET_IN ? `?next=${encodeURIComponent(path + event.url.search)}` : "";
+    throw redirect(303, routing.USERS.signin + next);
+  }
   if (session.user.resetPassword && path !== routing.USERS.password) {
     throw redirect(303, routing.USERS.password);
   }
