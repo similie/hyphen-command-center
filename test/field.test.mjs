@@ -220,6 +220,10 @@ test("the same conversation through the Bluetooth of a phone", async () => {
   assert.deepEqual(client.log.slice(0, 3), [{ androidNeverForLocation: true }, [SERVICE], FROM_DEVICE]);
   assert.equal((await link.status()).signal, 19);
   assert.equal(await link.call("setPublicationInterval", "5"), 1);
+  // As SubscriptionManager::runFunction in HyphenConnect writes it.
+  assert.deepEqual(await link.ask("call", { name: "setPublicationInterval", arg: "5" }), {
+    value: 1, key: "setPublicationInterval", id: "e00fce681a2b3c4d5e6f7a8b", request: "ble",
+  });
   await link.leave();
   assert.equal(radio.open, false);
 });
@@ -229,7 +233,7 @@ test("a phone with small frames, and one that gives the wrong code", async () =>
   radio.holdButton();
   const small = bluetooth(pluginFor(radio, { mtu: 23 }));
   const link = await Link.open(small, await nearby(small), async () => "", { answerMs: 200 });
-  assert.equal(await link.ask("get", { name: "long" }), "°".repeat(500));
+  assert.equal((await link.ask("get", { name: "long" })).value, "°".repeat(500));
   radio.drop();
   const client = pluginFor(radio, { code: "000000" });
   const wrong = bluetooth(client);

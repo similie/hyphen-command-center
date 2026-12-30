@@ -211,8 +211,9 @@ export class Link {
   /** Nothing when it has not measured since it started. */
   public latest = () => this.ask<FieldPayload | undefined>("last");
   public watch = (on: boolean, logs = false) => this.ask("watch", { on, logs });
-  public call = (name: string, arg = "", onpending?: () => void) =>
-    this.ask("call", { name, arg }, onpending);
+  /** What the function returned. The device says more: its name, the request and the device. */
+  public call = async (name: string, arg = "", onpending?: () => void) =>
+    (await this.ask<{ value?: unknown } | undefined>("call", { name, arg }, onpending))?.value;
 
   /** Says goodbye, so the device switches Bluetooth off. */
   public async leave() {

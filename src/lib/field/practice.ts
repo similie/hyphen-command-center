@@ -234,7 +234,13 @@ export class PracticeDevice implements Radio {
     }
     const known = op === "get" ? variables : functions;
     if (!Object.hasOwn(known, name)) return this.refuse(id, "not_found");
-    this.answer(id, op === "get" ? variables[name] : functions[name](arg));
+    // As a real device does, over Bluetooth and to the cloud.
+    this.answer(id, {
+      value: op === "get" ? variables[name] : functions[name](arg),
+      key: name,
+      id: this.about.identity,
+      request: "ble",
+    });
   }
 
   // ------------------------------------------------------------- the phone
