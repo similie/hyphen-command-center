@@ -2,6 +2,20 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## 2.0.1 (2026-12-30)
+
+Goes together with version 2.0.1 of the API. The database needs no update after 2.0.0.
+
+### Features
+
+* The form of a device says which version of HyphenOS keeps parts of an hour
+* **Hyphen Field:** connects without a code to a device that remembers this phone, which HyphenOS does since 0.1.7
+
+### Fixes
+
+* **Hyphen Field:** counts down the 30 seconds that Bluetooth gives for the code, and no longer shows the code of a connection that failed
+* **Hyphen Field:** builds with pnpm, as its README says
+
 ## 2.0.0 (2026-12-30)
 
 A new Command Center, by day and by night. It needs version 2.0.0 of the API. **Before you start it:**
