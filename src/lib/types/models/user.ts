@@ -65,6 +65,14 @@ export type Session = {
   exp: number;
 };
 
+/** A phone that stays signed in to the app. */
+export type SignedInPhone = {
+  uid: UUID;
+  name: string;
+  lastUsedAt: string;
+  createdAt: string;
+};
+
 export type LoginResponse = {
   success: boolean;
   user: UserModel;

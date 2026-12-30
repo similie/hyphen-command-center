@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { AboutYou, HowYouSee, NewPassword } from "$components/you";
+  import { AboutYou, HowYouSee, NewPassword, YourPhones } from "$components/you";
   import { Button } from "$components/ui";
   import { Columns, Page } from "$layouts";
   import { _t, siteUser, UserApi } from "$lib";
@@ -31,6 +31,7 @@
       {/snippet}
       {#snippet side()}
         <NewPassword user={$siteUser!} />
+        <YourPhones />
       {/snippet}
     </Columns>
   {/if}

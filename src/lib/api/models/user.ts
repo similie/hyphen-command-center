@@ -9,6 +9,7 @@ import {
   type PeoplePage,
   type LoginResponse,
   type Registration,
+  type SignedInPhone,
   type SiteConfig,
   type UserModel,
   type UserValidityCheck,
@@ -80,6 +81,18 @@ export class UserApi extends ApiModel<UserModel> {
       this.parseBody({}),
     );
     return this.answer<PasswordLinkResponse>(results);
+  }
+
+  /** Your phones that stay signed in. */
+  async phones() {
+    return this.answer<SignedInPhone[]>(await this.get(this.urlSet("phones")));
+  }
+
+  async endPhone(uid: UUID) {
+    const path = this.urlSet(`phones/${uid}`);
+    return this.answer<{ uid: UUID }>(
+      await this.delete(path, this.parseBody({})),
+    );
   }
 
   /** How you see things: colours, times and units. */

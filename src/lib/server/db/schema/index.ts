@@ -1,5 +1,6 @@
 export * from "./user";
 export * from "./agent";
+export * from "./phone";
 export * from "./config";
 export * from "./document";
 export * from "./otp";

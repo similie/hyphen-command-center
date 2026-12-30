@@ -17,6 +17,7 @@ import {
   AgentCodeTable,
   AgentTable,
   OtpTable,
+  PhoneTable,
   RegistrationTable,
   UserConfigTable,
   UserTable,
@@ -325,9 +326,21 @@ export class UserQuery extends ModelQuery<UserModel> {
   }
 
   /** Signs a person out everywhere, on this service and on the API. */
-  private static async endSessions(uid: UUID) {
+  public static async endSessions(uid: UUID) {
     await RedisCache.set(validAfterKey(uid), Date.now(), SESSION_SECONDS + 60);
     globalThis.socketServer?.endSessions(uid);
+  }
+
+  /**
+   * Also the phones that would sign in again by themselves. One that does it
+   * right now is covered from both sides: its session is from before the end,
+   * and a phone that was added meanwhile goes too.
+   */
+  private async endPhones(uid: UUID) {
+    const drop = () => this.db.delete(PhoneTable).where(eq(PhoneTable.person, uid));
+    await drop();
+    await UserQuery.endSessions(uid);
+    await drop();
   }
 
   /** A new role, active state or password ends that person's sessions. */
@@ -362,7 +375,10 @@ export class UserQuery extends ModelQuery<UserModel> {
     if (moved) await new OtpQuery().invalidateAllOtpByUserIdentity(user.uid);
     const sameAccess =
       old && old.role === user.role && old.active === user.active;
-    if (newPassword || !sameAccess) {
+    // With another role, a phone may stay. It gets the new one by itself.
+    if (newPassword || !user.active || user.role < UserRoles.USER) {
+      await this.endPhones(user.uid);
+    } else if (!sameAccess) {
       await UserQuery.endSessions(user.uid);
     }
   }
@@ -605,7 +621,7 @@ export class UserQuery extends ModelQuery<UserModel> {
   public async signOutPerson(editor: UserModel, uid: unknown) {
     const { person } = await this.personFor(editor, uid);
     await UserQuery.invalidateBrowserSessions(person);
-    await UserQuery.endSessions(person.uid);
+    await this.endPhones(person.uid);
   }
 
   /** Emails a link to choose a new password. */
@@ -828,7 +844,7 @@ export class UserQuery extends ModelQuery<UserModel> {
     return true;
   }
 
-  /** Signs the person out here and on every other device. */
+  /** Signs the person out here and in every other browser. */
   public static async logout(event: RequestEvent) {
     const token = event.cookies.get(UserQuery.SESSION_COOKIE);
     if (!token) {
