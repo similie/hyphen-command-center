@@ -11,7 +11,7 @@
 <Field
   label={$_t("Code, in JavaScript")}
   hint={$_t(
-    "It knows message, device, received and found. Return the message, or null to stop here. It has no network, no files and half a second.",
+    "It knows message, device, received and found. Return the message, or null to stop here. It has no network, no files and half a second. What it writes with console.log is in the log of the flow.",
   )}
 >
   {#snippet children(attributes)}

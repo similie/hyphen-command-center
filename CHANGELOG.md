@@ -35,12 +35,14 @@ make a backup of the database and run `npm run migrate`, see "Update an existing
 * **Trying a flow:** choose a message that a device really sent and see what every step makes of it, while you draw. Nothing is sent
 * **Flows, live:** how many messages went along every wire in the last hour, day or week, and where something is stuck
 * **Answers:** see what another system said to the last messages. An answer can go on to a next step, or start another flow
+* **Log:** a step that shows what comes through it, live and in a trial, with what code writes with `console.log`
 * **Not delivered:** what still didn't arrive after several tries, with the reason. Send it again after you corrected the flow, or send the messages of a whole past period
 * **Connections:** the systems that flows send to or ask. One message can go to several, and each is tried again by itself
 * **Hyphen Field:** a phone app for work next to a device, over Bluetooth and without a signal
 * **Flashing:** firmware over the air or over USB, with what happens on the screen
 * Sign-in with a code from an email, and people choose their own password
 * Every page works with the keyboard, with a screen reader and on a phone
+* Who signs in again after the session ended goes on with the same page, and it shows at once what came in meanwhile
 * Carries on when Redis restarts
 
 ### Removed

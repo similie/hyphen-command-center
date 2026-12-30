@@ -4,6 +4,7 @@ import type {
   FlowCheck,
   FlowDocument,
   FlowLive,
+  FlowLogLine,
   FlowLost,
   FlowStart,
   FlowSummary,
@@ -64,6 +65,10 @@ export class FlowModel extends HyphenModel<IFlow> {
   /** What came back for the last messages that a step sent. */
   public answers(id: string, step: string): Promise<FlowAnswer[]> {
     return this.ask(`${id}/answers?${new URLSearchParams({ step })}`);
+  }
+  /** What the steps wrote down, or one of them. */
+  public log(id: string, step?: string): Promise<FlowLogLine[]> {
+    return this.ask(`${id}/log?${new URLSearchParams(step ? { step } : {})}`);
   }
   /** The last 24 hours of every flow, by its id. */
   public allLive(): Promise<Record<string, FlowSummary>> {

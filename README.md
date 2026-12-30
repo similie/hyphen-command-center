@@ -19,7 +19,7 @@ talks to the devices.
 - **Sites, sensors and highlights:** you decide what the values of your devices mean. A highlight such as "Temperature" can come from `t` in one device profile and from `temp` in another
 - **Firmware:** build it, then send it over the air or write it over USB from the browser
 - **Forwarders:** pass measurements on to your own systems
-- **Flows:** draw what happens with a message: change it, direct it, and send it to one system or to several. Start from a template or an empty drawing, try it on a real message first, watch it live, see what the other systems answer and pass that on, and send again what didn't arrive
+- **Flows:** draw what happens with a message: change it, direct it, and send it to one system or to several. Start from a template or an empty drawing, try it on a real message first, watch it live with a log of what comes through, see what the other systems answer and pass that on, and send again what didn't arrive
 - **Connections:** the systems that flows send to or ask, with what signs in there kept encrypted
 - **People:** invite them, and choose what each may do
 - **Hyphen Field:** a phone app for work next to a device, also without a signal. See [`phone/`](phone/README.md)

@@ -2,8 +2,8 @@
 import "./support/lib.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-const { cameTo, liveState, trialState, wentAlong } = await import("../src/lib/flows/states.ts");
-const { answerWords, nameOf, problemWords, startWords, tookWords } = await import("../src/lib/flows/words.ts");
+const { cameTo, liveState, trialState, wentAlong, writes } = await import("../src/lib/flows/states.ts");
+const { answerWords, logWords, nameOf, problemWords, startWords, summaryOf, tookWords } = await import("../src/lib/flows/words.ts");
 
 const drawing = {
   format: 1,
@@ -80,4 +80,29 @@ test("a flow can start from what another system answers", () => {
   const around = { places: {}, connections: [{ id: "one", name: "My Parabl" }] };
   assert.deepEqual([startWords(from("one"), around), startWords(from("gone"), around), startWords(from(undefined), around)], ["What My Parabl answers", "A connection that was deleted", ""]);
   assert.deepEqual([nameOf(from("one"), "start"), nameOf(drawing, "start")], ["Answer", "Device message"]);
+});
+
+test("a log step says that it wrote something down", () => {
+  const one = { ...drawing, steps: [{ id: "log", kind: "log", settings: {} }] };
+  const went = [item];
+  const said = (visits) => trialState(one, trial({ log: visits }), "log").words;
+  assert.equal(said([{ logged: [item.message], went }]), "In the log");
+  assert.equal(said([{ logged: [1], went }, { logged: [2], went }]), "In the log · 2 messages");
+  const around = { highlights: [] };
+  assert.equal(summaryOf(one.steps[0], around), "The whole message");
+  assert.equal(summaryOf({ ...one.steps[0], settings: { value: "{{ message.payload.t }}" } }, around), "payload.t");
+});
+
+test("only steps that write something down have a log", () => {
+  const code = (text) => writes({ id: "code", kind: "code", settings: { code: text } });
+  assert.deepEqual([code("return message;"), code('console.log("a"); return message;')], [false, true]);
+  assert.deepEqual([writes({ id: "log", kind: "log", settings: {} }), writes(drawing.steps[0])], [true, false]);
+});
+
+test("one line of the log is easy to read", () => {
+  assert.equal(logWords({ text: '{"t":3}' }), '{"t":3}');
+  assert.equal(logWords({ text: '"level 3"' }), "level 3");
+  assert.equal(logWords({ text: "21.5" }), "21.5");
+  assert.equal(logWords({ text: "" }), "This value wasn't there");
+  assert.equal(logWords({ text: '{"long":"xx', cut: true }), '{"long":"xx…');
 });

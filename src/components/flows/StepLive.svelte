@@ -2,11 +2,12 @@
   import { Button } from "$components/ui";
   import { _t } from "$lib";
   import { START, stepOf } from "$lib/flows/drawing";
-  import { cameTo, messageWords } from "$lib/flows/states";
+  import { cameTo, messageWords, writes } from "$lib/flows/states";
   import { useStudio } from "$lib/flows/studio.svelte";
   import { problemWords } from "$lib/flows/words";
   import { answersOn, serviceOf } from "$lib/flows/services";
   import Answers from "./Answers.svelte";
+  import Log from "./Log.svelte";
   import Period from "./Period.svelte";
   /** What one step did in the last hours, and what is stuck there. */
   let { id }: { id: string } = $props();
@@ -62,6 +63,9 @@
       >
     </div>
   {/if}
+{/if}
+{#if step && writes(step)}
+  {#key id}<Log {id} />{/key}
 {/if}
 {#if answers}
   {#key id}<Answers {id} />{/key}

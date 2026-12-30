@@ -3,10 +3,11 @@
   import { Button } from "$components/ui";
   import { _t, clock, FlowModel, t } from "$lib";
   import { whyNot } from "$lib/editing.svelte";
-  import { messageWords } from "$lib/flows/states";
+  import { messageWords, writes } from "$lib/flows/states";
   import { useStudio } from "$lib/flows/studio.svelte";
   import { ago } from "$lib/time-zones";
   import { locale } from "svelte-i18n";
+  import Log from "./Log.svelte";
   import PastDialog from "./PastDialog.svelte";
   import Period from "./Period.svelte";
   /** What goes through the whole flow, and what somebody has to look at. */
@@ -80,6 +81,7 @@
     <p class="text-[13px]/5 text-muted">{$_t("Everything got through so far.")}</p>
   {/if}
 {/if}
+{#if studio.shown.steps.some(writes)}<Log />{/if}
 <!-- Hyphen doesn't store what another system answers. -->
 {#if studio.shown.start.from.kind !== "connection"}
   <section class="grid gap-3 border-t border-hairline pt-5">

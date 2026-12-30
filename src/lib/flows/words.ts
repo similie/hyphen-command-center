@@ -1,6 +1,7 @@
 import type {
   FlowAnswer,
   FlowDocument,
+  FlowLogLine,
   FlowProblem,
   FlowStep,
   IConnection,
@@ -134,6 +135,8 @@ export const summaryOf = ({ kind, settings: all }: FlowStep, around: Around): st
       return settings.count
         ? t("{count} messages, or after {time}", { values: { count: settings.count, time: timeWords(settings.seconds) } })
         : t("For {time}", { values: { time: timeWords(settings.seconds) } });
+    case "log":
+      return settings.value ? valueWords(settings.value, around) : t("The whole message");
     case "remember":
       return settings.value ? valueWords(settings.value, around) : "";
     case "ask":
@@ -177,6 +180,13 @@ export const answerWords = (one: Pick<FlowAnswer, "text" | "reason">) => {
   if (Array.isArray(answer) && !answer.length) return t("An empty list");
   if (answer === "" || answer === null) return t("Nothing in it");
   return typeof answer === "string" ? answer : JSON.stringify(answer);
+};
+/** One line of the log, on one line. */
+export const logWords = ({ text, cut }: Pick<FlowLogLine, "text" | "cut">) => {
+  if (!text) return t("This value wasn't there");
+  if (cut) return `${text}…`;
+  const value = readAnswer({ text });
+  return typeof value === "string" ? value : JSON.stringify(value);
 };
 /** "340 ms", or "5.2 s". */
 export const tookWords = (ms: number, locale?: string) =>

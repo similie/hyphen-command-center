@@ -119,6 +119,16 @@ export const GROUPS: { title: string; kinds: StepKind[] }[] = [
       },
     ],
   },
+  {
+    title: "Debug",
+    kinds: [
+      {
+        kind: "log",
+        title: "Log",
+        about: "See what comes through here",
+      },
+    ],
+  },
 ];
 export const KINDS = Object.fromEntries(
   GROUPS.flatMap(({ kinds }) => kinds).map((one) => [one.kind, one]),

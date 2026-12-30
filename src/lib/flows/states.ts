@@ -31,6 +31,10 @@ export const cameTo = (
 export const messageWords = (count: number) =>
   t("{count, plural, one {# message} other {# messages}}", { values: { count } });
 
+/** Whether a step writes something down for people who look. */
+export const writes = ({ kind, settings }: FlowStep) =>
+  kind === "log" || (kind === "code" && /\bconsole\s*\./.test(String(settings.code ?? "")));
+
 /** Why nothing goes on from a step that did its work. */
 const stopWords = ({ kind }: FlowStep) =>
   kind === "changed"
@@ -61,6 +65,8 @@ export const trialState = (
   const many = count > 1 ? messageWords(count) : "";
   if (step.kind === "send")
     return { words: [t("Would be sent"), many].filter(Boolean).join(" · "), tone: "good" };
+  if (step.kind === "log")
+    return { words: [t("In the log"), many].filter(Boolean).join(" · "), tone: "good" };
   const waits = visits.find((visit) => visit.waits)?.waits;
   if (waits) {
     const values = { time: timeWords(waits.seconds) };

@@ -104,8 +104,8 @@
     style="top:{y}px"
     aria-hidden="true"
   />
-  <!-- A flow may well end where it sends. Going on with the answer is there for who looks at that step. -->
-  {#if studio.editable && !used && (step?.kind !== "send" || studio.one === id)}
+  <!-- A flow may well end where it sends or writes something down. Going on from there is for who looks at that step. -->
+  {#if studio.editable && !used && (!["send", "log"].includes(step?.kind ?? "") || studio.one === id)}
     <span
       class="absolute flex -translate-y-1/2 items-center"
       style="left:{CARD.width + 8}px;top:{y}px"

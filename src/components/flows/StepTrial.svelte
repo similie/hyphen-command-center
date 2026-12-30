@@ -119,6 +119,14 @@
     <p class="text-sm/[22px] text-muted">{$_t("This is too much to show here.")}</p>
   {/if}
 
+  {#if visit.logged?.length}
+    {#if step?.kind === "log"}
+      <Json title={$_t("This would be in the log")} value={visit.logged[0]} />
+    {:else}
+      <Json title={$_t("The code writes this to the log")} value={visit.logged.join("\n")} />
+    {/if}
+  {/if}
+
   {#if visit.asks && !went.length}
     <p class="text-sm/[22px]">
       {$_t("Nothing was asked. Give an answer to go on with, or ask the other system now.")}
@@ -180,7 +188,9 @@
           : $_t("It would wait here for {time}. The trial goes on at once.", { values })}
     </p>
   {/if}
-  {#if went.length && !writing}
+  {#if step?.kind === "log"}
+    <p class="text-[13px]/5 text-muted">{$_t("The message itself goes on as it is.")}</p>
+  {:else if went.length && !writing}
     {@const way = outWords(step, went[0].out ?? "")}
     {#if way && step?.kind !== "ask" && step?.kind !== "send"}
       <p class="text-sm">
@@ -212,7 +222,7 @@
     </p>
   {/if}
   {#if Object.keys(found).length}
-    <Json title={$_t("Found on the way")} value={found} open={step?.kind === "ask" || step?.kind === "remember"} />
+    <Json title={$_t("Found on the way")} value={found} open={["ask", "remember", "log"].includes(step?.kind ?? "")} />
   {/if}
   {#if visit.came && !same}
     <Json title={$_t("The message came in like this")} value={visit.came.message} open={!went.length && !visit.sends} />

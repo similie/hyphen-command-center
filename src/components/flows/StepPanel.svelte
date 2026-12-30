@@ -13,6 +13,7 @@
   import DecodeForm from "./forms/DecodeForm.svelte";
   import EachForm from "./forms/EachForm.svelte";
   import FieldsForm from "./forms/FieldsForm.svelte";
+  import LogForm from "./forms/LogForm.svelte";
   import PathsForm from "./forms/PathsForm.svelte";
   import RememberForm from "./forms/RememberForm.svelte";
   import SendForm from "./forms/SendForm.svelte";
@@ -43,6 +44,7 @@
     ask: SendForm,
     send: SendForm,
     remember: RememberForm,
+    log: LogForm,
   };
   const studio = useStudio();
   const id = $derived(studio.one);

@@ -16,6 +16,7 @@
     MessagesOutline,
     PaperPlaneOutline,
     PlusOutline,
+    TerminalOutline,
   } from "flowbite-svelte-icons";
   import type { Component } from "svelte";
   /** The picture of a step. The words next to it say the same. */
@@ -37,6 +38,7 @@
     collect: LayersOutline,
     ask: MessagesOutline,
     remember: BookmarkOutline,
+    log: TerminalOutline,
   };
   const Icon = $derived(ICONS[kind]);
 </script>
