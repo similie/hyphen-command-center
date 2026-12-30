@@ -8,8 +8,8 @@ It is a small app of its own. It shares the look, the words and the rules in `..
 Command Center, and asks for the address of your install when it starts, so one app serves every
 install.
 
-> **Not yet tried on a real board.** The Bluetooth part was built against a pretend device that
-> follows `docs/bluetooth.md` of HyphenOS. Go through the list below before you rely on it.
+> **Tried with one iPhone and one board so far** (HyphenOS 0.1.5): finding it, pairing, reading its
+> values and leaving a visit. Go through the list below before you rely on it.
 
 ## Run it
 
@@ -54,13 +54,14 @@ Use a board with HyphenOS that has Bluetooth, on an iPhone and on an Android pho
 
 1. Hold the button for 3 seconds. The device appears in the app under "Found", with its name.
 2. Connect. The phone asks for a code itself. Type the one from the app within 30 seconds.
-3. Type a wrong code three times. The device switches Bluetooth off until you hold the button again.
-4. Compare the checks with the board: battery, solar, network, each sensor. Unplug a sensor and
+3. Leave, and connect again. It asks for no code (HyphenOS 0.1.7 or newer).
+4. Type a wrong code three times. The device switches Bluetooth off until you hold the button again.
+5. Compare the checks with the board: battery, solar, network, each sensor. Unplug a sensor and
    wait for one reading.
-5. Set the level, then compare the value in Command Center.
-6. Change one setting, such as how often it publishes, and see that the device keeps it after a restart.
-7. Walk away until the connection breaks, come back and connect again.
-8. Do 1 to 6 once in airplane mode with Bluetooth on. Close the app before you leave the place. Open
+6. Set the level, then compare the value in Command Center.
+7. Change one setting, such as how often it publishes, and see that the device keeps it after a restart.
+8. Walk away until the connection breaks, come back and connect again.
+9. Do 1 to 7 once in airplane mode with Bluetooth on. Close the app before you leave the place. Open
    it with a signal: the visit appears on the page of the device, once.
-9. While one phone is connected, try to connect with a second one. It must not get in.
-10. Do 1, 2 and 8 with the version for the store too, not only with the one from Xcode or Android Studio.
+10. While one phone is connected, try to connect with a second one. It must not get in.
+11. Do 1, 2 and 9 with the version for the store too, not only with the one from Xcode or Android Studio.

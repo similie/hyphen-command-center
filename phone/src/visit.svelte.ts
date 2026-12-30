@@ -24,6 +24,7 @@ import {
 import { adjustablesOf, type Adjustable } from "$lib/highlights";
 import type { Account, Draft } from "./account.svelte";
 import { bytesOf, practiceKit, realKit } from "./kit";
+import { shelf } from "./shelf";
 
 export type Screen =
   | "find"
@@ -70,6 +71,13 @@ export class FieldVisit {
   /** A real phone asks for the code itself. For practice this app does it. */
   public asking = $state(false);
   private answerCode?: (code: string) => void;
+  /** The devices that remember this phone, so that nobody types a code again. */
+  private known = $state.raw<string[]>([]);
+  public knows = $derived(
+    !this.practicing &&
+      !!this.device &&
+      this.known.includes(this.device.device.id),
+  );
 
   public link = $state.raw<Link>();
   public status = $state.raw<FieldStatus>({});
@@ -91,6 +99,7 @@ export class FieldVisit {
 
   public constructor(account: Account) {
     this.account = account;
+    void shelf.get<string[]>("known").then((known) => (this.known = known ?? []));
     setInterval(() => (this.now = Date.now()), 1000);
     setInterval(() => this.poll(), REFRESH);
     for (const kind of ["pointerdown", "keydown"]) {
@@ -159,6 +168,14 @@ export class FieldVisit {
     this.pairProblem = "";
     this.screen = "pair";
     await this.offer(near);
+    if (this.knows) await this.connect();
+  }
+
+  private async remember(id: string, known: boolean) {
+    if (this.practicing || this.known.includes(id) === known) return;
+    const others = this.known.filter((one) => one !== id);
+    this.known = known ? [...others, id] : others;
+    await shelf.set("known", this.known);
   }
 
   /** The code of the next connection. It changes with every one. */
@@ -196,9 +213,16 @@ export class FieldVisit {
       this.connecting = false;
       this.code = "";
       this.tried = { nonce: String(near.nonce), until: Date.now() + 3000 };
-      this.pairProblem = t(
-        "It didn't pair. The code was wrong, it took too long, or you were too far away.",
-      );
+      this.pairProblem = this.knows
+        ? t(
+            "It didn't connect. Come closer and try again. If that doesn't help, remove {name} in the Bluetooth settings of this phone.",
+            { values: { name: near.name } },
+          )
+        : t(
+            "It didn't pair. The code was wrong, it took too long, or you were too far away.",
+          );
+      // The device may have forgotten this phone. Then it takes the code again.
+      if (this.device) await this.remember(this.device.device.id, false);
       await this.look();
     }
     this.asking = false;
@@ -243,6 +267,7 @@ export class FieldVisit {
         link.watch(true),
       ]);
       this.info = info;
+      await this.remember(device.device.id, !!info.phones);
       if (latest && !this.latest) this.hear(latest);
       this.hasAnswered = true;
       this.save();

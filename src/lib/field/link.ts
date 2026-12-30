@@ -35,6 +35,8 @@ export type FieldInfo = {
   protocol: number;
   reset: string;
   boots: number;
+  /** How many phones it remembers, since HyphenOS 0.1.7. */
+  phones?: number;
 };
 
 /** The device answered no, or it didn't answer. */

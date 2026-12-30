@@ -24,6 +24,25 @@
 <p>
   <Button kind="text" class="big" onclick={() => visit.back()}>{$_t("Back")}</Button>
 </p>
+{#if visit.knows}
+  <h1 tabindex="-1" class="outline-none!">
+    {$_t("Connecting to {name}", { values: { name: device.device.name } })}
+  </h1>
+  <p class="text-muted">{$_t("It knows this phone, so there is no code to type.")}</p>
+{:else}
+  {@render withCode()}
+{/if}
+{#if last}
+  <section class="grid gap-1 border-t border-hairline pt-4">
+    <h2 class="text-base">{$_t("The last visit")}</h2>
+    <p class="text-[15px] text-muted">
+      {ago(last.endedAt, visit.now)}, {last.personName}
+    </p>
+    {#if last.note}<p class="break-words whitespace-pre-line">{last.note}</p>{/if}
+  </section>
+{/if}
+
+{#snippet withCode()}
 <h1 tabindex="-1" class="outline-none!">{$_t("Type this code when your phone asks")}</h1>
 {#if visit.pairProblem}
   <Message kind="warning" title={visit.pairProblem}>
@@ -64,12 +83,4 @@
     "After three wrong codes the device turns Bluetooth off. Hold its button to start again.",
   )}
 </p>
-{#if last}
-  <section class="grid gap-1 border-t border-hairline pt-4">
-    <h2 class="text-base">{$_t("The last visit")}</h2>
-    <p class="text-[15px] text-muted">
-      {ago(last.endedAt, visit.now)}, {last.personName}
-    </p>
-    {#if last.note}<p class="break-words whitespace-pre-line">{last.note}</p>{/if}
-  </section>
-{/if}
+{/snippet}

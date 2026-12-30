@@ -135,7 +135,7 @@
       label={$_t("Clock of the device, hours from UTC")}
       hint={Number.isInteger(tzOffsetHours ?? 0)
         ? $_t("When you change it, the device is told too.")
-        : $_t("HyphenOS keeps whole hours. Pages here show the part too.")}
+        : $_t("The device is told too. Before HyphenOS 0.1.6 it only keeps the whole hours.")}
     >
       {#snippet children(attributes)}
         <input
