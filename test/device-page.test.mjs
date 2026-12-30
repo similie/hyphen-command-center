@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { describe, inWords, isNewer, stageOf } from "../src/lib/commands.ts";
 import { asksFor, forDevice, patternOf, scopeOf, targetsFor } from "../src/lib/forwarders.ts";
-import { contentOf, kindOf, shortTopic, uptime } from "../src/lib/messages.ts";
+import { contentOf, kindOf, shortTopic, uptime, versionOf } from "../src/lib/messages.ts";
 import { roomFor } from "../src/lib/sensors.ts";
 import { offsetIn, zoneOf } from "../src/lib/time-zones.ts";
 
@@ -161,4 +161,15 @@ test("a device's own messages are listed without its identity", () => {
 
 test("a sensor without a list of pins fits like one with an empty list", () => {
   assert.deepEqual(roomFor({ id: "a", max: 0, sensorType: "analog", pins: null }, []), { pins: [] });
+});
+
+test("the version is the one that a device said last", () => {
+  const registered = (createdAt, version) => ({ createdAt, meta: version ? { version } : {} });
+  const beat = { createdAt: "2026-12-30T11:00:52Z", sys: { v: "0.1.7" } };
+  assert.equal(versionOf(registered("2026-12-30T11:15:30Z", "0.1.8"), beat), "0.1.8", "right after an update");
+  assert.equal(versionOf(registered("2026-12-30T10:20:59Z", "0.1.6"), beat), "0.1.7");
+  assert.equal(versionOf(registered("2026-12-30T11:15:30Z"), beat), "0.1.7", "a device that doesn't tell it when it registers");
+  assert.equal(versionOf(undefined, beat), "0.1.7", "only managers see the registration");
+  assert.equal(versionOf(registered("2026-12-30T10:20:59Z", "0.1.8"), { ...beat, sys: null }), "0.1.8");
+  assert.equal(versionOf(undefined, undefined), undefined);
 });

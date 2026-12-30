@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Button, Panel } from "$components/ui";
   import { _t, clock } from "$lib";
-  import { uptime } from "$lib/messages";
+  import { uptime, versionOf } from "$lib/messages";
   import { openDevice } from "$lib/open-device.svelte";
   import { ago } from "$lib/time-zones";
   import { onMount } from "svelte";
@@ -69,7 +69,7 @@
     );
     if (sys?.up)
       words($_t("Uptime"), uptime(String(sys.up), $locale ?? undefined));
-    words($_t("Firmware"), sys?.v);
+    words($_t("Firmware"), versionOf(open.registration, beat));
     if (open.device.lastTouched)
       words(
         $_t("Last heard"),

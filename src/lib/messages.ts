@@ -46,3 +46,14 @@ export const shortTopic = (topic: string, identity: string) =>
     .split("/")
     .filter((part) => part !== identity)
     .join("/") || topic;
+
+type Said = { createdAt?: string | Date };
+/** The version that a device said last: it tells when it registers, and in every heartbeat. */
+export const versionOf = (
+  registration?: Said & { meta?: { version?: unknown } | null },
+  heartbeat?: Said & { sys?: { v?: unknown } | null },
+) => {
+  const at = (said?: Said) => new Date(said?.createdAt ?? 0).getTime();
+  const [first, last] = [registration?.meta?.version, heartbeat?.sys?.v];
+  return at(registration) > at(heartbeat) ? (first ?? last) : (last ?? first);
+};
