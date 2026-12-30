@@ -5,8 +5,8 @@
   "type": "module",
   "description": "The phone app for work next to a device. It shares src/lib and src/components with Command Center.",
   "scripts": {
-    "dev": "vite --config vite.config.ts",
-    "build": "vite build --config vite.config.ts",
+    "dev": "node ../node_modules/vite/bin/vite.js --config vite.config.ts",
+    "build": "node ../node_modules/vite/bin/vite.js build --config vite.config.ts",
     "sync": "npm run build && cap sync",
     "ios": "npm run sync && cap open ios",
     "android": "npm run sync && cap open android"
