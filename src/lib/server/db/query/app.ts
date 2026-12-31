@@ -65,7 +65,7 @@ const settingsIn = (body: unknown): AppSettings => {
   if (typeof name !== "string" || !name.trim() || name.trim().length > LONGEST_NAME) {
     throw error(400, "Fill in a name");
   }
-  if (!APP_RIGHTS.includes(may as AppRight)) {
+  if (!APP_RIGHTS.some(({ value }) => value === may)) {
     throw error(400, "Choose what it may do");
   }
   const some = Array.isArray(sites) && sites.length > 0 && sites.length <= MOST_SITES;
@@ -112,7 +112,18 @@ const change = async (asked: unknown, values: Partial<typeof AppTable.$inferInse
   await db.update(AppTable).set(values).where(eq(AppTable.uid, uid));
   return listed(uid);
 };
-export const changeApp = (uid: unknown, body: unknown) => change(uid, settingsIn(body));
+/** `less` when it could do something before that it can't any more. */
+export const changeApp = async (uid: unknown, body: unknown) => {
+  const settings = settingsIn(body);
+  const before = await listed(idIn(uid));
+  const { may, sites } = settings;
+  return {
+    app: await change(uid, settings),
+    less:
+      (before.may === "run" && may === "read") ||
+      (!!sites && (!before.sites || before.sites.some((id) => !sites.includes(id)))),
+  };
+};
 
 /** Its old key stops at once. Everything else about the app stays. */
 export const renewKey = async (uid: unknown, body: unknown): Promise<AppWithKey> => {
@@ -126,8 +137,12 @@ export const pauseApp = async (uid: unknown, body: unknown) => {
   return change(uid, { paused });
 };
 export const pauseAllApps = async () => {
-  await db.update(AppTable).set({ paused: true }).where(eq(AppTable.paused, false));
-  return listApps();
+  const paused = await db
+    .update(AppTable)
+    .set({ paused: true })
+    .where(eq(AppTable.paused, false))
+    .returning({ uid: AppTable.uid });
+  return paused.map(({ uid }) => uid);
 };
 
 /** Its key stops working at once. */

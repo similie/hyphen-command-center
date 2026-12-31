@@ -15,6 +15,7 @@
     type ISite,
     type ListedApp,
   } from "$lib";
+  import { APP_RIGHTS } from "$lib/apps";
   import { ago } from "$lib/time-zones";
   import { locale } from "svelte-i18n";
   /** Programs that work with the fleet by themselves, through the SDK. */
@@ -103,7 +104,7 @@
       <div class="min-w-0">
         <h2>{app.name}</h2>
         <p class="text-[13px]/5 text-muted">
-          {app.may === "run" ? $_t("Reads, and runs functions") : $_t("Only reads")} ·
+          {$_t(APP_RIGHTS.find(({ value }) => value === app.may)?.short ?? "")} ·
           {placesOf(app, sites)}
         </p>
         <p class="mt-1 text-[13px]/5 text-muted">{about(app)}</p>
@@ -135,7 +136,9 @@
           onclick={() =>
             act(
               new AppApi().pause(app.uid, !app.paused),
-              app.paused ? t("It can come in again") : t("Paused. It gets no answer now"),
+              app.paused
+                ? t("It can come in again")
+                : t("Paused. What still waited for a device is canceled"),
               again,
             )}
           >{app.paused ? $_t("Let it in again") : $_t("Pause")}<span class="sr-only"
@@ -153,7 +156,9 @@
     <DestroyModelModal
       bind:open={stopping}
       title={$_t("Pause all apps?")}
-      body={$_t("None gets an answer any more. You let each of them in again here.")}
+      body={$_t(
+        "None gets an answer any more, and what still waits for a device is canceled. You let each of them in again here.",
+      )}
       btnText="Pause all"
       onDestroy={() => act(new AppApi().pauseAll(), t("All apps are paused"), again)}
     />
@@ -161,7 +166,7 @@
       bind:open={asking}
       title={$_t("End {name}?", { values: { name: chosen?.name ?? "" } })}
       body={$_t(
-        "Its key stops at once, wherever the program runs. To only stop it for a while, pause it.",
+        "Its key stops at once, wherever the program runs, and what still waits for a device is canceled. To only stop it for a while, pause it.",
       )}
       btnText="End"
       onDestroy={() =>

@@ -23,7 +23,7 @@ talks to the devices.
 - **Flows:** draw what happens with a message, and send it to one system or to several. See [Draw a flow](#draw-a-flow)
 - **People:** invite them, and choose what each may do
 - **Agents:** let an assistant such as Claude look at the fleet, answer questions about it and, where you allow it, run functions on devices. See [Connect an agent](#connect-an-agent)
-- **Apps:** let a program of your own read the fleet and hear what happens, in TypeScript or over plain HTTP. See [Give a program a key](#give-a-program-a-key)
+- **Apps:** let a program of your own read the fleet, hear what happens and run functions, in TypeScript or over plain HTTP. See [Give a program a key](#give-a-program-a-key)
 - **Hyphen Field:** a phone app for work next to a device, also without a signal. It stays signed in for a month and opens with your face or finger. See [`phone/`](phone/README.md)
 
 ![One device: its water level over the last 24 hours, where it is, and its battery and signal](.github/pictures/device.jpg)
@@ -155,8 +155,8 @@ goes to the company behind the assistant, so choose one that you trust with your
 
 A program of your own, such as one that keeps every reading in its own database, comes in with a key:
 
-1. As an admin, open **Agents > Apps** and press **Add an app**. Say whether it may see the whole fleet or some
-   sites, and how long the key works.
+1. As an admin, open **Agents > Apps** and press **Add an app**. Say whether it only reads or also
+   runs functions, whether it may see the whole fleet or some sites, and how long the key works.
 2. Copy the key into the environment of the program. Nobody can read it again.
 3. Use it with the [SDK for TypeScript and JavaScript](https://github.com/similie/command-center-sdk), or send it
    as `Authorization: Bearer <key>` to `https://hyphen.example.org/api/apps/v1/`.
@@ -164,7 +164,15 @@ A program of your own, such as one that keeps every reading in its own database,
 It reads sites, devices, their values with the names and units that you gave them, everything they sent, and
 problems. It can also listen: a moment after a device measured something, went silent or came back, or a problem
 started or ended, the program hears of it. When the program was away for a while, it first gets what it missed, up
-to 30 days back. It changes nothing in the fleet, and it never sees people, settings or passwords.
+to 30 days back. It never changes what you set up, and it never sees people, settings or passwords.
+
+It can ask a device for a variable. An app that also runs functions can switch things in the field, day and night,
+and it asks nobody first:
+
+- What is *not for agents* under **Profiles > Functions** is closed for apps too. A function that needs approval isn't.
+- A device that is offline gets nothing, unless the program says how much later it may still be.
+- The history of a device shows which app gave an order.
+- When you pause an app, end it or let it do less, what still waits for a device is canceled.
 
 A program that listens keeps a request open for up to 25 seconds. A proxy in front has to allow that, as most do.
 

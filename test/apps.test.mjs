@@ -172,6 +172,47 @@ test("changing, pausing all, and what is refused", async () => {
       assert.equal(res.status, 404);
 });
 
+test("what still waits for a device is canceled when an app may do less, is paused or ends", async () => {
+  const orders = ({ uid }) => `DELETE /api/v2/apps/${uid}/orders`;
+  const held = () => api.calls.splice(0).map(({ method, url }) => `${method} ${url}`);
+  const [a, b] = [randomUUID(), randomUUID()];
+  const { app } = await make({ may: "run", sites: [a, b] });
+  const change = (values) => put(`${PATH}/${app.uid}`, { name: "x", may: "run", sites: [a, b], ...values }, { as: admin });
+  for (const [values, less] of [[{}, false], [{ name: "y" }, false], [{ sites: [a] }, true], [{ sites: [b, a] }, false], [{ sites: null }, false], [{ sites: [a, b] }, true], [{ may: "read" }, true], [{ may: "run" }, false]]) {
+    assert.equal((await change(values)).status, 200);
+    assert.deepEqual(held(), less ? [orders(app)] : [], JSON.stringify(values));
+  }
+  await put(`${PATH}/${app.uid}/paused`, { paused: true }, { as: admin });
+  assert.deepEqual(held(), [orders(app)]);
+  await put(`${PATH}/${app.uid}/paused`, { paused: false }, { as: admin });
+  assert.deepEqual(held(), []);
+
+  const { app: other } = await make({ may: "run" });
+  await post(`${PATH}/stop`, {}, { as: admin });
+  const all = held();
+  for (const one of [app, other]) assert.ok(all.includes(orders(one)));
+  await post(`${PATH}/stop`, {}, { as: admin });
+  assert.deepEqual(held(), [], "those are paused already");
+
+  // It asks as the admin, and the app is stopped here whether the API can do its part or not.
+  answer = (req, res) => res.writeHead(500).end("{}");
+  assert.equal((await del(`${PATH}/${other.uid}`, {}, { as: admin })).status, 200);
+  const [{ headers, method, url }] = api.calls;
+  assert.equal(`${method} ${url}`, orders(other));
+  assert.equal(jwt.decode(headers.authentication.slice(7)).user.role, ROLE.ADMIN);
+  assert.ok(!(await get(PATH, { as: admin })).json.some(({ uid }) => uid === other.uid));
+});
+
+test("an order goes on to the API, and one can be taken back", async () => {
+  const { key } = await make({ may: "run" });
+  const body = { id: randomUUID(), function: "openGate", value: "40", wait: 25 };
+  assert.equal((await ask(key, "/devices/North%20field/orders", { method: "POST", body })).status, 200);
+  await ask(key, `/orders/${body.id}?wait=25`);
+  await ask(key, `/orders/${body.id}`, { method: "DELETE" });
+  assert.deepEqual(api.calls.map(({ method, url }) => `${method} ${url.replace("/api/v2/apps/v1", "")}`), ["POST /devices/North%20field/orders", `GET /orders/${body.id}?wait=25`, `DELETE /orders/${body.id}`]);
+  assert.deepEqual(JSON.parse(api.calls[0].body), body);
+});
+
 test("it says when an app was last used", async () => {
   const { app, key } = await make();
   await ask(key);

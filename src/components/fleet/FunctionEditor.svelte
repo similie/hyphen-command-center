@@ -381,7 +381,7 @@
             {
               value: "ask",
               label: $_t("Needs approval"),
-              about: $_t("Only for agents that run every function, and they are told to ask a person first."),
+              about: $_t("Only for agents that run every function, and they are told to ask a person first. An app that runs functions doesn't ask."),
             },
             {
               value: "never",

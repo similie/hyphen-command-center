@@ -4,7 +4,7 @@
   import SitesChoice from "$components/agents/SitesChoice.svelte";
   import ToCopy from "$components/agents/ToCopy.svelte";
   import { Toast } from "$components/toasts";
-  import { Button, Drawer, Field, Message } from "$components/ui";
+  import { Button, Choices, Drawer, Field, Message } from "$components/ui";
   import {
     _t,
     AppApi,
@@ -18,6 +18,7 @@
     type UUID,
   } from "$lib";
   import { KEY_LASTS, LONGEST_NAME } from "$lib/agents";
+  import { APP_RIGHTS } from "$lib/apps";
   /** Makes an app, changes one, or gives one another key. */
   let {
     open = $bindable(false),
@@ -131,7 +132,7 @@
       {:else}
         <p>
           {$_t(
-            "It reads devices, readings, highlights and problems. It changes nothing, and it never sees people or passwords.",
+            "It reads devices, readings, highlights and problems, and hears what happens. It never sees people or passwords.",
           )}
         </p>
         <Field
@@ -149,6 +150,15 @@
             />
           {/snippet}
         </Field>
+        <Choices
+          legend={$_t("What it may do")}
+          bind:value={may}
+          choices={APP_RIGHTS.map(({ value, label, about }) => ({
+            value,
+            label: $_t(label),
+            about: $_t(about),
+          }))}
+        />
         <SitesChoice bind:about bind:chosen places={sites} />
       {/if}
       {#if !app || renews}
