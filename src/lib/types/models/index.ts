@@ -6,3 +6,4 @@ export * from "./otp";
 export * from "./mail";
 export * from "./system";
 export * from "./agent";
+export * from "./app";

@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import jwt from "jsonwebtoken";
 import { sessionSecret } from "./settings";
 import type { AgentRight } from "../types/models/agent";
+import type { AppRight } from "../types/models/app";
 import { UserRoles, type Session, type UserModel } from "../types/models/user";
 
 export const SESSION_SECONDS = 60 * 60;
@@ -37,6 +38,18 @@ export const signCall = (
     sessionSecret(),
     { expiresIn: CALL_SECONDS, algorithm: "HS256" },
   );
+
+/** The same for one call of an app. There is no person in it, so it opens nothing of a person. */
+export const signAppCall = (app: {
+  id: string;
+  name: string;
+  may: AppRight;
+  sites: string[] | null;
+}) =>
+  jwt.sign({ app }, sessionSecret(), {
+    expiresIn: CALL_SECONDS,
+    algorithm: "HS256",
+  });
 
 /** When this session was first issued, in milliseconds. */
 export const issuedAt = ({ issued, iat }: Session) => issued ?? iat * 1000;

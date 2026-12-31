@@ -10,5 +10,6 @@ export * from "./document";
 export * from "./license";
 export * from "./system";
 export * from "./agent";
+export * from "./app";
 export * from "./agent-program";
 export * from "./phone";

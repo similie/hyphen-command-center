@@ -23,6 +23,7 @@ talks to the devices.
 - **Flows:** draw what happens with a message, and send it to one system or to several. See [Draw a flow](#draw-a-flow)
 - **People:** invite them, and choose what each may do
 - **Agents:** let an assistant such as Claude look at the fleet, answer questions about it and, where you allow it, run functions on devices. See [Connect an agent](#connect-an-agent)
+- **Apps:** let a program of your own read the fleet, in TypeScript or over plain HTTP. See [Give a program a key](#give-a-program-a-key)
 - **Hyphen Field:** a phone app for work next to a device, also without a signal. It stays signed in for a month and opens with your face or finger. See [`phone/`](phone/README.md)
 
 ![One device: its water level over the last 24 hours, where it is, and its battery and signal](.github/pictures/device.jpg)
@@ -150,6 +151,22 @@ goes to the company behind the assistant, so choose one that you trust with your
 - Programs sign in with OAuth 2.1 and PKCE, and ask for their client ID by themselves. They go back to an
   `https://` address or to the same computer. Access lasts an hour, and the program renews it.
 
+### Give a program a key
+
+A program of your own, such as one that keeps every reading in its own database, comes in with a key:
+
+1. As an admin, open **Agents > Apps** and press **Add an app**. Say whether it may see the whole fleet or some
+   sites, and how long the key works.
+2. Copy the key into the environment of the program. Nobody can read it again.
+3. Use it with the [SDK for TypeScript and JavaScript](https://github.com/similie/command-center-sdk), or send it
+   as `Authorization: Bearer <key>` to `https://hyphen.example.org/api/apps/v1/`.
+
+It reads sites, devices, their values with the names and units that you gave them, everything they sent, and
+problems. It changes nothing, and it never sees people, settings or passwords.
+
+Unlike an agent, an app belongs to the install and not to a person. Its key goes on working when the admin who
+made it leaves, until somebody ends it. On the same page an admin can also pause an app, or all of them at once.
+
 ## How the parts fit together
 
 ```mermaid
@@ -157,6 +174,7 @@ flowchart TD
   People["People, in a browser"] <--> CC["Command Center (this repository)"]
   Phone["Hyphen Field, on a phone"] <--> CC
   Agents["Agents, such as Claude"] <--> CC
+  Apps["Your own programs, through the SDK"] <--> CC
   CC <--> API["Command Center API"]
   API <--> MQTT["AWS IoT Core"]
   MQTT <--> Devices["Devices with HyphenOS or Hyphen Connect"]
@@ -295,6 +313,7 @@ Built with [SvelteKit](https://svelte.dev/docs/kit), [Tailwind](https://tailwind
 | Project | What it is |
 | --- | --- |
 | [Command Center API](https://github.com/similie/hyphen-command-center-api) | Talks to devices, builds firmware, keeps what devices send |
+| [Command Center SDK](https://github.com/similie/command-center-sdk) | For programs of your own that read the fleet |
 | [HyphenOS](https://github.com/similie/hyphen-os) | The firmware we use for our own stations |
 | [Hyphen Connect](https://github.com/similie/hyphen-connect) | The library that connects an ESP32 to Hyphen |
 | [Hyphen Elemental](https://github.com/similie/hyphen-elemental) | The boards we designed for HyphenOS |

@@ -27,6 +27,7 @@ import {
   UserTable,
 } from "../schema";
 import { db } from "./db.server";
+import { noteUsedIn } from "./last-used";
 import { UserQuery } from "./user";
 
 const DAY = 24 * 60 * 60_000;
@@ -268,15 +269,4 @@ export const agentBehind = async (key: string | undefined) => {
   return { ...found, allowed: mayHaveOne(found.person) };
 };
 
-const USED_EVERY = 5 * 60_000;
-const lately = new Map<string, number>();
-/** Notes that an agent is in use. Not at every call, and never in its way. */
-export const noteUsed = (uid: string, now = Date.now()) => {
-  if (now - (lately.get(uid) ?? 0) < USED_EVERY) return;
-  lately.set(uid, now);
-  db.update(AgentTable)
-    // Without this it would count as a change to the agent.
-    .set({ lastUsedAt: new Date(now), updated_at: AgentTable.updated_at as any })
-    .where(eq(AgentTable.uid, uid))
-    .catch((e: any) => console.error("Last use not saved:", e.message));
-};
+export const noteUsed = noteUsedIn(AgentTable);

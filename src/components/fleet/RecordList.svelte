@@ -3,7 +3,7 @@
   import { Button, EmptyState, Panel } from "$components/ui";
   import { Page } from "$layouts";
   import { _t, siteUser, UserRoles } from "$lib";
-  import { currentLink } from "$lib/navigation";
+  import { tabsFor } from "$lib/navigation";
   import type { Snippet } from "svelte";
   import Loaded from "./Loaded.svelte";
   /** A page with one list, and a button to add to it. */
@@ -35,7 +35,7 @@
 
   const editable = $derived(($siteUser?.role ?? UserRoles.BLOCKED) >= role);
   const tabs = $derived(
-    currentLink(page.url.pathname)?.tabs?.map((tab) => ({
+    tabsFor(page.url.pathname, $siteUser?.role).map((tab) => ({
       ...tab,
       label: $_t(tab.label),
     })),

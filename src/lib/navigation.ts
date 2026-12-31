@@ -55,7 +55,15 @@ export const NAVIGATION: NavLink[] = [
       { href: "/admin/forwarders/decoders", label: "Decoders" },
     ],
   },
-  { href: "/agents", label: "Agents", role: UserRoles.MANAGER },
+  {
+    href: "/agents",
+    label: "Agents",
+    role: UserRoles.MANAGER,
+    tabs: [
+      { href: "/agents", label: "Agents" },
+      { href: "/apps", label: "Apps", role: UserRoles.ADMIN },
+    ],
+  },
   { href: "/users", label: "Users", role: UserRoles.USER_MANAGER },
   { href: "/admin/settings", label: "Settings", role: UserRoles.ADMIN },
 ];

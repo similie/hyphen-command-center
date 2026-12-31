@@ -57,6 +57,7 @@ test("a page is only for the roles that see it in the navigation", async () => {
     "/admin/forwarders/forwardmaps": ROLE.USER_MANAGER,
     "/admin/forwarders/decoders": ROLE.USER_MANAGER,
     "/agents": ROLE.MANAGER,
+    "/apps": ROLE.ADMIN,
     "/users": ROLE.USER_MANAGER,
     "/admin/settings": ROLE.ADMIN,
   };

@@ -66,7 +66,7 @@ const CALL_HEADERS = [
   "mcp-method",
   "mcp-name",
 ];
-const ANSWER_HEADERS = ["content-type", "content-disposition", "cache-control"];
+const ANSWER_HEADERS = ["content-type", "content-disposition", "cache-control", "retry-after"];
 
 /** Passes a call from a page on to the API, as the person of this session. */
 export const callApi = async (
