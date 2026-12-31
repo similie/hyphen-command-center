@@ -2,6 +2,20 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## 2.2.1 (2026-12-31)
+
+Goes together with version 2.2.0 of the API. The database needs no update after 2.2.0.
+
+### Fixes
+
+* A board restarts by itself after flashing over USB, also when flashing failed. Until now it stayed as it was until somebody pulled its power
+* When the USB cable is pulled and plugged in again, the window goes on by itself. Some boards have no serial number of their own; for those it offers to choose the board again
+* Noise on the line, as while a board restarts, no longer ends the log of the board
+
+### Features
+
+* "Restart the board" restarts a board on USB without flashing it
+
 ## 2.2.0 (2026-12-31)
 
 Goes together with version 2.2.0 of the API. Update the API first, its database needs one update. The database of
