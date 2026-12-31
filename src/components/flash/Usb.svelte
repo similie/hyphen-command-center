@@ -2,8 +2,8 @@
   import { Button, Field, Message, Switch, Tabs } from "$components/ui";
   import { _t, DeviceModel, t, type IDevice, type IDeviceProfile } from "$lib";
   import { whyNot } from "$lib/editing.svelte";
-  import { answersOf, flashOptions, type FlashFile } from "$lib/flashing";
-  import type { Setting } from "$lib/profiles";
+  import type { FlashSettings } from "$lib/flash-settings.svelte";
+  import { flashOptions, type FlashFile } from "$lib/flashing";
   import { Usb } from "$lib/usb.svelte";
   import { onDestroy } from "svelte";
   import Files from "./Files.svelte";
@@ -14,12 +14,12 @@
   let {
     device,
     profile,
-    rows = $bindable(),
+    settings,
     busy = $bindable(false),
   }: {
     device: IDevice;
     profile?: IDeviceProfile;
-    rows: Setting[];
+    settings?: FlashSettings;
     busy?: boolean;
   } = $props();
 
@@ -56,7 +56,8 @@
     const api = new DeviceModel();
     building = true;
     try {
-      const made = await api.build(device, answersOf($state.snapshot(rows)), usb.say);
+      const answers = (await settings?.answers()) ?? {};
+      const made = await api.build(device, answers, usb.say);
       if (!made) throw new Error(t("The firmware was not built. The log says why."));
       const files = await inside(await api.buildArtifact(device.identity, made));
       if (!files.length) throw new Error(t("The build has nothing this profile puts on a board."));
@@ -169,7 +170,7 @@
     {#if way === "files"}
       {@render advanced()}
       <Files disabled={usb.flashing} onflash={(files) => flash(async () => files)} />
-    {:else if !profile}
+    {:else if !profile || !settings}
       <Message kind="warning" title={$_t("This device has no profile yet")}>
         {$_t("The profile says which firmware belongs on the board. Choose one under Edit device.")}
       </Message>
@@ -181,10 +182,10 @@
           flash(build);
         }}
       >
-        <Settings bind:rows disabled={usb.flashing} />
+        <Settings {settings} disabled={usb.flashing} />
         {@render advanced()}
         <div>
-          <Button kind="main" type="submit" busy={usb.flashing}
+          <Button kind="main" type="submit" busy={usb.flashing} disabled={settings.step !== "ready"}
             >{$_t("Flash with {name}", { values: { name: profile.name } })}</Button
           >
         </div>

@@ -5,22 +5,25 @@
   import {
     _t,
     CommandDescriptionModel,
+    DeviceBuildSettings,
     DeviceModel,
     DeviceProfile,
     SourceRepository,
   } from "$lib";
   const load = async (id: string) => {
-    const [profiles, repositories, devices, functions] = await Promise.all([
+    const [profiles, repositories, devices, functions, own] = await Promise.all([
       new DeviceProfile().find().fetch(),
       new SourceRepository().find().sort({ name: "ASC" }).fetch(),
       id === "new" ? [] : new DeviceModel().latest({ profile: id }),
       new CommandDescriptionModel().all(),
+      id === "new" ? {} : new DeviceBuildSettings().counts(id),
     ]);
     return {
       record: profiles.find((one) => one.id === id),
       repositories,
       devices: devices.length,
       functions: functions.filter(({ profile }) => profile === id),
+      own,
     };
   };
 </script>

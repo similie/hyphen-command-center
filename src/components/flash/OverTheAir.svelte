@@ -11,8 +11,8 @@
     type SocketMessage,
   } from "$lib";
   import { whyNot } from "$lib/editing.svelte";
-  import { answersOf, longer, reported } from "$lib/flashing";
-  import type { Setting } from "$lib/profiles";
+  import type { FlashSettings } from "$lib/flash-settings.svelte";
+  import { longer, reported } from "$lib/flashing";
   import { profileExpireTime } from "$lib/stores/deviceProfiles";
   import { onDestroy } from "svelte";
   import Log from "./Log.svelte";
@@ -22,12 +22,12 @@
   let {
     device,
     profile,
-    rows = $bindable(),
+    settings,
     busy = $bindable(false),
   }: {
     device: IDevice;
     profile: IDeviceProfile;
-    rows: Setting[];
+    settings: FlashSettings;
     busy?: boolean;
   } = $props();
 
@@ -103,7 +103,7 @@
     log = "";
     const api = new DeviceModel();
     try {
-      const build = await api.build(device, answersOf($state.snapshot(rows)), say);
+      const build = await api.build(device, await settings.answers(), say);
       if (!build) return fail(t("The firmware was not built. The log says why."));
       line(t("Build {build} is ready.", { values: { build: build.slice(0, 8) } }));
       // First listen, then ask: a quick device answers at once.
@@ -136,9 +136,9 @@
       step = "sure";
     }}
   >
-    <Settings bind:rows />
+    <Settings {settings} />
     <div>
-      <Button kind="main" type="submit" disabled={!online}>{$_t("Flash device")}</Button>
+      <Button kind="main" type="submit" disabled={!online || settings.step !== "ready"}>{$_t("Flash device")}</Button>
     </div>
   </form>
 {:else if step === "sure"}

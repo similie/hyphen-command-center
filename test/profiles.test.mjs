@@ -26,6 +26,15 @@ test("a changed default keeps the kind of its setting", () => {
   assert.deepEqual(defConfigSchema, { apn: "8883", mqtt_port: 1883, roaming: true, extra: { a: 1 }, topic: "Hy" });
 });
 
+test("a setting that becomes a password keeps its default as it was typed", () => {
+  const rows = settingsOf({ pass: "string", pin: "number" }, { pass: "12345678", pin: 1234 });
+  for (const row of rows) row.kind = "password";
+  assert.deepEqual(withSettings(rows), {
+    configSchema: { pass: "password", pin: "password" },
+    defConfigSchema: { pass: "12345678", pin: "1234" },
+  });
+});
+
 test("an empty default that was saved stays, a cleared one goes", () => {
   const rows = settingsOf({ pass: "string", apn: "string", port: "number" }, { pass: "", apn: "x", port: null });
   rows[1].text = "";

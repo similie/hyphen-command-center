@@ -1,7 +1,14 @@
 // What a profile keeps about flashing, as rows of a form and back.
 
 /** Kinds the flash form can ask for. Empty has a default, but isn't asked for. */
-export const SETTING_KINDS = ["string", "number", "boolean", "array", "object"];
+export const SETTING_KINDS = [
+  "string",
+  "password",
+  "number",
+  "boolean",
+  "array",
+  "object",
+];
 
 type Raw = { raw: unknown; text: string; kind?: string };
 export type Pair = { key: string; text: string; was?: Raw };
@@ -16,7 +23,7 @@ const inText = (value: unknown) =>
 
 /** What was typed, as the kind of value it was meant to be. */
 export const valueOf = (text: string, kind: string) => {
-  if (kind === "string") return text;
+  if (kind === "string" || kind === "password") return text;
   if (kind === "number")
     return Number.isFinite(Number(text)) ? Number(text) : text;
   if (kind === "boolean") return text === "true";

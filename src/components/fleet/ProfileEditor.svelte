@@ -32,6 +32,7 @@
     repositories,
     devices,
     functions,
+    own,
     again,
   }: {
     profile?: IDeviceProfile;
@@ -40,6 +41,8 @@
     devices: number;
     /** What was described for this profile only. */
     functions: ICommandDescription[];
+    /** How many devices have a value of their own, by setting. */
+    own: Record<string, number>;
     again: () => Promise<void>;
   } = $props();
 
@@ -67,6 +70,7 @@
   );
   const KINDS: Record<string, string> = {
     string: "Text",
+    password: "Password",
     number: "Number",
     boolean: "Yes or no",
     array: "List",
@@ -267,6 +271,14 @@
                 }
               />
             {/if}
+            {#if own[setting.key]}
+              <p class="col-span-3 text-[13px]/5 text-muted">
+                {$_t(
+                  "{count, plural, one {# device has a value of its own.} other {# devices have a value of their own.}}",
+                  { values: { count: own[setting.key] } },
+                )}
+              </p>
+            {/if}
             {#if twice.includes(i)}
               <p class="col-span-3 text-[13px]/5 text-offline" role="alert">
                 {$_t("{name} is in the list twice.", {
@@ -287,6 +299,9 @@
         <p class="text-[13px]/5 text-muted">
           {$_t(
             "Managers see these defaults when they flash a device. Leave passwords empty if not everyone should know them.",
+          )}
+          {$_t(
+            "A device can have a value of its own, such as the WiFi of its site. With the kind Password, nobody can read that one again.",
           )}
         </p>
       </div>

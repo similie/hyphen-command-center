@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  answersOf,
   asked,
+  changesOf,
   fromBuild,
+  isPassword,
   isTyped,
   longer,
   reported,
@@ -45,29 +46,67 @@ test("a build is asked what the profile says, with its own values filled in", ()
   assert.deepEqual(asked({}), []);
 });
 
-test("what somebody typed goes to the build as the kind the profile says", () => {
+test("only what somebody changed goes to the build, as the kind the profile says", () => {
   const rows = asked(profile);
   const type = (key, text) => (rows.find((row) => row.key === key).text = text);
-  assert.deepEqual(answersOf(rows), {
-    apn: "internet",
-    connection_type: 1,
-    ble: true,
-    servers: ["a", "b"],
-    note: "",
-  });
+  assert.deepEqual(changesOf(rows), {});
   type("apn", "telkomcel");
   type("connection_type", "3");
   type("ble", "false");
   type("note", "12");
-  assert.deepEqual(answersOf(rows), {
+  assert.deepEqual(changesOf(rows), {
     apn: "telkomcel",
     connection_type: 3,
     ble: false,
-    servers: ["a", "b"],
     note: "12",
   });
   type("apn", "");
-  assert.equal(answersOf(rows).apn, "", "a text can be left empty on purpose");
+  assert.equal(changesOf(rows).apn, "", "a text can be left empty on purpose");
+  type("apn", "internet");
+  assert.equal("apn" in changesOf(rows), false, "typing the same again changes nothing");
+});
+
+test("what was kept for a device is filled in instead of the value of the profile", () => {
+  const about = { by: "Ana", at: "2026-12-31T00:00:00Z" };
+  const rows = asked(profile, [
+    { key: "apn", value: "telkomcel", ...about },
+    { key: "ble", value: false, ...about },
+    { key: "note", value: "", ...about },
+    { key: "leftover", value: "x", ...about },
+  ]);
+  assert.deepEqual(
+    rows.map(({ key, text, own }) => [key, text, own?.by]),
+    [
+      ["apn", "telkomcel", "Ana"],
+      ["connection_type", "1", undefined],
+      ["ble", "false", "Ana"],
+      ["servers", '["a","b"]', undefined],
+      ["note", "", "Ana"],
+    ],
+  );
+  assert.deepEqual(changesOf(rows), {});
+  rows[0].text = "internet";
+  assert.deepEqual(changesOf(rows), { apn: "internet" }, "also when it is what the profile says");
+});
+
+test("a saved password is never filled in, and only another one is sent", () => {
+  const wifi = {
+    configSchema: { wifi_pass: "password", sim_pin: "password", port: "number" },
+    defConfigSchema: { wifi_pass: "of the profile", port: 8883 },
+  };
+  const about = { by: "Ana", at: "2026-12-31T00:00:00Z" };
+  const rows = asked(wifi, [
+    { key: "wifi_pass", secret: true, ...about },
+    { key: "port", unreadable: true, ...about },
+  ]);
+  assert.deepEqual(rows.map(({ text }) => text), ["", "", ""], "not with what the profile says either");
+  assert.deepEqual(rows.map(isPassword), [true, true, false]);
+  assert.deepEqual(changesOf(rows), {});
+  rows[0].text = "12345678";
+  assert.deepEqual(changesOf(rows), { wifi_pass: "12345678" }, "digits stay a text");
+  // One that was saved as a password stays one, whatever the profile says later.
+  const [later] = asked({ configSchema: { wifi_pass: "string" } }, [{ key: "wifi_pass", secret: true, ...about }]);
+  assert.equal(isPassword(later), true);
 });
 
 test("settings read as words, with abbreviations as people know them", () => {

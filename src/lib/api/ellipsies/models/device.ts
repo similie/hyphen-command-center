@@ -1,7 +1,7 @@
 import { HttpMethod } from "@similie/http-connector";
 import { type UUID } from "@similie/model-connect-entities";
 import type { Visit } from "$lib/field/visit";
-import { fromBuild } from "$lib/flashing";
+import { fromBuild, type OwnSettings } from "$lib/flashing";
 import { HyphenModel, Refused } from "./base";
 import {
   type DayOfReadings,
@@ -275,6 +275,27 @@ export class DeviceProblemModel extends HyphenModel<any> {
   public close = (id: string) => this.change(id, "close");
   private change(id: string, what: string): Promise<IDeviceProblem> {
     return this.ask(`${id}/${what}`, HttpMethod.POST);
+  }
+}
+
+/** What one device is flashed with, where that differs from its profile. */
+export class DeviceBuildSettings extends HyphenModel<any> {
+  constructor() {
+    super("buildsettings");
+  }
+  public of(device: string): Promise<OwnSettings> {
+    return this.ask(`device/${device}`);
+  }
+  /** Only what changes. `null` goes back to the value of the profile. */
+  public keep(
+    device: string,
+    values: Record<string, unknown>,
+  ): Promise<OwnSettings> {
+    return this.ask(`device/${device}`, HttpMethod.PUT, { values });
+  }
+  /** How many devices of a profile have a value of their own, by setting. */
+  public counts(profile: string): Promise<Record<string, number>> {
+    return this.ask(`profile/${profile}`);
   }
 }
 

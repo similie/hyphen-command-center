@@ -1,8 +1,7 @@
 <script lang="ts">
   import { Drawer, Tabs } from "$components/ui";
   import { _t, type IDevice } from "$lib";
-  import { asked } from "$lib/flashing";
-  import type { Setting } from "$lib/profiles";
+  import { FlashSettings } from "$lib/flash-settings.svelte";
   import { DeviceProfileStore } from "$lib/stores/deviceProfiles";
   import { untrack } from "svelte";
   import OverTheAir from "./OverTheAir.svelte";
@@ -16,14 +15,14 @@
   );
   let way = $state("usb");
   let busy = $state(false);
-  let rows = $state<Setting[]>([]);
+  let settings = $state.raw<FlashSettings>();
   // The settings are asked anew each time, and stay while somebody switches between the two.
   // Before the window shows, or what has the keyboard would be replaced at once.
   $effect.pre(() => {
     if (!open) return;
     const found = profile;
     untrack(() => {
-      rows = found ? asked(found) : [];
+      settings = found && new FlashSettings(String(device.id), found);
       way = found?.cloudFlash && device.lastTouched ? "air" : "usb";
     });
   });
@@ -48,10 +47,10 @@
       />
     {/if}
     <div id="{id}-panel" class="grid gap-5">
-      {#if way === "air" && profile}
-        <OverTheAir {device} {profile} bind:rows bind:busy />
+      {#if way === "air" && profile && settings}
+        <OverTheAir {device} {profile} {settings} bind:busy />
       {:else}
-        <Usb {device} {profile} bind:rows bind:busy />
+        <Usb {device} {profile} {settings} bind:busy />
       {/if}
     </div>
   </div>

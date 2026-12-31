@@ -18,29 +18,59 @@ export const flashOptions = (): FlashOptions => ({
   baudRate: 460800,
 });
 
-/** What a profile asks when somebody flashes a device, filled in as the profile says. */
-export const asked = ({
-  configSchema,
-  defConfigSchema,
-}: Pick<IDeviceProfile, "configSchema" | "defConfigSchema">): Setting[] => {
+/** What one device is flashed with instead of the value of its profile. */
+export type OwnSetting = {
+  key: string;
+  /** Who set it, and when. */
+  by: string;
+  at: string;
+  /** Not there when it is a password: nobody reads that again. */
+  value?: unknown;
+  secret?: true;
+  /** The key of the server changed since, so it has to be typed again. */
+  unreadable?: true;
+};
+export type OwnSettings = {
+  /** Whether the server can protect what it keeps. */
+  keeps: boolean;
+  settings: OwnSetting[];
+};
+export type AskedSetting = Setting & { own?: OwnSetting };
+
+/** What is asked when somebody flashes a device: filled in as its profile says, or as it was kept for this one. */
+export const asked = (
+  {
+    configSchema,
+    defConfigSchema,
+  }: Pick<IDeviceProfile, "configSchema" | "defConfigSchema">,
+  own: OwnSetting[] = [],
+): AskedSetting[] => {
   const kinds = configSchema ?? {};
-  const values = Object.entries(defConfigSchema ?? {}).filter(
+  const kept = new Map(own.map((one) => [one.key, one]));
+  const values = { ...defConfigSchema };
+  // One that can't be shown leaves the field empty, not with what the profile says.
+  for (const { key, value } of own) values[key] = value;
+  const known = Object.entries(values).filter(
     ([key, value]) => key in kinds && value !== undefined && value !== null,
   );
-  return settingsOf(kinds, Object.fromEntries(values));
+  return settingsOf(kinds, Object.fromEntries(known)).map((row) => {
+    const mine = kept.get(row.key);
+    return mine ? { ...row, own: mine } : row;
+  });
 };
 
 /** Only text, numbers and yes or no can be changed here. The rest belongs to the profile. */
 export const isTyped = ({ kind }: Setting) =>
   kind !== "array" && kind !== "object";
+export const isPassword = ({ kind, own }: AskedSetting) =>
+  kind === "password" || !!own?.secret;
 
-/** The answers for the build, each as the kind of value the profile says. */
-export const answersOf = (rows: Setting[]): Record<string, unknown> =>
+/** What somebody changed, each as the kind of value the profile says. The server knows the rest. */
+export const changesOf = (rows: AskedSetting[]): Record<string, unknown> =>
   Object.fromEntries(
-    rows.map(({ key, kind, text, was }) => [
-      key,
-      was && was.text === text ? was.raw : text === "" ? "" : valueOf(text, kind),
-    ]),
+    rows
+      .filter(({ text, was }) => text !== (was?.text ?? ""))
+      .map(({ key, kind, text }) => [key, text === "" ? "" : valueOf(text, kind)]),
   );
 
 const BUILD = /__BUILD_ID__:([\w-]+)/;
