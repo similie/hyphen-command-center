@@ -17,7 +17,8 @@ talks to the devices.
 - **Devices:** what a device sends, its sensors, its settings, and commands with their outcome
 - **Problems:** what is silent, low on battery or losing its signal, with one email for what starts together
 - **Sites, sensors and highlights:** you decide what the values of your devices mean. A highlight such as "Temperature" can come from `t` in one device profile and from `temp` in another
-- **Firmware:** build it, then send it over the air or write it over USB from the browser
+- **Firmware:** build it, then send it over the air or write it over USB from the browser.
+  The settings of one device, such as the WiFi of its site, are kept for the next time
 - **Forwarders:** pass measurements on to your own systems
 - **Flows:** draw what happens with a message, and send it to one system or to several. See [Draw a flow](#draw-a-flow)
 - **People:** invite them, and choose what each may do
