@@ -254,7 +254,7 @@ NGINX has a fixed version in the Compose file. Look at its
 [security advisories](https://nginx.org/en/security_advisories.html) now and then, and raise it.
 
 Our own images are called `latest` in the Compose file, so a restart can bring a new version. To choose
-the moment yourself, write a version there, such as `similie/hyphen-command-center:2.1.0`.
+the moment yourself, write a version there, such as `similie/hyphen-command-center:2.2.0`.
 
 ## Work on it
 

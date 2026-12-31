@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## 2.2.0 (2026-12-31)
+
+Goes together with version 2.2.0 of the API. Update the API first, its database needs one update. The database of
+Command Center needs none after 2.1.0.
+
+### Features
+
+* What you change when you flash a device is kept for that device, and filled in the next time: its WiFi, its SIM or any other setting. "Use the profile's" goes back, and a switch turns the keeping off for one build
+* A setting of a profile can be a password. One that is saved for a device can be replaced, but nobody can read it again
+* A profile says how many devices have a value of their own
+
 ## 2.1.0 (2026-12-31)
 
 Goes together with version 2.0.2 of the API, which stays as it is. After 2.0.2 the database of Command Center
