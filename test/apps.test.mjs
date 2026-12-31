@@ -74,6 +74,21 @@ test("a call goes on to the API as the app, for a minute and without a person", 
   assert.equal(api.calls[1].url, "/api/v2/apps/v1");
 });
 
+test("a program that listens can wait for an answer, and forget a listener", async () => {
+  const { key } = await make();
+  const body = { by: "run-12345", kinds: ["reading"], wait: 25 };
+  answer = (req, res) => setTimeout(() => res.setHeader("content-type", "application/json").end('{"events":[],"place":"7","gap":null}'), 6500);
+  const [waited, other] = await Promise.all([ask(key, "/listeners/parabl", { method: "POST", body }), ask(key, "/listeners/parabl", { method: "POST", body })]);
+  assert.deepEqual([waited.status, waited.json, other.status], [200, { events: [], place: "7", gap: null }, 200]);
+  assert.deepEqual([api.calls[0].method, api.calls[0].url, JSON.parse(api.calls[0].body)], ["POST", `/api/v2/apps/v1/listeners/parabl`, body]);
+
+  answer = said;
+  assert.equal((await ask(key, "/listeners/parabl", { method: "DELETE" })).status, 200);
+  assert.equal(api.calls.at(-1).method, "DELETE");
+  for (const method of ["PUT", "PATCH"]) assert.equal((await ask(key, "/listeners/parabl", { method, body: {} })).status, 405);
+  assert.equal((await ask(undefined, "/listeners/parabl", { method: "DELETE" })).status, 401);
+});
+
 test("without a key that works, nothing gets to the API", async () => {
   const [ended, expired, paused, old, fine] = [await make(), await make(), await make(), await make(), await make()];
   await del(`${PATH}/${ended.app.uid}`, {}, { as: admin });

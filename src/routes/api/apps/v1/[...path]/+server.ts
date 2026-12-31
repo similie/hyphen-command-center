@@ -44,4 +44,6 @@ const handler: RequestHandler = async ({ request, locals, url }) => {
 };
 
 export const GET = handler;
+/** A program that listens waits here for a while. It changes nothing but how far it is. */
 export const POST = handler;
+export const DELETE = handler;

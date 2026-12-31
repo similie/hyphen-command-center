@@ -23,7 +23,7 @@ talks to the devices.
 - **Flows:** draw what happens with a message, and send it to one system or to several. See [Draw a flow](#draw-a-flow)
 - **People:** invite them, and choose what each may do
 - **Agents:** let an assistant such as Claude look at the fleet, answer questions about it and, where you allow it, run functions on devices. See [Connect an agent](#connect-an-agent)
-- **Apps:** let a program of your own read the fleet, in TypeScript or over plain HTTP. See [Give a program a key](#give-a-program-a-key)
+- **Apps:** let a program of your own read the fleet and hear what happens, in TypeScript or over plain HTTP. See [Give a program a key](#give-a-program-a-key)
 - **Hyphen Field:** a phone app for work next to a device, also without a signal. It stays signed in for a month and opens with your face or finger. See [`phone/`](phone/README.md)
 
 ![One device: its water level over the last 24 hours, where it is, and its battery and signal](.github/pictures/device.jpg)
@@ -162,7 +162,11 @@ A program of your own, such as one that keeps every reading in its own database,
    as `Authorization: Bearer <key>` to `https://hyphen.example.org/api/apps/v1/`.
 
 It reads sites, devices, their values with the names and units that you gave them, everything they sent, and
-problems. It changes nothing, and it never sees people, settings or passwords.
+problems. It can also listen: a moment after a device measured something, went silent or came back, or a problem
+started or ended, the program hears of it. When the program was away for a while, it first gets what it missed, up
+to 30 days back. It changes nothing in the fleet, and it never sees people, settings or passwords.
+
+A program that listens keeps a request open for up to 25 seconds. A proxy in front has to allow that, as most do.
 
 Unlike an agent, an app belongs to the install and not to a person. Its key goes on working when the admin who
 made it leaves, until somebody ends it. On the same page an admin can also pause an app, or all of them at once.
