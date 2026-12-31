@@ -153,9 +153,25 @@
     <Button kind="main" busy={usb.connecting} onclick={connect}>{$_t("Connect to device")}</Button>
   </div>
 {:else}
+  {#if usb.away}
+    <Message kind="warning" title={$_t("The board is not on the cable any more")}>
+      {$_t("Plug it in again, and this goes on by itself. If it doesn't, choose the board again.")}
+    </Message>
+  {/if}
   <div class="flex flex-wrap items-center justify-between gap-3">
-    <p>{$_t("A board is connected for {name}.", { values: { name: device.name } })}</p>
-    <Button disabled={usb.flashing} onclick={usb.disconnect}>{$_t("Disconnect")}</Button>
+    {#if usb.away}
+      <Button busy={usb.connecting} onclick={connect}>{$_t("Choose the board again")}</Button>
+    {:else}
+      <p>{$_t("A board is connected for {name}.", { values: { name: device.name } })}</p>
+    {/if}
+    <div class="flex flex-wrap gap-3">
+      {#if !usb.away}
+        <Button disabled={usb.flashing} busy={usb.restarting} onclick={usb.restart}
+          >{$_t("Restart the board")}</Button
+        >
+      {/if}
+      <Button disabled={usb.flashing} onclick={usb.disconnect}>{$_t("Disconnect")}</Button>
+    </div>
   </div>
   <Tabs
     label={$_t("What to put on the board")}
@@ -169,7 +185,7 @@
   <div id="{id}-way" role="tabpanel" aria-label={$_t("What to put on the board")} class="grid gap-5">
     {#if way === "files"}
       {@render advanced()}
-      <Files disabled={usb.flashing} onflash={(files) => flash(async () => files)} />
+      <Files disabled={usb.flashing || usb.away} onflash={(files) => flash(async () => files)} />
     {:else if !profile || !settings}
       <Message kind="warning" title={$_t("This device has no profile yet")}>
         {$_t("The profile says which firmware belongs on the board. Choose one under Edit device.")}
@@ -185,7 +201,7 @@
         <Settings {settings} disabled={usb.flashing} />
         {@render advanced()}
         <div>
-          <Button kind="main" type="submit" busy={usb.flashing} disabled={settings.step !== "ready"}
+          <Button kind="main" type="submit" busy={usb.flashing} disabled={usb.away || settings.step !== "ready"}
             >{$_t("Flash with {name}", { values: { name: profile.name } })}</Button
           >
         </div>
@@ -199,7 +215,7 @@
     />
   {:else if done}
     <Message title={$_t("The new firmware is on the board")}>
-      {$_t("It restarts now. If nothing happens, press its reset button.")}
+      {$_t("It restarts now, and the log shows what it says.")}
     </Message>
   {:else if done === false}
     <Message kind="problem" title={$_t("The board was not flashed")}>

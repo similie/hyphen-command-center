@@ -1,22 +1,24 @@
 import { longer, type FlashFile, type FlashOptions } from "$lib/flashing";
 import { t } from "$lib/i18n";
+import { isThere, listen, openSoon, restart, sleep, whenBack, type Port, type Ports } from "$lib/serial";
 
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-const why = (error: unknown) =>
-  error instanceof Error ? error.message : String(error);
+const ports = () => (navigator as unknown as { serial: Ports }).serial;
 
 /** A board on a cable, through the browser's own serial port. */
 export class Usb {
   public connecting = $state(false);
   public connected = $state(false);
+  /** The cable was pulled. It goes on by itself when the board is back. */
+  public away = $state(false);
   public flashing = $state(false);
+  public restarting = $state(false);
   public percent = $state<number>();
   public log = $state("");
   public baudRate = $state(115200);
 
-  private port: any = null;
-  private reader: ReadableStreamDefaultReader<Uint8Array> | null = null;
-  private reading = false;
+  private port: Port | null = null;
+  private listening?: ReturnType<typeof listen>;
+  private stopWaiting?: () => void;
   private waiting = "";
   private timer?: ReturnType<typeof setInterval>;
 
@@ -42,11 +44,10 @@ export class Usb {
     this.connecting = true;
     try {
       const port = await (navigator as any).serial.requestPort({ filters: [] });
+      // The board can come back by itself while the browser's list of ports is open.
+      if (port === this.port && !this.away) return true;
       await port.open({ baudRate: this.baudRate });
-      this.port = port;
-      this.connected = true;
-      this.say(t("Connected"));
-      void this.read();
+      this.use(port);
       return true;
     } catch (error) {
       console.warn("No serial connection:", error);
@@ -58,52 +59,87 @@ export class Usb {
     }
   };
 
-  private read = async () => {
-    const reader = this.port?.readable?.getReader();
-    if (!reader) return;
-    this.reader = reader;
-    this.reading = true;
+  private use = (port: Port) => {
+    this.stopWaiting?.();
+    this.port = port;
+    this.connected = true;
+    this.away = false;
+    this.say(t("Connected"));
+    void this.read(port);
+  };
+
+  private read = async (port: Port) => {
     clearInterval(this.timer);
-    this.timer = setInterval(this.show, 100);
+    const timer = (this.timer = setInterval(this.show, 100));
     const decoder = new TextDecoder();
-    try {
-      while (this.reading) {
-        const { value, done } = await reader.read();
-        if (done) break;
-        this.waiting += decoder.decode(value, { stream: true });
-      }
-    } catch (error) {
-      if (this.reading) {
-        this.say(t("The board stopped answering: {why}", { values: { why: why(error) } }));
-      }
-    } finally {
-      clearInterval(this.timer);
-      this.show();
-      reader.releaseLock();
-      if (this.reader === reader) this.reader = null;
-    }
+    const listening = (this.listening = listen(port, (bytes) => {
+      this.waiting += decoder.decode(bytes, { stream: true });
+    }));
+    const gone = await listening.ended;
+    clearInterval(timer);
+    this.show();
+    if (gone && this.port === port) await this.lost(port);
   };
 
   private pause = async () => {
-    this.reading = false;
-    await this.reader?.cancel().catch(() => {});
+    await this.listening?.stop();
     // The stream needs a moment to let go of the port.
     await sleep(50);
   };
 
+  private lost = async (port: Port) => {
+    await port.close().catch(() => {});
+    if (this.port !== port) return;
+    this.away = true;
+    this.say(t("The board is not on the cable any more. Plug it in again, and this goes on by itself."));
+    let opening = false;
+    this.stopWaiting?.();
+    this.stopWaiting = whenBack(port, ports(), async (back) => {
+      if (opening) return;
+      opening = true;
+      try {
+        await openSoon(back, this.baudRate);
+        // Somebody may have disconnected or chosen a port meanwhile.
+        if (this.away && this.port === port) this.use(back);
+        else if (this.port !== back) await back.close();
+      } catch (error) {
+        console.warn("The board is back, but its port did not open:", error);
+      } finally {
+        opening = false;
+      }
+    });
+  };
+
   private reopen = async () => {
-    if (!this.port) return;
+    const port = this.port;
+    if (!port) return;
     // After a failure it can still be open.
-    await this.port.close().catch(() => {});
+    await port.close().catch(() => {});
     await sleep(500);
     try {
-      await this.port.open({ baudRate: this.baudRate });
-      void this.read();
+      await openSoon(port, this.baudRate, 3);
+      void this.read(port);
     } catch (error) {
+      if (!(await isThere(port, ports()))) return this.lost(port);
       console.warn("The serial port did not open again:", error);
       this.say(t("Connect the board again to read what it says."));
       this.connected = false;
       this.port = null;
+    }
+  };
+
+  /** Also ends the program that writes firmware, in which the chip stays otherwise. */
+  public restart = async () => {
+    if (!this.port || this.away || this.flashing || this.restarting) return;
+    this.restarting = true;
+    this.say(t("The board restarts"));
+    try {
+      await restart(this.port);
+    } catch (error) {
+      console.warn("The board did not restart:", error);
+      this.say(t("It did not restart. Press its reset button, or pull the cable and plug it in again."));
+    } finally {
+      this.restarting = false;
     }
   };
 
@@ -113,19 +149,22 @@ export class Usb {
     options: FlashOptions,
     reason: (error: unknown) => string,
   ) => {
-    if (!this.port || this.flashing) return false;
+    if (!this.port || this.away || this.flashing) return false;
+    const port = this.port;
+    let reached = false;
     this.flashing = true;
     this.percent = undefined;
     try {
       await this.pause();
-      await this.port.close();
+      await port.close();
       const parts = await files();
       const sizes = parts.map(({ data }) => data.length);
       const all = sizes.reduce((sum, size) => sum + size, 0);
       this.say(t("Connecting to the chip"));
       const { flashESP32 } = await import("$lib/utils/flash-tools");
+      reached = true;
       await flashESP32(
-        this.port,
+        port,
         parts,
         $state.snapshot(options),
         (chip) => this.say(chip),
@@ -135,15 +174,17 @@ export class Usb {
           this.percent = Math.round(((before + share * sizes[file]) / all) * 100);
         },
       );
-      this.say(t("The new firmware is on the board. It restarts now."));
+      this.say(t("The new firmware is on the board"));
       return true;
     } catch (error) {
       console.error("Error flashing over USB:", error);
       this.say(reason(error));
       return false;
     } finally {
-      this.flashing = false;
       await this.reopen();
+      this.flashing = false;
+      // After a failure too: the chip is still in the program that writes. A build that failed never reached it.
+      if (reached) await this.restart();
     }
   };
 
@@ -151,12 +192,14 @@ export class Usb {
     const port = this.port;
     if (!port || this.flashing) return;
     this.port = null;
+    this.stopWaiting?.();
     await this.pause();
     try {
-      await port.close();
+      if (!this.away) await port.close();
     } catch (error) {
       console.warn("The serial port did not close:", error);
     }
     this.connected = false;
+    this.away = false;
   };
 }

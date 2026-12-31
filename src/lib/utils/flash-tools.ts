@@ -1,7 +1,10 @@
 import { ESPLoader, Transport, type LoaderOptions } from "esptool-js";
 import type { FlashFile, FlashOptions } from "$lib/flashing";
 
-/** Writes files to an ESP32 on a serial port that is closed, and restarts it. */
+/**
+ * Writes files to an ESP32 on a serial port that is closed. The chip stays in the program that writes them: the
+ * restart of this library lets go of the reset line without pulling it first. `restart` in `$lib/serial` does both.
+ */
 export const flashESP32 = async (
   port: any,
   files: FlashFile[],
@@ -24,9 +27,6 @@ export const flashESP32 = async (
       compress: true,
       reportProgress: onprogress,
     } as Parameters<ESPLoader["writeFlash"]>[0]);
-    await loader
-      .after("hard_reset")
-      .catch((error) => console.warn("The board did not restart:", error));
   } finally {
     // Otherwise the port stays taken until the page is closed.
     await transport
