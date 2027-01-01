@@ -2,9 +2,10 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
-## 2.4.0 (unreleased)
+## 2.4.0 (2027-01-01)
 
-Goes together with version 2.4.0 of the API. Update the API first.
+Goes together with version 2.4.0 of the API. Update the API first. Its database needs one update for new tables, see
+"Update an existing install" in the README. The database of Command Center stays as it is.
 
 ### Features
 
