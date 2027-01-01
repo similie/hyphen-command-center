@@ -74,7 +74,18 @@
       cursor: {
         y: false,
         drag: { x: false, y: false, setScale: false },
-        points: { size: 10, width: 2, stroke: surface, fill: on, show: !bars },
+        // The line stands on a point, and not between two.
+        move: (u, left, top) => {
+          if (left < 0 || !u.data[0].length) return [left, top];
+          return [u.valToPos(u.data[0][u.posToIdx(left)], "x"), top];
+        },
+        // Only on the line itself, and not on the lowest and the highest.
+        points: {
+          size: (_, i) => (i === 3 && !bars ? 10 : 0),
+          width: (_, i) => (i === 3 && !bars ? 2 : 0),
+          stroke: surface,
+          fill: on,
+        },
       },
       scales: {
         x: { range: () => [history.from, history.to] },
@@ -83,7 +94,8 @@
       axes: [
         {
           ...axis,
-          size: 30,
+          size: 34,
+          gap: 10,
           grid: { show: false },
           splits: () => ticks.map(({ at }) => at),
           values: () => ticks.map(({ label }) => label),
