@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Drawer, Tabs } from "$components/ui";
   import { _t, type IDevice } from "$lib";
+  import { FinishedFirmware } from "$lib/finished.svelte";
   import { FlashSettings } from "$lib/flash-settings.svelte";
   import { DeviceProfileStore } from "$lib/stores/deviceProfiles";
   import { untrack } from "svelte";
@@ -16,6 +17,7 @@
   let way = $state("usb");
   let busy = $state(false);
   let settings = $state.raw<FlashSettings>();
+  let finished = $state.raw<FinishedFirmware>();
   // The settings are asked anew each time, and stay while somebody switches between the two.
   // Before the window shows, or what has the keyboard would be replaced at once.
   $effect.pre(() => {
@@ -23,6 +25,9 @@
     const found = profile;
     untrack(() => {
       settings = found && new FlashSettings(String(device.id), found);
+      finished = found?.firmware
+        ? new FinishedFirmware(device.identity, found.firmware)
+        : undefined;
       way = found?.cloudFlash && device.lastTouched ? "air" : "usb";
     });
   });
@@ -48,9 +53,9 @@
     {/if}
     <div id="{id}-panel" class="grid gap-5">
       {#if way === "air" && profile && settings}
-        <OverTheAir {device} {profile} {settings} bind:busy />
+        <OverTheAir {device} {profile} {settings} {finished} bind:busy />
       {:else}
-        <Usb {device} {profile} {settings} bind:busy />
+        <Usb {device} {profile} {settings} {finished} bind:busy />
       {/if}
     </div>
   </div>

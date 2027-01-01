@@ -1,25 +1,30 @@
 <script lang="ts">
   import { Button, Field, Message, Switch, Tabs } from "$components/ui";
-  import { _t, DeviceModel, t, type IDevice, type IDeviceProfile } from "$lib";
+  import { _t, DeviceModel, FirmwareModel, t, type IDevice, type IDeviceProfile } from "$lib";
   import { whyNot } from "$lib/editing.svelte";
+  import type { FinishedFirmware } from "$lib/finished.svelte";
   import type { FlashSettings } from "$lib/flash-settings.svelte";
   import { flashOptions, type FlashFile } from "$lib/flashing";
   import { Usb } from "$lib/usb.svelte";
-  import { onDestroy } from "svelte";
+  import { onDestroy, untrack } from "svelte";
   import Files from "./Files.svelte";
+  import Finished from "./Finished.svelte";
   import Log from "./Log.svelte";
   import Progress from "./Progress.svelte";
   import Settings from "./Settings.svelte";
-  /** Firmware through a cable: built for this device, or files somebody has. */
+  /** Firmware through a cable: finished, built for this device, or files somebody has. */
   let {
     device,
     profile,
     settings,
+    finished,
     busy = $bindable(false),
   }: {
     device: IDevice;
     profile?: IDeviceProfile;
     settings?: FlashSettings;
+    /** Only when the profile says so. */
+    finished?: FinishedFirmware;
     busy?: boolean;
   } = $props();
 
@@ -29,8 +34,9 @@
   const possible = Usb.possible;
   let refused = $state(false);
   let done = $state<boolean>();
-  let way = $state("build");
-  let building = $state(false);
+  let way = $state(untrack(() => (finished ? "finished" : "build")));
+  /** What happens before anything is written. */
+  let before = $state<"building" | "fetching">();
   $effect(() => {
     busy = usb.flashing;
   });
@@ -54,7 +60,7 @@
   };
   const build = async () => {
     const api = new DeviceModel();
-    building = true;
+    before = "building";
     try {
       const answers = (await settings?.answers()) ?? {};
       const made = await api.build(device, answers, usb.say);
@@ -63,7 +69,22 @@
       if (!files.length) throw new Error(t("The build has nothing this profile puts on a board."));
       return files;
     } finally {
-      building = false;
+      before = undefined;
+    }
+  };
+  /** The same firmware as every other board gets, and beside it what belongs to this one. */
+  const fetchFinished = async (): Promise<FlashFile[]> => {
+    before = "fetching";
+    try {
+      const answers = (await settings?.answers()) ?? {};
+      const { files } = await new FirmwareModel().forBoard(
+        finished!.chosen,
+        String(device.id),
+        answers,
+      );
+      return files.map(({ address, data }) => ({ address, data: atob(data) }));
+    } finally {
+      before = undefined;
     }
   };
   const flash = async (files: () => Promise<FlashFile[]>) => {
@@ -176,6 +197,7 @@
   <Tabs
     label={$_t("What to put on the board")}
     tabs={[
+      ...(finished ? [{ value: "finished", label: $_t("Finished firmware") }] : []),
       { value: "build", label: $_t("Build firmware") },
       { value: "files", label: $_t("Files I have") },
     ]}
@@ -195,14 +217,21 @@
         class="grid gap-5"
         onsubmit={(event) => {
           event.preventDefault();
-          flash(build);
+          flash(way === "finished" ? fetchFinished : build);
         }}
       >
+        {#if way === "finished" && finished}
+          <Finished {finished} disabled={usb.flashing} />
+        {/if}
         <Settings {settings} disabled={usb.flashing} />
         {@render advanced()}
         <div>
-          <Button kind="main" type="submit" busy={usb.flashing} disabled={usb.away || settings.step !== "ready"}
-            >{$_t("Flash with {name}", { values: { name: profile.name } })}</Button
+          <Button kind="main" type="submit" busy={usb.flashing} disabled={usb.away ||
+              settings.step !== "ready" ||
+              (way === "finished" && !finished?.version)}
+            >{way === "finished"
+              ? $_t("Flash the finished firmware")
+              : $_t("Flash with {name}", { values: { name: profile.name } })}</Button
           >
         </div>
       </form>
@@ -210,8 +239,12 @@
   </div>
   {#if usb.flashing}
     <Progress
-      label={building ? $_t("Building firmware") : $_t("Writing to the board")}
-      percent={building ? undefined : usb.percent}
+      label={before === "building"
+        ? $_t("Building firmware")
+        : before === "fetching"
+          ? $_t("Getting the firmware")
+          : $_t("Writing to the board")}
+      percent={before ? undefined : usb.percent}
     />
   {:else if done}
     <Message title={$_t("The new firmware is on the board")}>

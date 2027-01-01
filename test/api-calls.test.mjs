@@ -1,6 +1,6 @@
 // The browser reaches the API through Command Center, which adds the session.
 import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { createServer, request as rawRequest } from "node:http";
 import { after, before, beforeEach, test } from "node:test";
 import jwt from "jsonwebtoken";
@@ -82,6 +82,21 @@ test("a call reaches the API unchanged, with the session and nothing else", asyn
     if (body) assert.equal(call.headers["content-type"], "application/json");
     for (const name of ["cookie", "authorization", "x-forwarded-host", "origin"]) assert.equal(call.headers[name], undefined, name);
   }
+});
+
+test("a firmware file reaches the API byte for byte", async () => {
+  const as = await createUser({ role: ROLE.USER_MANAGER });
+  const file = randomBytes(3_200_000);
+  const sent = await fetch(`${stack.app}/api/v2/firmware/file`, {
+    method: "POST",
+    headers: { cookie: `e_ses_val=${tokenFor(as)}`, "content-type": "application/octet-stream" },
+    body: file,
+  });
+  assert.equal(sent.status, 200);
+  const [call] = api.calls;
+  assert.equal(call.url, "/api/v2/firmware/file");
+  assert.equal(call.headers["content-type"], "application/octet-stream");
+  assert.ok(call.bytes.equals(file));
 });
 
 test("only someone who is signed in gets through", async () => {
@@ -241,6 +256,10 @@ test("the address a device downloads from is the one in the settings, whatever t
     assert.equal((await post("/api/v2/devices/ota", body, { as })).status, 200);
     assert.deepEqual(JSON.parse(api.calls[0].body), { ...order, host: "https://devices.example.test/api/v2/" });
   }
+  const finished = { deviceId: "station-1", firmware: randomUUID() };
+  api.calls.length = 0;
+  await post("/api/v2/devices/ota", finished, { as });
+  assert.deepEqual(JSON.parse(api.calls[0].body), { ...finished, host: "https://devices.example.test/api/v2/" });
   for (const path of ["devices/ota/", "devices//ota", "Devices/OTA", "devices/%6Fta", "devices/x/../ota", "devices/ota?x=1"]) {
     api.calls.length = 0;
     await post(`/api/v2/${path}`, { ...order, host: "https://evil.test/" }, { as });

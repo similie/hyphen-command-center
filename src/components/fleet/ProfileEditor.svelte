@@ -1,7 +1,7 @@
 <script lang="ts">
   import Picture from "$components/you/Picture.svelte";
   import LimitsPanel from "$components/problems/LimitsPanel.svelte";
-  import { Button, Field, Panel, Switch } from "$components/ui";
+  import { Button, Choices, Field, Panel, Switch } from "$components/ui";
   import {
     _t,
     DeviceProfile,
@@ -10,6 +10,7 @@
     type IDeviceProfile,
     type ISourceRepository,
   } from "$lib";
+  import { boardsOf, type Firmware } from "$lib/firmware";
   import {
     addressIn,
     inHex,
@@ -33,6 +34,7 @@
     devices,
     functions,
     own,
+    finished,
     again,
   }: {
     profile?: IDeviceProfile;
@@ -43,12 +45,17 @@
     functions: ICommandDescription[];
     /** How many devices have a value of their own, by setting. */
     own: Record<string, number>;
+    /** The versions of the finished firmware that this Hyphen has. */
+    finished: Firmware[];
     again: () => Promise<void>;
   } = $props();
 
   let name = $state(profile?.name ?? "");
   let offline = $state(profile?.offline || 15);
   let repository = $state(String(profile?.repository ?? ""));
+  const boards = boardsOf(finished, profile?.firmware);
+  let from = $state<"finished" | "build">(profile?.firmware ? "finished" : "build");
+  let board = $state(profile?.firmware || boards[0] || "");
   let cloudFlash = $state(profile?.cloudFlash ?? false);
   let sensorLimit = $state<number | null>(profile?.sensorLimit ?? null);
   let script = $state(profile?.script ?? "");
@@ -89,6 +96,7 @@
   const values = (): Partial<IDeviceProfile> => ({
     name: name.trim(),
     offline,
+    firmware: (from === "finished" && board) || null,
     cloudFlash,
     sensorLimit: sensorLimit || null,
     script,
@@ -116,7 +124,8 @@
   back={{ href: "/admin/devices", label: $_t("Device profiles") }}
   {values}
   {again}
-  blocked={!!twice.length ||
+  blocked={(from === "finished" && !board) ||
+    !!twice.length ||
     !!wrong.length ||
     (limits.battery.on && limits.battery.until < limits.battery.below)}
   deleting={devices
@@ -185,6 +194,44 @@
         </Field>
       </div>
       <div class="mt-5 grid gap-5">
+        <Choices
+          inRow
+          legend={$_t("Firmware of its devices")}
+          choices={[
+            {
+              value: "finished",
+              label: $_t("Finished firmware"),
+              about: $_t("Built and signed once, the same file for every board of a kind. Each keeps its own settings beside it."),
+            },
+            {
+              value: "build",
+              label: $_t("A build of its own"),
+              about: $_t("Built here for one device at a time, from the repository and the script below."),
+            },
+          ]}
+          bind:value={from}
+        />
+        {#if from === "finished"}
+          <Field
+            label={$_t("Kind of board")}
+            hint={$_t("The script below still says which settings a board gets. It is also used for a build of its own.")}
+            error={boards.length
+              ? ""
+              : $_t("There is no finished firmware on this Hyphen yet. Look for it or load a file on the page Finished firmware.")}
+          >
+            {#snippet children(attributes)}
+              <select
+                {...attributes}
+                class="control"
+                required
+                disabled={!boards.length}
+                bind:value={board}
+              >
+                {#each boards as one (one)}<option value={one}>{one}</option>{/each}
+              </select>
+            {/snippet}
+          </Field>
+        {/if}
         <Switch
           label={$_t("Allow over-the-air flashing")}
           hint={$_t("New firmware can be sent to the device over its connection.")}

@@ -42,6 +42,7 @@ test("a page is only for the roles that see it in the navigation", async () => {
     "/admin/events": ROLE.USER_MANAGER,
     "/admin/devices": ROLE.USER_MANAGER,
     "/admin/devices/firmware": ROLE.USER_MANAGER,
+    "/admin/devices/finished": ROLE.USER_MANAGER,
     "/sites": ROLE.VISITOR,
     "/sites/new-york": ROLE.VISITOR,
     "/sensors": ROLE.VISITOR,

@@ -193,7 +193,18 @@ export interface IHeartbeat extends IEntity {
     modem: string;
     temp: number;
   };
-  sys: { free: number; mem: number; up: string; v: string };
+  sys: {
+    free: number;
+    mem: number;
+    up: string;
+    v: string;
+    /** Its settings are kept beside its firmware. From HyphenOS 0.2.0. */
+    own?: boolean;
+    /** It only takes signed firmware over the air. */
+    signed?: boolean;
+    /** How it went with the last new settings. */
+    set?: string;
+  };
   pow: { bat: number; current: number; solar_v: number; v_cel: number };
 }
 export interface IDeviceRegistration extends IEntity {
@@ -241,6 +252,8 @@ export interface IDeviceProfile extends IEntity {
   sensorLimit?: number | null;
   /** When something counts as a problem, where that isn't the normal limit. */
   problems?: ProblemLimits;
+  /** The kind of board when its devices get the finished firmware. Empty is an own build. */
+  firmware?: string | null;
 }
 
 export type ProblemKind =

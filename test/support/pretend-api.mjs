@@ -8,7 +8,8 @@ export const pretendApi = async (answer = (req, res) => res.setHeader("content-t
   const server = createServer(async (req, res) => {
     const parts = [];
     for await (const part of req) parts.push(part);
-    const call = { method: req.method, url: req.url, headers: req.headers, body: Buffer.concat(parts).toString(), res };
+    const bytes = Buffer.concat(parts);
+    const call = { method: req.method, url: req.url, headers: req.headers, body: bytes.toString(), bytes, res };
     calls.push(call);
     await answer(req, res, call);
   });

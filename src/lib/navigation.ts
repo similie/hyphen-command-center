@@ -38,6 +38,7 @@ export const NAVIGATION: NavLink[] = [
     tabs: [
       { href: "/admin/devices", label: "Profiles" },
       { href: "/admin/devices/commands", label: "Functions" },
+      { href: "/admin/devices/finished", label: "Finished firmware" },
       { href: "/admin/devices/firmware", label: "Firmware repositories" },
     ],
   },

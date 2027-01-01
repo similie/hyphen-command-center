@@ -8,15 +8,17 @@
     DeviceBuildSettings,
     DeviceModel,
     DeviceProfile,
+    FirmwareModel,
     SourceRepository,
   } from "$lib";
   const load = async (id: string) => {
-    const [profiles, repositories, devices, functions, own] = await Promise.all([
+    const [profiles, repositories, devices, functions, own, finished] = await Promise.all([
       new DeviceProfile().find().fetch(),
       new SourceRepository().find().sort({ name: "ASC" }).fetch(),
       id === "new" ? [] : new DeviceModel().latest({ profile: id }),
       new CommandDescriptionModel().all(),
       id === "new" ? {} : new DeviceBuildSettings().counts(id),
+      new FirmwareModel().all(),
     ]);
     return {
       record: profiles.find((one) => one.id === id),
@@ -24,6 +26,7 @@
       devices: devices.length,
       functions: functions.filter(({ profile }) => profile === id),
       own,
+      finished: finished.versions,
     };
   };
 </script>

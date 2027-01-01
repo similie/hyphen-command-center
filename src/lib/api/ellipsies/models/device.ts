@@ -1,9 +1,11 @@
 import { HttpMethod } from "@similie/http-connector";
 import { type UUID } from "@similie/model-connect-entities";
 import type { Visit } from "$lib/field/visit";
+import type { BoardFiles, Firmware, Firmwares } from "$lib/firmware";
 import { fromBuild, type OwnSettings } from "$lib/flashing";
 import type { History, Range } from "$lib/history";
 import type { PageSettings } from "$lib/public-page";
+import { sendWatched } from "$lib/stores/connection";
 import { HyphenModel, Refused } from "./base";
 import {
   type DayOfReadings,
@@ -167,15 +169,24 @@ export class DeviceModel extends HyphenModel<IDevice> {
     return results.blob();
   }
 
-  /** Tells a device to fetch a build and install it. */
+  /** Tells a device to fetch a build, or a finished firmware, and install it. */
   public updateOverTheAir(
     identity: string,
-    buildId: string,
+    what: { buildId: string } | { firmware: string },
   ): Promise<IDeviceConfig> {
-    return this.ask("ota", HttpMethod.POST, {
-      deviceId: identity,
-      buildId,
-    });
+    return this.ask("ota", HttpMethod.POST, { deviceId: identity, ...what });
+  }
+
+  /** Which settings of its profile a device can try without new firmware, and what each is for the board. */
+  public settingsToTry(identity: string): Promise<Record<string, string>> {
+    return this.ask(`settings/${encodeURIComponent(identity)}`);
+  }
+  /** It goes back to the ones it has when they don't work. */
+  public trySettings(
+    identity: string,
+    values: Record<string, unknown>,
+  ): Promise<IDeviceConfig> {
+    return this.ask("settings", HttpMethod.POST, { deviceId: identity, values });
   }
 
   /** Builds firmware for a device. Gives back the id of the build, if there is one. */
@@ -313,6 +324,45 @@ export class DeviceBuildSettings extends HyphenModel<any> {
   /** How many devices of a profile have a value of their own, by setting. */
   public counts(profile: string): Promise<Record<string, number>> {
     return this.ask(`profile/${profile}`);
+  }
+}
+
+/** The finished firmware that this Hyphen has. */
+export class FirmwareModel extends HyphenModel<any> {
+  constructor() {
+    super("firmware");
+  }
+  public all(): Promise<Firmwares> {
+    return this.ask("versions");
+  }
+  /** Looks for new versions now, instead of once a day. */
+  public look(): Promise<Firmwares> {
+    return this.ask("look", HttpMethod.POST);
+  }
+  /** The file of a release, as it is. */
+  public async load(file: Blob): Promise<Firmware> {
+    const url = this.formatUrl("file");
+    const sent = await sendWatched(url, () =>
+      fetch(url, {
+        method: "POST",
+        headers: { "content-type": "application/octet-stream" },
+        body: file,
+      }),
+    );
+    const answer = await sent.json().catch(() => undefined);
+    if (sent.ok) return answer;
+    throw new Refused(sent.status, answer?.message);
+  }
+  public async drop(id: string): Promise<void> {
+    await this.ask(`versions/${id}`, HttpMethod.DELETE);
+  }
+  /** With what belongs to this device. `config` counts for this time only. */
+  public forBoard(
+    id: string,
+    device: string,
+    config: Record<string, unknown>,
+  ): Promise<BoardFiles> {
+    return this.ask(`versions/${id}/board/${device}`, HttpMethod.POST, { config });
   }
 }
 
