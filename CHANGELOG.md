@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## 2.3.0 (2027-01-01)
+
+Goes together with version 2.3.0 of the API. Update the API first. Both databases need one update for new tables,
+see "Update an existing install" in the README. Nothing else in them changes.
+
+### Features
+
+* **Apps:** give a program of your own a key under Agents > Apps. It reads the fleet, hears what happens, and can run functions on devices when you allow it. You choose its sites and how long the key works, and can pause or end it at any moment
+* The history of a device shows which app gave an order
+* When an app is paused, ended or may do less, its orders that still wait for a device are canceled
+
 ## 2.2.1 (2026-12-31)
 
 Goes together with version 2.2.0 of the API. The database needs no update after 2.2.0.
