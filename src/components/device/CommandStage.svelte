@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Status } from "$components/ui";
   import { _t, clock, type CommandInput, type IDeviceConfig } from "$lib";
-  import { inWords, stageOf } from "$lib/commands";
+  import { CHANGE_SETTINGS, inWords, stageOf } from "$lib/commands";
   import { ago } from "$lib/time-zones";
   import { locale } from "svelte-i18n";
   /** How far a command got. It only says "confirmed" when the device did. */
@@ -30,7 +30,11 @@
       >{$_t("No answer yet. It is sent again after the next message.")}</Status
     >
   {:else if stage === "confirmed"}
-    <Status wrap kind="online">{$_t("Confirmed by the device")}</Status>
+    <Status wrap kind="online"
+      >{command.actionName === CHANGE_SETTINGS
+        ? $_t("Taken by the device")
+        : $_t("Confirmed by the device")}</Status
+    >
   {:else if stage === "answered"}
     <Status wrap kind="online"
       >{$_t("Answered: {answer}", { values: { answer } })}</Status

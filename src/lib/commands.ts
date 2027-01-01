@@ -81,6 +81,9 @@ export const isNewer = (known: Pick<Known, "state" | "sentCount">, next: Pick<Kn
   next.state !== 0 ||
   (known.state === 0 && next.sentCount >= known.sentCount);
 
+/** The device says later whether the settings work. Its answer only says that it tries them. */
+export const CHANGE_SETTINGS = "changeSettings";
+
 /** How HyphenOS takes sensors. Nothing is sent to a device without them. */
 export const SENSOR_COMMANDS = {
   add: "addDevice",

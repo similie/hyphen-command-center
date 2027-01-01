@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Button, Panel } from "$components/ui";
   import { _t, DeviceConfigActionType } from "$lib";
+  import { CHANGE_SETTINGS } from "$lib/commands";
   import { onBoard } from "$lib/firmware";
   import { openDevice } from "$lib/open-device.svelte";
   import { TrySettings } from "$lib/try-settings.svelte";
@@ -22,7 +23,7 @@
     open.commands.find(
       ({ actionType, actionName }) =>
         actionType === DeviceConfigActionType.FUNCTION &&
-        actionName === "changeSettings",
+        actionName === CHANGE_SETTINGS,
     ),
   );
   const change = () => {

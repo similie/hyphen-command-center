@@ -24,7 +24,7 @@
           command.actionName,
         )?.input}
         <li class="grid gap-0.5 px-3.5 py-2.5">
-          <p class="text-sm break-words">
+          <p class="min-w-0 text-sm break-words">
             <code>{command.actionName}</code>
             <span class="text-muted"
               >{command.meta.secret

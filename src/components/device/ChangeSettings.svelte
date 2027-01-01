@@ -57,7 +57,7 @@
     }}
   >
     <p class="text-muted">
-      {$_t("The device gets these after its next message and tries them. When it can't get online with them, it goes back to what it has now by itself.")}
+      {$_t("The device tries these. When it can't get online with them, it goes back by itself to what it has now. One that is offline gets them when it is back.")}
     </p>
     {#each settings.rows as row (row.key)}
       <div>

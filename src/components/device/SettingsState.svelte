@@ -15,6 +15,7 @@
   const trial = $derived(
     trialOf(String(command.id), stage, open.heartbeat?.sys?.set),
   );
+  const when = (moment: string) => ago(moment, $clock, $locale ?? undefined);
   let busy = $state(false);
   let problem = $state("");
   const cancel = async () => {
@@ -59,15 +60,11 @@
     <CommandStatus {command} />
   {/if}
   <p class="flex flex-wrap items-center gap-x-4 text-muted">
-    {$_t("Sent by Hyphen {ago}", {
-      values: {
-        ago: ago(
-          command.sentAt ?? (command.createdAt as unknown as string),
-          $clock,
-          $locale ?? undefined,
-        ),
-      },
-    })}
+    {command.sentAt
+      ? $_t("Sent {ago}", { values: { ago: when(command.sentAt) } })
+      : $_t("Written {ago}", {
+          values: { ago: when(command.createdAt as unknown as string) },
+        })}
     {#if !trial && (stage === "waiting" || stage === "repeating")}
       <Button kind="text" {busy} onclick={cancel}>{$_t("Cancel")}</Button>
     {/if}
