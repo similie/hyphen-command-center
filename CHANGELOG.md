@@ -10,6 +10,7 @@ Goes together with version 2.4.0 of the API. Update the API first.
 
 * **A longer look back:** the page of a device shows a reading over a day, a week, a month or a year, with arrows to go back. Point at the graph for the exact value, or show it as a table
 * A highlight says what it is over days and months: the average with the lowest and the highest, or the total, such as the rain of a day. Highlights that were bars become a total
+* **A public page per device:** an admin opens it on the page of the device, and gives people the link or a code to print. Nobody has to sign in. You choose the title, a text, the values and their order. No device has one until you make it
 
 ### Changes
 

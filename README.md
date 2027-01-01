@@ -24,6 +24,7 @@ talks to the devices.
 - **People:** invite them, and choose what each may do
 - **Agents:** let an assistant such as Claude look at the fleet, answer questions about it and, where you allow it, run functions on devices. See [Connect an agent](#connect-an-agent)
 - **Apps:** let a program of your own read the fleet, hear what happens and run functions, in TypeScript or over plain HTTP. See [Give a program a key](#give-a-program-a-key)
+- **Public pages:** show what one device measures to people without an account, by a link or a printed code. See [Show a device to everybody](#show-a-device-to-everybody)
 - **Hyphen Field:** a phone app for work next to a device, also without a signal. It stays signed in for a month and opens with your face or finger. See [`phone/`](phone/README.md)
 
 ![One device: its water level over the last 24 hours, where it is, and its battery and signal](.github/pictures/device.jpg)
@@ -178,6 +179,24 @@ A program that listens keeps a request open for up to 25 seconds. A proxy in fro
 
 Unlike an agent, an app belongs to the install and not to a person. Its key goes on working when the admin who
 made it leaves, until somebody ends it. On the same page an admin can also pause an app, or all of them at once.
+
+### Show a device to everybody
+
+People who live beside a device can see what it measures, without an account. No device has such a page until an
+admin makes one:
+
+1. On the page of the device, under **Public page**, press **Make a public page**.
+2. Give it a title and a text in the language of the people who read it, and choose the values. Each can have another name there.
+3. Save it, and give people the link. **Print a code** gives you a code to put up where the device is.
+
+The page shows the last values, when the device was last heard, and graphs for a day, a week, a month and a year.
+It is made for a phone with a slow connection, and asks for new values every minute while somebody looks at it.
+
+- Everybody with the link can read the page. It asks search engines to leave it out, but a link can be passed on.
+- It never shows keys, settings, notes, the identity of the device, its place on the map, its messages or who works with it.
+  Its times do tell the time zone. What you write in the title and the text is for everybody too.
+- When you close the page, its link opens nothing. It works again when you open the page again, so a printed code stays good.
+- **Make a new link** ends the one before for good, with every code that was printed with it.
 
 ## How the parts fit together
 

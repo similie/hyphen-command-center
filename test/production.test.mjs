@@ -7,7 +7,9 @@ import { cpSync, mkdtempSync, readdirSync, rmSync, symlinkSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { gzipSync } from "node:zlib";
 import { createUser, PASSWORD, ROLE, setConfig, stack } from "./support/app.mjs";
+import { pretendApi } from "./support/pretend-api.mjs";
 
 const root = new URL("..", import.meta.url).pathname;
 const copy = mkdtempSync(join(tmpdir(), "hyphen-production-"));
@@ -55,5 +57,28 @@ test("a page has short headers, because proxies such as NGINX refuse more than 4
     // They are still asked for early, from the page itself.
     const [head] = (await page.text()).split("</head>");
     assert.ok(head.match(/<link rel="modulepreload" href="[^"]+">/g)?.length > 5, path);
+  }
+
+  // A public page is for a phone with a slow connection. One import of "$lib" makes it seven times as heavy.
+  const shown = { title: "The river", about: null, zone: "UTC", heard: null, silent: true, readings: [] };
+  const api = await pretendApi((_req, res) => res.setHeader("content-type", "application/json").end(JSON.stringify(shown)));
+  try {
+    const page = await fetch(`${url}/public/abcdefgh23456789`);
+    const text = await page.text();
+    assert.equal(page.status, 200, log.slice(-500));
+    assert.ok(sizeOf(page) < 2000, `${sizeOf(page)} bytes`);
+    const weigh = async (kind) => {
+      const links = [...text.matchAll(/<link[^>]+>/g)].map(([link]) => link).filter((link) => link.includes(`rel="${kind}"`));
+      const files = [...new Set(links.map((link) => new URL(/href="([^"]+)"/.exec(link)[1], page.url).href))];
+      assert.ok(files.length > 0, kind);
+      const sizes = await Promise.all(files.map(async (file) => gzipSync(Buffer.from(await (await fetch(file)).arrayBuffer())).length));
+      return sizes.reduce((sum, size) => sum + size, 0) / 1024;
+    };
+    const [scripts, styles] = [await weigh("modulepreload"), await weigh("stylesheet")];
+    assert.ok(scripts < 95, `${scripts.toFixed(0)} KB of scripts`);
+    assert.ok(styles < 50, `${styles.toFixed(0)} KB of styles`);
+    assert.ok(!text.includes("Command Center"));
+  } finally {
+    await api.close();
   }
 });
