@@ -39,6 +39,8 @@ export interface ISite extends IEntity {
 }
 
 export type HighlightDisplay = "line" | "bar" | "number";
+/** What a highlight is for a longer time: how high it was, or how much came together. */
+export type OverTime = "average" | "total";
 
 /** Where a highlight comes from: one device profile or one sensor. */
 export type HighlightSource = {
@@ -58,6 +60,7 @@ export interface IHighlight extends IEntity {
   unit: string;
   decimals: number;
   show: HighlightDisplay;
+  overTime: OverTime;
   position: number;
   /** Offered on the map, estimated between the devices that measure it. */
   onMap: boolean;

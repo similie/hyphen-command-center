@@ -58,6 +58,11 @@
   let unit = $state(highlight?.unit ?? "");
   let decimals = $state(highlight?.decimals ?? 1);
   let show = $state<HighlightDisplay>(highlight?.show ?? "line");
+  /** Until somebody picks one, bars are added up. */
+  let pickedOverTime = $state(highlight?.overTime);
+  const overTime = $derived(
+    pickedOverTime ?? (show === "bar" ? "total" : "average"),
+  );
   let onMap = $state(highlight?.onMap ?? false);
   let sources = $state<SourceDraft[]>([
     ...(highlight?.sources ?? []).map((source) => toDraft(rows++, source)),
@@ -92,6 +97,7 @@
         unit: unit.trim(),
         decimals: Math.min(10, Math.max(0, Math.round(decimals) || 0)),
         show,
+        overTime,
         onMap,
         position: 0,
         sources: [source],
@@ -115,6 +121,7 @@
         unit: unit.trim(),
         decimals,
         show,
+        overTime,
         onMap,
         sources: sources.map(toSource),
       },
@@ -218,6 +225,26 @@
                 </select>
               {/snippet}
             </Field>
+            {#if show !== "number"}
+              <Field
+                label={$_t("Over days and months")}
+                hint={overTime === "total"
+                  ? $_t("Added up, such as the rain of a day.")
+                  : $_t("The average, with the lowest and the highest.")}
+              >
+                {#snippet children(attributes)}
+                  <select
+                    {...attributes}
+                    class="control"
+                    disabled={!editable || leaving}
+                    bind:value={() => overTime, (value) => (pickedOverTime = value)}
+                  >
+                    <option value="average">{$_t("Average")}</option>
+                    <option value="total">{$_t("Total")}</option>
+                  </select>
+                {/snippet}
+              </Field>
+            {/if}
             <Field label={$_t("Digits after the decimal point")}>
               {#snippet children(attributes)}
                 <input

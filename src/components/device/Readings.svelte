@@ -1,34 +1,19 @@
 <script lang="ts">
-  import ReadingChart from "$components/fleet/ReadingChart.svelte";
   import ReadingValue from "$components/fleet/ReadingValue.svelte";
+  import LookBack from "$components/history/LookBack.svelte";
   import { Button, Panel, Tabs } from "$components/ui";
-  import { _t, clock, siteUser, UserRoles } from "$lib";
+  import { _t, clock, DeviceModel, preferences, siteUser, UserRoles } from "$lib";
   import {
     mainReading,
     pickedFirst,
-    readingsOf,
     withoutMeaning,
   } from "$lib/highlights";
   import { openDevice } from "$lib/open-device.svelte";
-  import { ago, offsetIn } from "$lib/time-zones";
-  import { onMount } from "svelte";
+  import { ago } from "$lib/time-zones";
   import { locale } from "svelte-i18n";
-  /** The highlights of this device, and one of them over 24 hours. */
+  /** The highlights of this device, and one of them over time. */
   const open = openDevice();
   const id = $props.id();
-
-  let failed = $state(false);
-  const loadDay = () =>
-    open.loadDay().then(
-      () => (failed = false),
-      (error) => {
-        console.error("Error reading the last day:", error);
-        failed = true;
-      },
-    );
-  onMount(() => {
-    loadDay();
-  });
 
   const message = $derived(open.latest?.message);
   const readings = $derived(
@@ -43,19 +28,16 @@
   const main = $derived(mainReading(charts, open.device.meta?.mainReading));
   let picked = $state("");
   const reading = $derived(charts.find((one) => one.id === picked) ?? main);
-  const highlight = $derived(
-    open.highlights.filter((one) => String(one.id) === reading?.highlight),
-  );
-  const points = $derived(
-    reading && open.day && open.latest
-      ? open.day.messages.map(({ at, content }) => ({
-          at,
-          value:
-            readingsOf(open.latest!, highlight, content).find(
-              (one) => one.id === reading.id,
-            )?.value ?? null,
-        }))
-      : [],
+  /** When the page opened is long ago for the graph. */
+  const opened = open.latest?.message?.receivedAt;
+  const newest = $derived(
+    message &&
+      reading &&
+      message.receivedAt !== opened &&
+      !message.maintenance &&
+      reading.state !== "missing"
+      ? { at: Date.parse(message.receivedAt), value: reading.value }
+      : undefined,
   );
   const unknown = $derived(withoutMeaning(message?.content, open.readings));
   const explains = $derived(
@@ -142,41 +124,14 @@
             <span class="text-warn">{$_t("Marked as maintenance")}</span>
           {/if}
         </p>
-        {#if open.day}
-          <ReadingChart
-            {points}
-            {reading}
-            from={open.day.from}
-            to={open.day.to}
-            zone={open.shownZone}
-          />
-          {#if open.shownZone !== open.zone}
-            <p class="mt-1 text-[13px]/5 text-muted">
-              {$_t("Times are {zone}, not those of the device.", {
-                values: { zone: offsetIn(open.shownZone, $clock) },
-              })}
-            </p>
-          {/if}
-          {#if !points.some(({ value }) => value !== null)}
-            <p class="text-muted">{$_t("Nothing in the last 24 hours.")}</p>
-          {/if}
-          {#if !open.day.complete}
-            <p class="mt-1 text-[13px]/5 text-muted">
-              {$_t("It sent more than fits here, so the chart starts later.")}
-            </p>
-          {/if}
-        {:else if failed}
-          <div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-muted">
-            {$_t("The last 24 hours did not load.")}
-            <Button onclick={loadDay}>{$_t("Try again")}</Button>
-          </div>
-        {:else}
-          <span
-            role="status"
-            class="block h-[180px] animate-pulse rounded-md bg-hairline/50"
-            ><span class="sr-only">{$_t("Loading")}</span></span
-          >
-        {/if}
+        <LookBack
+          {reading}
+          ask={(query) =>
+            new DeviceModel().history({ device: String(open.device.id), ...query })}
+          units={$preferences.units}
+          timesIn={open.shownZone}
+          {newest}
+        />
       </div>
     {/if}
     {#if !numbersFirst}{@render plainNumbers()}{/if}

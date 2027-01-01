@@ -10,7 +10,6 @@ import {
   LocalSocket,
   SensorModel,
   SiteModel,
-  type DayOfReadings,
   type ICommandDescription,
   type IDevice,
   type IDeviceConfig,
@@ -41,7 +40,6 @@ export class OpenDevice {
   public highlights = $state.raw<IHighlight[]>([]);
   public library = $state.raw<ISensor[]>([]);
   public sites = $state.raw<ISite[]>([]);
-  public day = $state.raw<DayOfReadings>();
   public heartbeat = $state.raw<IHeartbeat>();
   /** The rest is only for managers. */
   public registration = $state.raw<IDeviceRegistration>();
@@ -139,9 +137,6 @@ export class OpenDevice {
   private loadCommands = async () => {
     this.commands = await new DeviceConfigModel().recent(this.identity);
   };
-  public loadDay = async () => {
-    this.day = await new DeviceModel().readings(this.id);
-  };
   public loadHeartbeat = async () => {
     this.heartbeat = (await new HeartbeatModel()
       .find({ device: this.identity })
@@ -189,18 +184,6 @@ export class OpenDevice {
     const found = contentOf(topic, String(message));
     const receivedAt = new Date(at).toISOString();
     this.latest = { ...this.latest, message: { topic, receivedAt, ...found } };
-    if (!this.day) return;
-    const { from, to } = this.day;
-    const start = at - (to - from);
-    this.day = {
-      ...this.day,
-      from: start,
-      to: at,
-      messages: [
-        ...this.day.messages.filter((one) => one.at >= start),
-        { at, ...found },
-      ],
-    };
   };
   private synced = () => {
     this.loadLatest().catch((error) =>

@@ -2,6 +2,19 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## 2.4.0 (unreleased)
+
+Goes together with version 2.4.0 of the API. Update the API first.
+
+### Features
+
+* **A longer look back:** the page of a device shows a reading over a day, a week, a month or a year, with arrows to go back. Point at the graph for the exact value, or show it as a table
+* A highlight says what it is over days and months: the average with the lowest and the highest, or the total, such as the rain of a day. Highlights that were bars become a total
+
+### Changes
+
+* A reading that arrives late is shown when it was measured
+
 ## 2.3.0 (2027-01-01)
 
 Goes together with version 2.3.0 of the API. Update the API first. Both databases need one update for new tables,

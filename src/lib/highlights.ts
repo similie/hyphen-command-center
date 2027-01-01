@@ -397,5 +397,10 @@ export const wordsFor = (
 ) => {
   const as = inUnits(reading, units);
   const number = (value: number) => formatNumber(as.of(value), as, locale);
-  return { number, words: (value: number) => withUnit(number(value), as.unit) };
+  return {
+    number,
+    words: (value: number) => withUnit(number(value), as.unit),
+    /** For a graph, which needs the number itself. */
+    of: as.of,
+  };
 };

@@ -14,7 +14,7 @@ talks to the devices.
 ## What you can do with it
 
 - **Fleet:** every device on a map, its health, and the last 24 hours to play back
-- **Devices:** what a device sends, its sensors, its settings, and commands with their outcome
+- **Devices:** what a device sends, over a day or back to its first reading, its sensors, its settings, and commands with their outcome
 - **Problems:** what is silent, low on battery or losing its signal, with one email for what starts together
 - **Sites, sensors and highlights:** you decide what the values of your devices mean. A highlight such as "Temperature" can come from `t` in one device profile and from `temp` in another
 - **Firmware:** build it, then send it over the air or write it over USB from the browser.

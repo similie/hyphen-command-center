@@ -2,6 +2,7 @@ import { HttpMethod } from "@similie/http-connector";
 import { type UUID } from "@similie/model-connect-entities";
 import type { Visit } from "$lib/field/visit";
 import { fromBuild, type OwnSettings } from "$lib/flashing";
+import type { History, Range } from "$lib/history";
 import { HyphenModel, Refused } from "./base";
 import {
   type DayOfReadings,
@@ -56,6 +57,21 @@ export class DeviceModel extends HyphenModel<IDevice> {
   public readings(device: IDevice["id"] | string): Promise<DayOfReadings> {
     return this.ask<DayOfReadings>(
       `readings?${new URLSearchParams({ device: String(device) })}`,
+    );
+  }
+
+  /** One reading over a day, a week, a month or a year. Without `on` the latest. */
+  public history({
+    on,
+    ...query
+  }: {
+    device: string;
+    reading: string;
+    range: Range;
+    on?: string;
+  }): Promise<History> {
+    return this.ask<History>(
+      `history?${new URLSearchParams({ ...query, ...(on && { on }) })}`,
     );
   }
 
