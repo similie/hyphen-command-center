@@ -72,6 +72,10 @@ export const load = async (event: ServerLoadEvent) => {
   event.depends("app:waiting");
   const method = event.request.method;
   const path = event.url.pathname;
+  if (path.startsWith("/public/")) {
+    // Everybody gets the same page. So nothing of this install or of who is signed in is in it.
+    return { config: null, session: null };
+  }
   const settings = await event.locals.config();
   const routing = APPLICATION_ROUTING();
 

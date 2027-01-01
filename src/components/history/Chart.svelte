@@ -1,11 +1,12 @@
 <script lang="ts">
   import type { Reading, wordsFor } from "$lib/highlights";
-  import { drawingOf, loneOnes, ticksOf, timeOf, type History } from "$lib/history";
+  import { drawingOf, loneOnes, ticksOf, timeOf } from "$lib/history";
   import { _t } from "$lib/i18n";
   import { isNight } from "$lib/theme";
   import { onMount } from "svelte";
   import { locale } from "svelte-i18n";
   import type uPlot from "uplot";
+  import type { Looked } from "./Look.svelte";
   import "uplot/dist/uPlot.min.css";
   /** One reading over time: a line with the range around it, or bars. */
   let {
@@ -15,7 +16,7 @@
     words,
     summary,
   }: {
-    history: History;
+    history: Looked;
     reading: Pick<Reading, "label" | "show">;
     /** The one to show times in. */
     zone: string;

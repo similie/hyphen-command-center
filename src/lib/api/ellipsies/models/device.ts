@@ -3,6 +3,7 @@ import { type UUID } from "@similie/model-connect-entities";
 import type { Visit } from "$lib/field/visit";
 import { fromBuild, type OwnSettings } from "$lib/flashing";
 import type { History, Range } from "$lib/history";
+import type { PageSettings } from "$lib/public-page";
 import { HyphenModel, Refused } from "./base";
 import {
   type DayOfReadings,
@@ -312,6 +313,26 @@ export class DeviceBuildSettings extends HyphenModel<any> {
   /** How many devices of a profile have a value of their own, by setting. */
   public counts(profile: string): Promise<Record<string, number>> {
     return this.ask(`profile/${profile}`);
+  }
+}
+
+/** What people without an account see of a device. */
+export class PublicPages extends HyphenModel<any> {
+  constructor() {
+    super("publicpages");
+  }
+  public of(device: string): Promise<PageSettings> {
+    return this.ask(`device/${device}`);
+  }
+  public keep(
+    device: string,
+    settings: Omit<PageSettings, "key">,
+  ): Promise<PageSettings> {
+    return this.ask(`device/${device}`, HttpMethod.PUT, settings);
+  }
+  /** The link of before opens nothing any more. */
+  public newLink(device: string): Promise<PageSettings> {
+    return this.ask(`device/${device}/link`, HttpMethod.POST);
   }
 }
 

@@ -30,14 +30,17 @@ export type History = {
   filling: boolean;
 };
 
+/** What of it makes a graph. */
+type Points = Omit<History, "device" | "reading">;
+
 const DAY = 24 * 60 * 60_000;
 
 /** A reading that came in after the page asked. The last 24 hours move along. */
 export const withNew = (
-  history: History,
+  history: Points,
   at: number,
   value: number | null,
-): History => {
+): Points => {
   const { range, on, step } = history;
   if (range !== "day" || on || step !== "reading") return history;
   if (at <= (history.at.at(-1) ?? 0)) return history;
@@ -53,7 +56,7 @@ export const withNew = (
 };
 
 /** When each step ends. The next one starts there. */
-const endOf = ({ at, to }: History, i: number) => at[i + 1] ?? to;
+const endOf = ({ at, to }: Points, i: number) => at[i + 1] ?? to;
 
 export type Drawing = {
   /** A step is drawn in its middle. */
@@ -67,7 +70,7 @@ export type Drawing = {
 
 /** The points of a graph, in the unit somebody wants to see. */
 export const drawingOf = (
-  history: History,
+  history: Points,
   of: (value: number) => number = (value) => value,
 ): Drawing => {
   const { at, step } = history;
@@ -167,7 +170,7 @@ export const titleOf = (
 
 /** Which time one point is about. */
 export const timeOf = (
-  history: History,
+  history: Points,
   i: number,
   timeZone: string,
   locale?: string,
@@ -193,7 +196,7 @@ const partOf = (type: string, at: number, options: Intl.DateTimeFormatOptions) =
 
 /** Where the days, months or hours start, in the zone. At most `room` of them. */
 export const ticksOf = (
-  history: History,
+  history: Points,
   timeZone: string,
   room: number,
   locale?: string,

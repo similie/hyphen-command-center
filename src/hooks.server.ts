@@ -55,6 +55,10 @@ const isFromAnotherSite = ({ method, headers }: Request) =>
   !["GET", "HEAD", "OPTIONS"].includes(method) &&
   ["cross-site", "same-site"].includes(headers.get("sec-fetch-site") ?? "");
 
+/** The page of a device for people without an account. It isn't about Command Center. */
+const PUBLIC = "/public/";
+const ABOUT_US = /<!-- about Command Center -->[\s\S]*<!-- \/about Command Center -->/;
+
 export async function handle({ event, resolve }) {
   if (isFromAnotherSite(event.request)) {
     return json({ message: "Forbidden" }, { status: 403 });
@@ -133,17 +137,24 @@ export async function handle({ event, resolve }) {
   // The scripts a page needs are listed in the page. SvelteKit puts them in one
   // long header, and proxies such as NGINX refuse a page with more than 4 KB.
   const scripts: string[] = [];
-  return await resolve(event, {
+  const open = event.url.pathname.startsWith(PUBLIC);
+  const response = await resolve(event, {
     preload: ({ type, path }) => {
       if (type === "js") scripts.push(path);
       return false;
     },
     transformPageChunk: ({ html }) =>
-      html.replace(
+      (open ? html.replace(ABOUT_US, "") : html).replace(
         "</head>",
         () => `${scripts.map((path) => `<link rel="modulepreload" href="${path}">`).join("")}</head>`,
       ),
   });
+  if (open) {
+    // The address is the key to the page, so it isn't for a list or for another site.
+    response.headers.set("x-robots-tag", "noindex, nofollow");
+    response.headers.set("referrer-policy", "no-referrer");
+  }
+  return response;
 }
 
 /**

@@ -4,6 +4,7 @@
   import { Toast, Toasts } from "$components";
   import { SessionEnded } from "$components/account";
   import { NotForThem } from "$components/shell";
+  import Start from "$components/shell/Start.svelte";
   import { Primary } from "$layouts";
   import {
     adoptPreferences,
@@ -46,8 +47,10 @@
   });
 </script>
 
-<Toasts />
-<Primary>
-  {#if hidden}<NotForThem />{:else}{@render children()}{/if}
-</Primary>
-<SessionEnded />
+<Start>
+  <Toasts />
+  <Primary>
+    {#if hidden}<NotForThem />{:else}{@render children()}{/if}
+  </Primary>
+  <SessionEnded />
+</Start>

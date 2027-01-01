@@ -4,7 +4,21 @@
     <meta charset="utf-8" />
 
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#0b1014" />
+    <script>
+      // Before the first paint. Night is the default; src/lib/theme.ts saves another choice.
+      // Who reads a public page never chose, so that one goes by the phone.
+      try {
+        const byPhone =
+          location.pathname.startsWith("/public/") &&
+          matchMedia("(prefers-color-scheme: light)").matches;
+        const saved = localStorage.getItem("THEME_PREFERENCE_KEY");
+        if (saved ? saved === "light" : byPhone)
+          document.documentElement.classList.remove("dark");
+      } catch {}
+    </script>
 
+    <!-- about Command Center -->
     <!-- 🌐 Basic Meta -->
     <meta name="title" content="Hyphen Command Center — Similie" />
     <meta
@@ -16,14 +30,6 @@
       content="Similie, Hyphen, IoT, Command Center, MQTT, firmware, telemetry, climate resilience, SvelteKit, Drizzle ORM, Ellipsies, PostgreSQL, Redis"
     />
     <meta name="author" content="Similie" />
-    <meta name="theme-color" content="#0b1014" />
-    <script>
-      // Before the first paint. Night is the default; src/lib/theme.ts saves another choice.
-      try {
-        if (localStorage.getItem("THEME_PREFERENCE_KEY") === "light")
-          document.documentElement.classList.remove("dark");
-      } catch {}
-    </script>
 
     <!-- 📱 Open Graph / Facebook -->
     <meta property="og:type" content="website" />
@@ -67,6 +73,9 @@
         "image": "https://hyphen.similie.com/logo.png"
       }
     </script>
+    <meta name="apple-mobile-web-app-title" content="Hyphen Command Center" />
+    <link rel="manifest" href="%sveltekit.assets%/favicon/site.webmanifest" />
+    <!-- /about Command Center -->
 
     <link
       rel="icon"
@@ -85,8 +94,6 @@
       sizes="180x180"
       href="%sveltekit.assets%/apple-touch-icon.png"
     />
-    <meta name="apple-mobile-web-app-title" content="Hyphen Command Center" />
-    <link rel="manifest" href="%sveltekit.assets%/favicon/site.webmanifest" />
 
     %sveltekit.head%
   </head>

@@ -51,6 +51,13 @@ export const signAppCall = (app: {
     algorithm: "HS256",
   });
 
+/** For one look at one public page. There is nobody in it, and it opens nothing else. */
+export const signPageCall = (page: string) =>
+  jwt.sign({ page }, sessionSecret(), {
+    expiresIn: CALL_SECONDS,
+    algorithm: "HS256",
+  });
+
 /** When this session was first issued, in milliseconds. */
 export const issuedAt = ({ issued, iat }: Session) => issued ?? iat * 1000;
 
