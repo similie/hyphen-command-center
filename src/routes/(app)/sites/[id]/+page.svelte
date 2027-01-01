@@ -5,6 +5,7 @@
   import Loaded from "$components/fleet/Loaded.svelte";
   import ReadingValue from "$components/fleet/ReadingValue.svelte";
   import SiteForm from "$components/fleet/SiteForm.svelte";
+  import SiteReadings from "$components/fleet/SiteReadings.svelte";
   import DeviceStatus from "$components/models/current/devices/DeviceStatus.svelte";
   import { Button, EmptyState, Field, Panel } from "$components/ui";
   import { Columns, Page } from "$layouts";
@@ -62,20 +63,22 @@
       sites.find((one) => one.id === device.site)?.name;
     return {
       site,
-      here: latest.map((one) => ({
-        ...one,
-        main: mainReading(
-          readingsOf(one, highlights, one.message?.content),
-          one.device.meta?.mainReading,
-        ),
-        sensorNames: [
-          ...new Set(
-            one.sensors.map(
-              ({ sensor }) => sensors.find((s) => s.id === sensor)?.name ?? "",
+      highlights,
+      here: latest.map((one) => {
+        const readings = readingsOf(one, highlights, one.message?.content);
+        return {
+          ...one,
+          readings,
+          main: mainReading(readings, one.device.meta?.mainReading),
+          sensorNames: [
+            ...new Set(
+              one.sensors.map(
+                ({ sensor }) => sensors.find((s) => s.id === sensor)?.name ?? "",
+              ),
             ),
-          ),
-        ].filter(Boolean),
-      })),
+          ].filter(Boolean),
+        };
+      }),
       loose: devices
         .filter((device) => !nameOf(device))
         .map((device) => ({ device, km: away(device) }))
@@ -120,7 +123,7 @@
 
 {#key id}
   <Loaded {load}>
-    {#snippet children({ site, here, loose, elsewhere }, again)}
+    {#snippet children({ site, here, highlights, loose, elsewhere }, again)}
       {#if !site}
         <Page title={$_t("There is no such site")} {back}>
           <Panel>
@@ -161,6 +164,7 @@
 
           <Columns>
             {#snippet main()}
+              <SiteReadings {site} {here} {highlights} />
               <Panel title={$_t("Devices here")} flush>
                 {#if here.length}
                   <ul class="divide-y divide-hairline">

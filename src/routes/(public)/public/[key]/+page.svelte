@@ -1,6 +1,6 @@
 <script lang="ts">
   import { page } from "$app/state";
-  import Look, { type Ask, type Looked } from "$components/history/Look.svelte";
+  import Look, { type Ask, type Line } from "$components/history/Look.svelte";
   import RangeBar from "$components/history/RangeBar.svelte";
   import { wordsFor } from "$lib/highlights";
   import type { Range } from "$lib/history";
@@ -26,7 +26,7 @@
 
   let range = $state<Range>("day");
   let on = $state<string>();
-  let around = $state.raw<Looked>();
+  let around = $state.raw<{ before: string | null; after: string | null }>();
   let busy = $state<Record<string, boolean>>({});
 
   const address = (what: string) => `/public/${page.params.key}/${what}`;
@@ -66,7 +66,15 @@
     };
   });
 
-  const asReading = ({ name, ...rest }: ShownReading) => ({ ...rest, label: name });
+  const lineOf = ({ name, ...one }: ShownReading): Line => ({
+    key: one.id,
+    reading: { ...one, label: name },
+    ask,
+    newest:
+      one.at !== null && one.at !== firstAt.get(one.id)
+        ? { at: one.at, value: one.value }
+        : undefined,
+  });
   const says = (one: ShownReading) =>
     one.value !== null
       ? wordsFor(one, null, language).words(one.value)
@@ -178,15 +186,11 @@
           {@render value(one)}
           <div class="mt-4">
             <Look
-              reading={asReading(one)}
-              {ask}
+              lines={[lineOf(one)]}
               {range}
               {on}
-              newest={one.at !== null && one.at !== firstAt.get(one.id)
-                ? { at: one.at, value: one.value }
-                : undefined}
               bind:busy={() => busy[one.id] ?? true, (is) => (busy[one.id] = is)}
-              onlook={(history) => (around = history)}
+              onlook={(found) => (around = found)}
             />
           </div>
         </section>

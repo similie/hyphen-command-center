@@ -31,7 +31,7 @@ export type History = {
 };
 
 /** What of it makes a graph. */
-type Points = Omit<History, "device" | "reading">;
+export type Points = Omit<History, "device" | "reading">;
 
 const DAY = 24 * 60 * 60_000;
 
@@ -66,6 +66,8 @@ export type Drawing = {
   high?: (number | null)[];
   /** Which point of the history it is. -1 is a gap in the line. */
   point: number[];
+  /** How far from a point somebody can be and still mean it. */
+  reach: number;
 };
 
 /** The points of a graph, in the unit somebody wants to see. */
@@ -80,6 +82,7 @@ export const drawingOf = (
   if (step !== "reading") {
     return {
       x: at.map((start, i) => (start + endOf(history, i)) / 2),
+      reach: at.length ? Math.max(...at.map((start, i) => endOf(history, i) - start)) / 2 : 0,
       value: shown(history.value),
       ...(history.low && { low: shown(history.low) }),
       ...(history.high && { high: shown(history.high) }),
@@ -90,7 +93,8 @@ export const drawingOf = (
   const pauses = at.slice(1).map((one, i) => one - at[i]);
   const usual =
     [...pauses].sort((a, b) => a - b)[Math.floor(pauses.length / 2)] ?? 0;
-  const drawing: Drawing = { x: [], value: [], point: [] };
+  const reach = usual ? usual * 1.5 : DAY / 48;
+  const drawing: Drawing = { x: [], value: [], point: [], reach };
   const values = shown(history.value);
   for (const i of point) {
     if (i && pauses[i - 1] > usual * 3) {
@@ -115,6 +119,109 @@ export const loneOnes = (values: (number | null)[]) =>
       ? [i]
       : [],
   );
+
+// ---------- several in one graph
+/** More can't be told apart, and then a graph says nothing. */
+export const MOST_LINES = 8;
+/** After these, a colour comes back with dashes. */
+export const LINE_COLOURS = 4;
+
+/** Where in a drawing a moment is, or nothing when nothing was measured around it. */
+export const nearest = (
+  { x, value, reach }: Drawing,
+  at: number,
+  within = reach,
+): number | undefined => {
+  let found: number | undefined;
+  x.forEach((one, i) => {
+    if (value[i] === null || Math.abs(one - at) > within) return;
+    if (found === undefined || Math.abs(one - at) < Math.abs(x[found] - at)) found = i;
+  });
+  return found;
+};
+
+type Column = (number | null | undefined)[];
+/** One scale of time for all of them. What others measured at another moment is no gap, so it is undefined. */
+export const aligned = (
+  lines: { x: number[]; columns: Column[] }[],
+): [number[], ...Column[]] => {
+  const x = [...new Set(lines.flatMap((line) => line.x))].sort((a, b) => a - b);
+  const columns = lines.flatMap((line) => {
+    const place = new Map(line.x.map((at, i) => [at, i]));
+    return line.columns.map((column) =>
+      x.map((at) => (place.has(at) ? column[place.get(at)!] : undefined)),
+    );
+  });
+  return [x, ...columns];
+};
+
+/** Bars of the same step stand beside each other: how far each is from the middle, and how wide, as a part of the step. */
+export const besides = (count: number, i: number) =>
+  count === 1
+    ? { shift: 0, width: 0.7 }
+    : { shift: ((i - (count - 1) / 2) * 0.8) / count, width: 0.68 / count };
+/** Thin bars beside each other are only noise. Then a line says more. */
+export const barsFit = (count: number, steps: number, width: number) =>
+  count === 1 ||
+  (count <= LINE_COLOURS && (width / Math.max(1, steps)) * besides(count, 0).width >= 3);
+
+/** Whoever is in the graph keeps its colour when others come and go. */
+export const coloursFor = (before: Map<string, number>, keys: string[]) => {
+  const now = new Map(
+    [...before].filter(([key]) => keys.includes(key)),
+  );
+  for (const key of keys) {
+    if (now.has(key)) continue;
+    const taken = [...now.values()];
+    let colour = 0;
+    while (taken.includes(colour)) colour++;
+    now.set(key, colour);
+  }
+  return now;
+};
+
+type Kind = { reading: { id: string; unit: string; show: string }; history: Pick<History, "overTime"> };
+/** What can share a scale goes in one graph. The others stand below each other, on the same times. */
+export const graphsOf = <L extends Kind>(lines: L[]): L[][] => {
+  const graphs = new Map<string, L[]>();
+  for (const line of lines) {
+    const { id, unit, show } = line.reading;
+    // Two values without a unit, such as pH and a count, have nothing in common.
+    const same = [unit || id.split(" ")[0], show === "bar", line.history.overTime].join(" ");
+    graphs.set(same, [...(graphs.get(same) ?? []), line]);
+  }
+  return [...graphs.values()];
+};
+
+/** From the first to the last of all of them. */
+export const spanOf = (histories: Pick<Points, "from" | "to">[]) => ({
+  from: Math.min(...histories.map(({ from }) => from)),
+  to: Math.max(...histories.map(({ to }) => to)),
+});
+
+/** A row for each step with a cell for each line, or for each reading when they aren't of the same moments. The newest first. */
+export const rowsOf = (
+  histories: Points[],
+): { together: boolean; rows: { line: number; i: number }[][] } => {
+  const [first, ...others] = histories;
+  const together =
+    !!first &&
+    first.step !== "reading" &&
+    others.every(
+      ({ step, at }) => step === first.step && at.length === first.at.length && at[0] === first.at[0],
+    );
+  if (together) {
+    const rows = first.at.map((_, i) =>
+      histories.flatMap(({ value }, line) => (value[i] === null ? [] : [{ line, i }])),
+    );
+    return { together, rows: rows.filter((row) => row.length).reverse() };
+  }
+  const rows = histories
+    .flatMap(({ at, value }, line) => at.flatMap((_, i) => (value[i] === null ? [] : [{ line, i }])))
+    .sort((a, b) => histories[b.line].at[b.i] - histories[a.line].at[a.i])
+    .map((one) => [one]);
+  return { together, rows };
+};
 
 // ---------- words
 const clocks = new Map<string, Intl.DateTimeFormat>();

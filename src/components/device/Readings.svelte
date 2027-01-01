@@ -1,5 +1,6 @@
 <script lang="ts">
   import ReadingValue from "$components/fleet/ReadingValue.svelte";
+  import type { Line } from "$components/history/Look.svelte";
   import LookBack from "$components/history/LookBack.svelte";
   import { Button, Panel, Tabs } from "$components/ui";
   import { _t, clock, DeviceModel, preferences, siteUser, UserRoles } from "$lib";
@@ -7,6 +8,7 @@
     mainReading,
     pickedFirst,
     withoutMeaning,
+    type Reading,
   } from "$lib/highlights";
   import { openDevice } from "$lib/open-device.svelte";
   import { ago } from "$lib/time-zones";
@@ -30,15 +32,18 @@
   const reading = $derived(charts.find((one) => one.id === picked) ?? main);
   /** When the page opened is long ago for the graph. */
   const opened = open.latest?.message?.receivedAt;
-  const newest = $derived(
-    message &&
-      reading &&
+  const lineOf = (one: Reading): Line => ({
+    key: one.id,
+    reading: one,
+    ask: (query) => new DeviceModel().history({ device: String(open.device.id), ...query }),
+    newest:
+      message &&
       message.receivedAt !== opened &&
       !message.maintenance &&
-      reading.state !== "missing"
-      ? { at: Date.parse(message.receivedAt), value: reading.value }
-      : undefined,
-  );
+      one.state !== "missing"
+        ? { at: Date.parse(message.receivedAt), value: one.value }
+        : undefined,
+  });
   const unknown = $derived(withoutMeaning(message?.content, open.readings));
   const explains = $derived(
     ($siteUser?.role ?? UserRoles.BLOCKED) >= UserRoles.USER_MANAGER,
@@ -125,12 +130,10 @@
           {/if}
         </p>
         <LookBack
-          {reading}
-          ask={(query) =>
-            new DeviceModel().history({ device: String(open.device.id), ...query })}
+          line={lineOf(reading)}
+          others={readings.map(lineOf)}
           units={$preferences.units}
           timesIn={open.shownZone}
-          {newest}
         />
       </div>
     {/if}

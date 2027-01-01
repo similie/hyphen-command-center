@@ -17,6 +17,11 @@
   --color-on-brand: #ffffff;
   --color-brand-text: #1c6b7b;
   --color-on: #2f8b9b;
+  /* Lines in one graph. Every two of them stay apart for colour-blind eyes, so there is no fifth. */
+  --color-line-1: #1591a6;
+  --color-line-2: #c98200;
+  --color-line-3: #6a4ce2;
+  --color-line-4: #d8383c;
   --color-offline: #a8405a;
   --color-warn: #8a5a12;
   --color-fill: #8fbcc7;
@@ -161,6 +166,10 @@
   --color-on-brand: #06212b;
   --color-brand-text: #9be3f0;
   --color-on: #5fd0e6;
+  --color-line-1: #2fa3bc;
+  --color-line-2: #d58805;
+  --color-line-3: #a882fc;
+  --color-line-4: #d04664;
   --color-offline: #ff9eae;
   --color-warn: #ffcf70;
   --color-fill: #2f7485;
