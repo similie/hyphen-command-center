@@ -195,6 +195,7 @@
   let moment = $state<number>();
   let above = $state<string>();
   let rooms = $state<number[]>([]);
+  let barred = $state<boolean[]>([]);
   const least = $derived(graphs.length > 1 ? Math.max(0, ...rooms.slice(0, graphs.length)) : 0);
   // Another time has other moments.
   $effect(() => {
@@ -211,7 +212,7 @@
         : $_t("Average");
 </script>
 
-{#snippet legend(some: Drawn[])}
+{#snippet legend(some: Drawn[], bar = false)}
   <ul class="grid gap-x-6 min-[640px]:grid-cols-[repeat(auto-fit,minmax(300px,1fr))]">
     {#each some as one (one.key)}
       {@const { href } = lines.find(({ key }) => key === one.key) ?? {}}
@@ -220,7 +221,7 @@
         onpointerenter={() => (above = one.key)}
         onpointerleave={() => (above = undefined)}
       >
-        <Swatch colour={one.colour} />
+        <Swatch colour={one.colour} {bar} />
         <div class="min-w-0 flex-1 py-1">
           <p class="truncate font-medium">
             {#if href}<a {href} class="link">{one.label}</a>{:else}{one.label}{/if}
@@ -318,7 +319,7 @@
         <div class="grid gap-4">
           {#each graphs as some, n (some.map(({ key }) => key).join())}
             <div>
-              {#if graphs.length > 1}{@render legend(some)}{/if}
+              {#if graphs.length > 1}{@render legend(some, barred[n])}{/if}
               <Chart
                 lines={some}
                 {zone}
@@ -329,13 +330,14 @@
                 times={n === graphs.length - 1}
                 bind:moment
                 bind:room={() => rooms[n] ?? 0, (room) => (rooms[n] = room)}
+                bind:barred={() => barred[n] ?? false, (is) => (barred[n] = is)}
               />
             </div>
           {/each}
         </div>
       {/if}
       {#if named && (graphs.length < 2 || table)}
-        <div class="mt-3">{@render legend(drawn)}</div>
+        <div class="mt-3">{@render legend(drawn, !table && barred[0])}</div>
       {:else if named && full.length < drawn.length}
         {@render legend(drawn.filter((one) => !hasValues(one)))}
       {/if}

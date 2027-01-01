@@ -133,7 +133,7 @@ test("lines of other moments share one scale of time, and only a silence is a ga
 });
 
 test("bars stand beside each other inside their step, and become lines when they get too thin", () => {
-  for (const count of [1, 2, 3, 4]) {
+  for (const count of [1, 2, 3, 4, 8]) {
     const all = Array.from({ length: count }, (_, i) => besides(count, i));
     for (const [i, { shift, width }] of all.entries()) {
       assert.ok(Math.abs(shift) + width / 2 <= 0.5, `${count}: inside the step`);
@@ -144,7 +144,8 @@ test("bars stand beside each other inside their step, and become lines when they
   assert.ok(barsFit(1, 365, 300), "one alone is as it was");
   assert.ok(barsFit(4, 30, 800));
   assert.ok(!barsFit(4, 30, 330));
-  assert.ok(!barsFit(5, 7, 800), "there are only four colours without dashes");
+  assert.ok(barsFit(8, 7, 690));
+  assert.ok(!barsFit(8, 30, 690));
 });
 
 test("a line keeps its colour when others come and go", () => {

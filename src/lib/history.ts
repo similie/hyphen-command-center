@@ -123,7 +123,7 @@ export const loneOnes = (values: (number | null)[]) =>
 // ---------- several in one graph
 /** More can't be told apart, and then a graph says nothing. */
 export const MOST_LINES = 8;
-/** After these, a colour comes back with dashes. */
+/** After these, a colour comes back: dashed, or as the outline of a bar. */
 export const LINE_COLOURS = 4;
 
 /** Where in a drawing a moment is, or nothing when nothing was measured around it. */
@@ -160,10 +160,9 @@ export const besides = (count: number, i: number) =>
   count === 1
     ? { shift: 0, width: 0.7 }
     : { shift: ((i - (count - 1) / 2) * 0.8) / count, width: 0.68 / count };
-/** Thin bars beside each other are only noise. Then a line says more. */
+/** Thin bars beside each other are only noise. Then a line with dots says more. */
 export const barsFit = (count: number, steps: number, width: number) =>
-  count === 1 ||
-  (count <= LINE_COLOURS && (width / Math.max(1, steps)) * besides(count, 0).width >= 3);
+  count === 1 || (width / Math.max(1, steps)) * besides(count, 0).width >= 3;
 
 /** Whoever is in the graph keeps its colour when others come and go. */
 export const coloursFor = (before: Map<string, number>, keys: string[]) => {

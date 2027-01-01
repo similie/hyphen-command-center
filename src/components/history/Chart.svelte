@@ -44,6 +44,7 @@
     room = $bindable(0),
     least = 0,
     above,
+    barred = $bindable(false),
   }: {
     lines: Drawn[];
     /** The one to show times in. */
@@ -62,6 +63,8 @@
     least?: number;
     /** The one to look at. The others step back. */
     above?: string;
+    /** Whether it has bars, which it only knows once it has a width. */
+    barred?: boolean;
   } = $props();
 
   const PLOT = 206;
@@ -81,6 +84,11 @@
     lines.every(({ reading, history }) => reading.show === "bar" && history.step !== "reading") &&
       barsFit(lines.length, main.at.length, width),
   );
+  $effect(() => {
+    barred = bars;
+  });
+  /** Each of these is a sum, and between two of them is nothing. */
+  const sums = $derived(!bars && lines.every(({ history }) => history.overTime === "total"));
   const drawings = $derived(lines.map(({ history, words }) => drawingOf(history, words.of)));
   const language = $derived($locale ?? undefined);
   const ticks = $derived(
@@ -97,7 +105,8 @@
           x: bars ? drawing.x.map((x) => x + shift * step) : drawing.x,
           columns: [
             ...(band ? [drawing.low ?? drawing.x.map(() => null), drawing.high ?? drawing.x.map(() => null)] : []),
-            drawing.value,
+            // The outline of nothing would look like a little.
+            bars ? drawing.value.map((value) => value || null) : drawing.value,
           ],
         };
       }),
@@ -118,23 +127,25 @@
 
   const seriesOf = (line: Drawn, place: number): uPlot.Series => {
     const ink = inkOf(line);
+    const again = (line.colour ?? 0) >= LINE_COLOURS;
     if (bars)
       return {
-        fill: ink,
-        width: 0,
+        ...(again
+          ? { stroke: ink, width: 1.5, fill: `color-mix(in srgb, ${ink} 20%, transparent)` }
+          : { fill: ink, width: 0 }),
         points: { show: false },
         paths: Plot!.paths.bars!({ size: [besides(lines.length, 0).width, 24], radius: [0.2, 0] }),
       };
     return {
       stroke: ink,
       width: 2,
-      ...((line.colour ?? 0) >= LINE_COLOURS && { dash: [6, 4] }),
+      ...(again && { dash: [6, 4] }),
       points: {
-        show: false,
+        show: sums,
         size: 6,
         fill: ink,
         // A line can't show a reading with nothing beside it.
-        filter: (u) => {
+        filter: sums ? undefined : (u) => {
           const mine = (u.data[place] as (number | null | undefined)[]).flatMap((value, i) =>
             value === undefined ? [] : [{ value, i }],
           );
@@ -144,7 +155,8 @@
     };
   };
 
-  const options = (needs: (size: number) => void): uPlot.Options => {
+  const options = (): uPlot.Options => {
+    let own = 0;
     const font = `13px ${getComputedStyle(box!).fontFamily}`;
     const axis = {
       stroke: token("muted"),
@@ -158,6 +170,8 @@
       height,
       ms: 1,
       legend: { show: false },
+      // Only then it has measured its numbers.
+      hooks: { ready: [() => (room = own)] },
       padding: [10, 8, times ? 0 : 8, 0],
       // What is under the pointer is drawn here, for all lines and for the graph below.
       cursor: { show: false },
@@ -183,8 +197,7 @@
           values: (_, splits) =>
             splits.map((value) => value.toLocaleString(language, { maximumFractionDigits: 6 })),
           size: (_, values) => {
-            const own = 14 + 7.5 * Math.max(2, ...(values ?? []).map((value) => String(value).length));
-            needs(own);
+            own = 14 + 7.5 * Math.max(2, ...(values ?? []).map((value) => String(value).length));
             return Math.max(own, least);
           },
         },
@@ -204,13 +217,7 @@
   $effect(() => {
     void $isNight;
     if (!Plot || !box || !width) return;
-    let own = 0;
-    const made = new Plot(
-      options((size) => (own = size)),
-      data,
-      box,
-    );
-    room = own;
+    const made = new Plot(options(), data, box);
     plot = made;
     return () => {
       plot = undefined;
@@ -324,7 +331,7 @@
           {:else}
             {#each shown.points as { line, value } (line.key)}
               <p class="flex items-center gap-2">
-                <Swatch colour={line.colour} />
+                <Swatch colour={line.colour} bar={bars} />
                 <b class="font-medium">{value}</b>
                 <span class="truncate text-muted">{line.label}</span>
               </p>

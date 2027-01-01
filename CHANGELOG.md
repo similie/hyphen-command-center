@@ -10,6 +10,8 @@ Goes together with version 2.4.0 of the API. Update the API first.
 
 * **A longer look back:** the page of a device shows a reading over a day, a week, a month or a year, with arrows to go back. Point at the graph for the exact value, or show it as a table
 * A highlight says what it is over days and months: the average with the lowest and the highest, or the total, such as the rain of a day. Highlights that were bars become a total
+* **The devices of a site in one graph:** the page of a site shows what its devices measure together, such as the soil moisture of all of them, with each one's average or total. Up to eight at once, and you choose which
+* **Two values of a device beside each other:** choose one under "Compare with" on its page. With the same unit they share a graph. Otherwise one stands below the other on the same times, because two scales in one graph are easy to misread
 * **A public page per device:** an admin opens it on the page of the device, and gives people the link or a code to print. Nobody has to sign in. You choose the title, a text, the values and their order. No device has one until you make it
 
 ### Changes
