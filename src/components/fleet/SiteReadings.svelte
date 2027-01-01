@@ -6,13 +6,11 @@
     _t,
     DeviceModel,
     preferences,
-    type IDevice,
     type IHighlight,
     type ISite,
   } from "$lib";
-  import type { Reading } from "$lib/highlights";
   import { MOST_LINES, type Range } from "$lib/history";
-  import { firstLines, valuesOf } from "$lib/site-readings";
+  import { firstLines, valuesOf, type Here } from "$lib/site-readings";
   import { zoneFor } from "$lib/time-zones";
   import type { ComponentProps } from "svelte";
   /** What the devices of a site measure, in one graph. */
@@ -22,7 +20,7 @@
     highlights,
   }: {
     site: ISite;
-    here: { device: Pick<IDevice, "id" | "name">; readings: Reading[] }[];
+    here: Here[];
     highlights: IHighlight[];
   } = $props();
   const id = $props.id();
