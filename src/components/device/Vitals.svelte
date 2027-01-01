@@ -52,6 +52,7 @@
       number($_t("Signal quality"), cell?.sig_q, "");
       number($_t("Modem temperature"), cell?.temp, "°C");
       words($_t("Operator"), cell?.op);
+      words($_t("APN"), sys?.apn);
       words($_t("Modem"), cell?.modem);
       words($_t("IMEI"), cell?.IMEI);
       words($_t("CCID"), cell?.ccid);

@@ -204,6 +204,8 @@ export interface IHeartbeat extends IEntity {
     signed?: boolean;
     /** How it went with the last new settings. */
     set?: string;
+    /** What its modem gets, also while it is on WiFi. */
+    apn?: string;
   };
   pow: { bat: number; current: number; solar_v: number; v_cel: number };
 }
