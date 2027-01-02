@@ -7,6 +7,7 @@
   import { _t, changesTo, t } from "$lib";
   import { openDevice } from "$lib/open-device.svelte";
   import { DeviceProfileStore } from "$lib/stores/deviceProfiles";
+  import ElevationField from "./ElevationField.svelte";
   /** What people know about a device. The device hears about its clock. */
   let { onclose }: { onclose: () => void } = $props();
   const id = $props.id();
@@ -22,6 +23,7 @@
   let site = $state(device.site ?? "");
   let lat = $state<number | null | undefined>(device.lat);
   let lng = $state<number | null | undefined>(device.lng);
+  let elevation = $state<number | null | undefined>(device.elevation);
   let tzOffsetHours = $state<number | null>(device.tzOffsetHours);
   let notes = $state(device.notes ?? "");
   const placed = $derived(lat != null || lng != null);
@@ -33,6 +35,7 @@
       site: site || null,
       lat: lat ?? null,
       lng: lng ?? null,
+      elevation: elevation ?? null,
       tzOffsetHours: tzOffsetHours ?? device.tzOffsetHours,
       notes: notes.trim(),
     } as any) as DeviceChanges;
@@ -131,6 +134,7 @@
         {/snippet}
       </Field>
     </div>
+    <ElevationField bind:value={elevation} />
     <Field
       label={$_t("Clock of the device, hours from UTC")}
       hint={Number.isInteger(tzOffsetHours ?? 0)

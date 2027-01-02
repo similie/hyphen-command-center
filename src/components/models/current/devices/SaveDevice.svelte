@@ -3,7 +3,14 @@
   export type DeviceChanges = Partial<
     Pick<
       IDevice,
-      "name" | "notes" | "profile" | "site" | "lat" | "lng" | "tzOffsetHours"
+      | "name"
+      | "notes"
+      | "profile"
+      | "site"
+      | "lat"
+      | "lng"
+      | "elevation"
+      | "tzOffsetHours"
     >
   >;
   type Name = keyof DeviceChanges;
@@ -34,6 +41,7 @@
     { label: "Device profile", fields: ["profile"] },
     { label: "Site", fields: ["site"] },
     { label: "Location", fields: ["lat", "lng"] },
+    { label: "Elevation", fields: ["elevation"] },
     { label: "Clock of the device", fields: ["tzOffsetHours"] },
   ];
   const NAMES = PARTS.flatMap(({ fields }) => fields);

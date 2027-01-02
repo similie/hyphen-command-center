@@ -5,6 +5,7 @@
   import { _t, DeviceModel, SiteModel, t, type IDevice, type ISite } from "$lib";
   import { whyNot } from "$lib/editing.svelte";
   import { DeviceProfileStore } from "$lib/stores/deviceProfiles";
+  import ElevationField from "./ElevationField.svelte";
   /** A name and a board are enough. The rest can come later. */
   let { open = $bindable(false) }: { open?: boolean } = $props();
   const id = $props.id();
@@ -15,6 +16,7 @@
     site: "",
     lat: null as number | null,
     lng: null as number | null,
+    elevation: null as number | null,
     notes: "",
   });
   let form = $state(empty());
@@ -147,6 +149,7 @@
         </Field>
       {/each}
     </div>
+    <ElevationField bind:value={form.elevation} />
     <Field label={$_t("Notes")}>
       {#snippet children(attributes)}
         <textarea {...attributes} class="control" rows="3" bind:value={form.notes}

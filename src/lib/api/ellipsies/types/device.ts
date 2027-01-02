@@ -10,6 +10,8 @@ export interface IDevice extends IEntity {
   meta: Record<string, any>;
   lat?: number;
   lng?: number;
+  /** In metres above the sea. */
+  elevation?: number | null;
   lastTouched?: Date;
   profile?: UUID;
   site?: string | null;

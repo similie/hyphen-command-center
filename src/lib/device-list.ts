@@ -69,10 +69,10 @@ const withEvent = (
   one: LatestReading,
   { topic, message, device }: SocketMessage<FireHoseEvent>,
 ): LatestReading => {
-  const { lastTouched, name, lat, lng, site, profile } = device!;
+  const { lastTouched, name, lat, lng, elevation, site, profile } = device!;
   const changed = {
     ...one,
-    device: { ...one.device, lastTouched, name, lat, lng, site, profile },
+    device: { ...one.device, lastTouched, name, lat, lng, elevation, site, profile },
   };
   if (kindOf(topic) !== "reading") return changed;
   const receivedAt = new Date().toISOString();

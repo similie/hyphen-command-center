@@ -5,7 +5,7 @@
   import { whyNot } from "$lib/editing.svelte";
   import { openDevice } from "$lib/open-device.svelte";
   import { inDegrees, isPlaced } from "$lib/places";
-  import { GET_POSITION, measured, searchOf } from "$lib/position";
+  import { GET_POSITION, heightOf, measured, searchOf } from "$lib/position";
   import { ago } from "$lib/time-zones";
   import { locale } from "svelte-i18n";
   import PositionState from "./PositionState.svelte";
@@ -13,14 +13,15 @@
   const open = openDevice();
   const device = $derived(open.device);
   const place = $derived(measured(device));
+  const height = $derived(heightOf(device));
   const finds = $derived(
     open.manages && !!open.registration?.functions.includes(GET_POSITION),
   );
-  const metres = (value: number, locale?: string) =>
+  const metres = (value: number, digits: number, locale?: string) =>
     new Intl.NumberFormat(locale, {
       style: "unit",
       unit: "meter",
-      maximumFractionDigits: 0,
+      maximumFractionDigits: digits,
     }).format(value);
   const HOUR = 60 * 60 * 1000;
   const last = $derived(open.commands.find((one) => one.actionName === GET_POSITION));
@@ -56,14 +57,25 @@
     <span class="font-medium break-words"
       >{isPlaced(device) ? inDegrees(device) : $_t("Not set")}</span
     >
-    {#if place?.elevation !== undefined}
+    {#if height}
       <span class="block font-medium"
-        >{$_t("About {height} above the sea", {
-          values: { height: metres(place.elevation, $locale ?? undefined) },
-        })}</span
+        >{height.byGps
+          ? $_t("About {height} above the sea", {
+              values: { height: metres(height.metres, 0, $locale ?? undefined) },
+            })
+          : $_t("{height} above the sea", {
+              values: { height: metres(height.metres, 2, $locale ?? undefined) },
+            })}</span
       >
     {/if}
-    {#if place && place.elevation === undefined}
+    {#if height?.measured !== undefined}
+      <p class="text-[13px]/5 text-muted">
+        {$_t("GPS says about {height}", {
+          values: { height: metres(height.measured, 0, $locale ?? undefined) },
+        })}
+      </p>
+    {/if}
+    {#if place && !height && place.elevation === undefined}
       <p class="text-[13px]/5 text-muted">
         {$_t("No elevation. That needs more satellites, outdoors with a view of the sky.")}
       </p>

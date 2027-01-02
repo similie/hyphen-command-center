@@ -27,6 +27,17 @@ export const measured = ({ lat, lng, meta }: Placed) => {
     : undefined;
 };
 
+/**
+ * How high a device stands, and whether GPS says so. That can be metres off, so
+ * when somebody typed in another height, what GPS measured here comes along.
+ */
+export const heightOf = (device: Placed & Pick<IDevice, "elevation">) => {
+  const { elevation } = device;
+  if (elevation == null) return undefined;
+  if (elevation === device.meta?.position?.alt) return { metres: elevation, byGps: true };
+  return { metres: elevation, byGps: false, measured: measured(device)?.elevation };
+};
+
 /** Whether a heartbeat has a place that isn't on the map yet. */
 export const isNewPlace = ({ meta }: Pick<IDevice, "meta">, said?: SaidPlace | null) =>
   !!said?.at && said.lat !== undefined && said.at > (meta?.position?.at ?? 0);

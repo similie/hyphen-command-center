@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { isNewPlace, measured, searchOf } from "../src/lib/position.ts";
+import { heightOf, isNewPlace, measured, searchOf } from "../src/lib/position.ts";
 
 const SENT = "2027-01-02T00:00:00.000Z";
 const sent = Date.parse(SENT);
@@ -33,6 +33,16 @@ test("a place only counts as measured while nobody moved it", () => {
   assert.equal(measured({ lat: -1.6, lng: 120.5, meta }), undefined);
   assert.equal(measured({ lat: null, lng: null, meta }), undefined);
   for (const other of [{}, undefined, null, { position: {} }]) assert.equal(measured({ lat: 1, lng: 2, meta: other }), undefined);
+});
+
+test("a height that somebody typed in comes with what GPS said at the same place", () => {
+  const meta = { position: { at: at(0), lat: -1.5, lng: 120.5, sat: 20, alt: 149 } };
+  const here = { lat: -1.5, lng: 120.5, meta };
+  assert.deepEqual(heightOf({ ...here, elevation: 149 }), { metres: 149, byGps: true });
+  assert.deepEqual(heightOf({ ...here, elevation: 152.35 }), { metres: 152.35, byGps: false, measured: 149 });
+  assert.deepEqual(heightOf({ ...here, lat: -1.6, elevation: 152.35 }), { metres: 152.35, byGps: false, measured: undefined });
+  assert.deepEqual(heightOf({ lat: 1, lng: 2, meta: {}, elevation: 0 }), { metres: 0, byGps: false, measured: undefined });
+  for (const elevation of [null, undefined]) assert.equal(heightOf({ ...here, elevation }), undefined);
 });
 
 test("only a newer place is news", () => {
