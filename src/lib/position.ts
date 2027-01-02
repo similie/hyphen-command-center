@@ -14,6 +14,8 @@ export type SaidPlace = {
   lng?: number;
   /** Metres above the sea. */
   alt?: number;
+  /** The same from too few satellites. It waits until somebody accepts it. */
+  rough?: number;
   /** How many satellites it heard. */
   sat?: number;
 };
@@ -23,7 +25,12 @@ type Placed = Pick<IDevice, "lat" | "lng" | "meta">;
 export const measured = ({ lat, lng, meta }: Placed) => {
   const place = meta?.position as SaidPlace | undefined;
   return place?.at && lat != null && place.lat === lat && place.lng === lng
-    ? { at: new Date(place.at * 1000).toISOString(), satellites: place.sat, elevation: place.alt }
+    ? {
+        at: new Date(place.at * 1000).toISOString(),
+        satellites: place.sat,
+        elevation: place.alt,
+        rough: place.rough,
+      }
     : undefined;
 };
 
@@ -34,7 +41,8 @@ export const measured = ({ lat, lng, meta }: Placed) => {
 export const heightOf = (device: Placed & Pick<IDevice, "elevation">) => {
   const { elevation } = device;
   if (elevation == null) return undefined;
-  if (elevation === device.meta?.position?.alt) return { metres: elevation, byGps: true };
+  const { alt, rough } = device.meta?.position ?? {};
+  if (elevation === alt || elevation === rough) return { metres: elevation, byGps: true };
   return { metres: elevation, byGps: false, measured: measured(device)?.elevation };
 };
 

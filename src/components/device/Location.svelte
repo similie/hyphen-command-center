@@ -1,8 +1,8 @@
 <script lang="ts">
   import { Button } from "$components/ui";
-  import { _t, clock, DeviceConfigActionType, t } from "$lib";
+  import { _t, clock, DeviceConfigActionType, DeviceModel, t } from "$lib";
   import { isOpen, stageOf } from "$lib/commands";
-  import { whyNot } from "$lib/editing.svelte";
+  import { Editing, whyNot } from "$lib/editing.svelte";
   import { openDevice } from "$lib/open-device.svelte";
   import { inDegrees, isPlaced } from "$lib/places";
   import { GET_POSITION, heightOf, measured, searchOf } from "$lib/position";
@@ -49,6 +49,22 @@
     }
     busy = false;
   };
+
+  /** What GPS said from too few satellites, as long as nobody decided about it. */
+  const rough = $derived(height?.byGps ? undefined : place?.rough);
+  let accepting = $state(false);
+  const accept = async () => {
+    accepting = true;
+    problem = "";
+    const editing = new Editing(new DeviceModel(), { ...device });
+    if (!(await editing.save({ elevation: rough })))
+      problem = editing.clash
+        ? t("Someone else changed the elevation. This is the newest one.")
+        : editing.problem;
+    if (!editing.problem)
+      await open.load().catch((error) => console.error("Error reading the device:", error));
+    accepting = false;
+  };
 </script>
 
 <div class="min-w-0">
@@ -75,7 +91,24 @@
         })}
       </p>
     {/if}
-    {#if place && !height && place.elevation === undefined}
+    {#if rough !== undefined}
+      <p class="text-[13px]/5 text-muted">
+        {$_t(
+          "GPS says about {height}, from only {count} satellites. That can be off by tens of metres.",
+          {
+            values: {
+              height: metres(rough, 0, $locale ?? undefined),
+              count: place?.satellites ?? 0,
+            },
+          },
+        )}
+      </p>
+      {#if open.manages && !height}
+        <Button kind="text" busy={accepting} onclick={accept}
+          >{$_t("Use this elevation")}</Button
+        >
+      {/if}
+    {:else if place && !height && place.elevation === undefined}
       <p class="text-[13px]/5 text-muted">
         {$_t("No elevation. That needs more satellites, outdoors with a view of the sky.")}
       </p>

@@ -29,7 +29,7 @@ test("before that the question itself counts", () => {
 
 test("a place only counts as measured while nobody moved it", () => {
   const meta = { position: { at: at(0), lat: -1.5, lng: 120.5, sat: 20, alt: 149 } };
-  assert.deepEqual(measured({ lat: -1.5, lng: 120.5, meta }), { at: SENT, satellites: 20, elevation: 149 });
+  assert.deepEqual(measured({ lat: -1.5, lng: 120.5, meta }), { at: SENT, satellites: 20, elevation: 149, rough: undefined });
   assert.equal(measured({ lat: -1.6, lng: 120.5, meta }), undefined);
   assert.equal(measured({ lat: null, lng: null, meta }), undefined);
   for (const other of [{}, undefined, null, { position: {} }]) assert.equal(measured({ lat: 1, lng: 2, meta: other }), undefined);
@@ -43,6 +43,16 @@ test("a height that somebody typed in comes with what GPS said at the same place
   assert.deepEqual(heightOf({ ...here, lat: -1.6, elevation: 152.35 }), { metres: 152.35, byGps: false, measured: undefined });
   assert.deepEqual(heightOf({ lat: 1, lng: 2, meta: {}, elevation: 0 }), { metres: 0, byGps: false, measured: undefined });
   for (const elevation of [null, undefined]) assert.equal(heightOf({ ...here, elevation }), undefined);
+});
+
+test("what few satellites said waits beside the height, until somebody accepts it", () => {
+  const meta = { position: { at: at(0), lat: -1.5, lng: 120.5, sat: 13, rough: 151 } };
+  const here = { lat: -1.5, lng: 120.5, meta };
+  assert.deepEqual(measured(here), { at: SENT, satellites: 13, elevation: undefined, rough: 151 });
+  assert.equal(heightOf({ ...here, elevation: null }), undefined);
+  assert.deepEqual(heightOf({ ...here, elevation: 151 }), { metres: 151, byGps: true });
+  assert.deepEqual(heightOf({ ...here, elevation: 152.35 }), { metres: 152.35, byGps: false, measured: undefined });
+  assert.equal(measured({ ...here, lat: 2 }), undefined, "not after somebody moved it");
 });
 
 test("only a newer place is news", () => {
