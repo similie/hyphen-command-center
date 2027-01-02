@@ -2,9 +2,9 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
-## Unreleased
+## 2.6.0 (2027-01-02)
 
-Goes together with the next version of the API. Update the API first. Neither database needs an update.
+Goes together with version 2.6.0 of the API. Update the API first. Neither database needs an update after 2.5.0.
 
 ### Features
 
