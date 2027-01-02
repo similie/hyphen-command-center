@@ -115,7 +115,7 @@
     {/if}
     {#if place}
       <p class="text-[13px]/5 text-muted">
-        {place.satellites
+        {place.satellites && rough === undefined
           ? $_t("Measured {ago} with {count} satellites", {
               values: {
                 ago: ago(place.at, $clock, $locale ?? undefined),
