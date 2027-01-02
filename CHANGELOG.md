@@ -2,6 +2,23 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## 2.5.0 (2027-01-02)
+
+Goes together with version 2.5.0 of the API. Update the API first. Its database needs one update, see
+"Update an existing install" in the README. The database of Command Center stays as it is.
+
+### Features
+
+* **Finished firmware:** instead of building it for every device, take the signed one that is the same for every board of a kind. Choose it in a profile, then flash it over USB or send it over the air. Profiles > Finished firmware shows which versions there are, looks for new ones, and takes a file when Hyphen has no internet. Your own builds work as before
+* A device that still has its settings inside its firmware needs one more build of its own, with HyphenOS 0.2.0. The page says so
+* **Other WiFi or APN without new firmware:** "Change settings" under Controls sends them to the device. It tries them, and goes back by itself when it can't connect. The page shows whether the device is still trying, kept them, or went back
+* **A device finds its own place:** choose "Find it by GPS" on its page, or run the function `getPosition`. It needs GPS, an antenna with a view of the sky, and HyphenOS 0.2.0
+* **Elevation:** the page of a device shows it, from GPS or typed in. GPS can be wrong by tens of metres, so one that you type in stays, with the one from GPS beside it
+
+### Changes
+
+* The page of a device shows the APN that it uses
+
 ## 2.4.1 (2027-01-01)
 
 Goes together with version 2.4.0 of the API. The database needs no update after 2.4.0.
