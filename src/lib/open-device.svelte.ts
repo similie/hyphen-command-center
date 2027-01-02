@@ -22,6 +22,7 @@ import {
   type LatestReading,
 } from "$lib/api";
 import { describe, isNewer } from "$lib/commands";
+import { DeviceUpdate } from "$lib/device-update.svelte";
 import { readingsOf } from "$lib/highlights";
 import { contentOf, kindOf } from "$lib/messages";
 import { isNewPlace, type SaidPlace } from "$lib/position";
@@ -33,6 +34,8 @@ import { getContext, setContext } from "svelte";
 import { fromStore } from "svelte/store";
 
 const EVERY = 5000;
+/** A message is here a moment before it is stored. */
+const stored = () => new Promise((later) => setTimeout(later, 1500));
 
 /** One device and all that its four tabs share. It follows what the device sends. */
 export class OpenDevice {
@@ -48,6 +51,7 @@ export class OpenDevice {
   /** The newest first. */
   public commands = $state.raw<IDeviceConfig[]>([]);
   public forwarders = $state.raw<IForwarders[]>([]);
+  public readonly update: DeviceUpdate;
 
   private readonly profiles = fromStore(DeviceProfileStore);
   public readonly profile = $derived.by(() =>
@@ -77,6 +81,7 @@ export class OpenDevice {
     public readonly manages: boolean,
   ) {
     this.device = device;
+    this.update = new DeviceUpdate(device.identity);
   }
   private get id() {
     return this.device.id;
@@ -177,7 +182,7 @@ export class OpenDevice {
     const quietly = (error: unknown) =>
       console.error("Error following a device:", error);
     if (kind === "heartbeat") {
-      if (this.heartbeat) this.loadHeartbeat().catch(quietly);
+      if (this.heartbeat) stored().then(this.loadHeartbeat).catch(quietly);
       this.place(topic, String(message)).catch(quietly);
     }
     if (kind === "register" && this.manages)
@@ -195,8 +200,7 @@ export class OpenDevice {
       | undefined;
     const said = content?.sys?.gps;
     if (!said || (said.found !== false && !isNewPlace(this.device, said))) return;
-    // The message is here a moment before it is stored.
-    await new Promise((later) => setTimeout(later, 1500));
+    await stored();
     const [device] = await Promise.all([
       new DeviceModel().find({ id: this.id } as any).fetchOne(),
       this.loadHeartbeat(),
@@ -219,7 +223,9 @@ export class OpenDevice {
         : []),
     ] as [string, (message: any) => void][];
     for (const topic of topics) LocalSocket.instance.listen(...topic);
+    const stop = this.manages ? this.update.follow() : undefined;
     return () => {
+      stop?.();
       for (const topic of topics) LocalSocket.instance.forget(...topic);
     };
   }

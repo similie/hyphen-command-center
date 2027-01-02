@@ -1,6 +1,7 @@
 <script lang="ts">
   import { page } from "$app/state";
   import Flash from "$components/flash/Flash.svelte";
+  import UpdateNews from "$components/flash/UpdateNews.svelte";
   import Loaded from "$components/fleet/Loaded.svelte";
   import DeviceStatus from "$components/models/current/devices/DeviceStatus.svelte";
   import DeviceProblems from "$components/problems/DeviceProblems.svelte";
@@ -95,10 +96,17 @@
       >
     {/if}
   {/snippet}
+  {#if manages && !flashing}
+    <UpdateNews
+      name={open.device.name}
+      update={open.update}
+      onshow={() => (flashing = true)}
+    />
+  {/if}
   <DeviceProblems {problems} />
   <Loaded {load}>{@render children()}</Loaded>
 </Page>
 
 {#if manages}
-  <Flash device={open.device} bind:open={flashing} />
+  <Flash device={open.device} update={open.update} bind:open={flashing} />
 {/if}

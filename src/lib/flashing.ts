@@ -99,6 +99,8 @@ export const longer = (log: string, more: string) => {
 export type Reported =
   | { status: "started" | "rebooting" | "complete" }
   | { status: "progress"; percent: number }
+  /** The download broke off, and it tries again by itself. */
+  | { status: "waiting"; percent: number; reason?: string }
   | { status: "failed"; reason?: string; code?: number }
   | { status: "other"; text: string };
 
@@ -110,21 +112,22 @@ export const reported = (message: unknown): Reported => {
   } catch {
     // Then it is shown as it is.
   }
+  const percent = Math.min(100, Math.max(0, Math.round(Number(said?.progress) || 0)));
+  const reason = said?.error && { reason: String(said.error) };
   switch (said?.status) {
     case "started":
     case "rebooting":
     case "complete":
       return { status: said.status };
     case "progress":
-      return {
-        status: "progress",
-        percent: Math.min(100, Math.max(0, Math.round(Number(said.progress) || 0))),
-      };
+      return { status: "progress", percent };
+    case "waiting":
+      return { status: "waiting", percent, ...reason };
     case "failed":
     case "error":
       return {
         status: "failed",
-        ...(said.error && { reason: String(said.error) }),
+        ...reason,
         ...(Number(said.code) && { code: Number(said.code) }),
       };
   }

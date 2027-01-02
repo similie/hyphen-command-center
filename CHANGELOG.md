@@ -2,6 +2,19 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## Unreleased
+
+Goes together with the next version of the API. Update the API first. Neither database needs an update.
+
+### Features
+
+* An update over the air that loses its connection is no longer shown as if it went on, or as failed: the page says "Connection lost at 43%, waiting" and why, and when it goes on. With HyphenOS 0.2.2 the device carries on by itself for up to an hour
+* The page of a device shows an update that is on its way, also after you closed the window or the page. It says when it is done, or why it did not finish
+
+### Fixes
+
+* Right after an update, the page of a device no longer shows the version before
+
 ## 2.5.1 (2027-01-02)
 
 Goes together with version 2.5.1 of the API. Update the API first. Neither database needs an update after 2.5.0.

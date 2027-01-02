@@ -147,6 +147,12 @@ test("what a device says about an update is understood", () => {
     code: 507,
   });
   assert.deepEqual(reported('{"status":"failed"}'), { status: "failed" });
+  assert.deepEqual(reported('{"status":"waiting", "progress":43,"error":"The server is busy"}'), {
+    status: "waiting",
+    percent: 43,
+    reason: "The server is busy",
+  });
+  assert.deepEqual(reported('{"status":"waiting"}'), { status: "waiting", percent: 0 });
   assert.deepEqual(reported({ status: "complete", build: "x" }), { status: "complete" });
   assert.deepEqual(reported("nonsense"), { status: "other", text: "nonsense" });
 });

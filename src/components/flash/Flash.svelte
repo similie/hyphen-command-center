@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Drawer, Tabs } from "$components/ui";
   import { _t, type IDevice } from "$lib";
+  import type { DeviceUpdate } from "$lib/device-update.svelte";
   import { FinishedFirmware } from "$lib/finished.svelte";
   import { FlashSettings } from "$lib/flash-settings.svelte";
   import { DeviceProfileStore } from "$lib/stores/deviceProfiles";
@@ -8,8 +9,11 @@
   import OverTheAir from "./OverTheAir.svelte";
   import Usb from "./Usb.svelte";
   /** New firmware for one device, by cable or over the air. */
-  let { device, open = $bindable(false) }: { device: IDevice; open?: boolean } =
-    $props();
+  let {
+    device,
+    update,
+    open = $bindable(false),
+  }: { device: IDevice; update: DeviceUpdate; open?: boolean } = $props();
   const id = $props.id();
   const profile = $derived(
     $DeviceProfileStore.find((one) => one.id === device.profile),
@@ -28,7 +32,7 @@
       finished = found?.firmware
         ? new FinishedFirmware(device.identity, found.firmware)
         : undefined;
-      way = found?.cloudFlash && device.lastTouched ? "air" : "usb";
+      way = update.now || (found?.cloudFlash && device.lastTouched) ? "air" : "usb";
     });
   });
 </script>
@@ -53,7 +57,7 @@
     {/if}
     <div id="{id}-panel" class="grid gap-5">
       {#if way === "air" && profile && settings}
-        <OverTheAir {device} {profile} {settings} {finished} bind:busy />
+        <OverTheAir {device} {update} {profile} {settings} {finished} bind:busy />
       {:else}
         <Usb {device} {profile} {settings} {finished} bind:busy />
       {/if}
