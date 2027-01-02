@@ -24,6 +24,7 @@ import {
 import { describe, isNewer } from "$lib/commands";
 import { readingsOf } from "$lib/highlights";
 import { contentOf, kindOf } from "$lib/messages";
+import { isNewPlace, type SaidPlace } from "$lib/position";
 import { DeviceProfileStore } from "$lib/stores/deviceProfiles";
 import { preferences } from "$lib/stores/preferences";
 import { zoneFor, zoneOf } from "$lib/time-zones";
@@ -175,8 +176,10 @@ export class OpenDevice {
     const kind = kindOf(topic);
     const quietly = (error: unknown) =>
       console.error("Error following a device:", error);
-    if (kind === "heartbeat" && this.heartbeat)
-      this.loadHeartbeat().catch(quietly);
+    if (kind === "heartbeat") {
+      if (this.heartbeat) this.loadHeartbeat().catch(quietly);
+      this.place(topic, String(message)).catch(quietly);
+    }
     if (kind === "register" && this.manages)
       this.loadRegistration().catch(quietly);
     if (kind !== "reading" || !this.latest) return;
@@ -184,6 +187,21 @@ export class OpenDevice {
     const found = contentOf(topic, String(message));
     const receivedAt = new Date(at).toISOString();
     this.latest = { ...this.latest, message: { topic, receivedAt, ...found } };
+  };
+  /** After a heartbeat that says how looking for its place went. */
+  private place = async (topic: string, message: string) => {
+    const content = contentOf(topic, message).content as
+      | { sys?: { gps?: SaidPlace } }
+      | undefined;
+    const said = content?.sys?.gps;
+    if (!said || (said.found !== false && !isNewPlace(this.device, said))) return;
+    // The message is here a moment before it is stored.
+    await new Promise((later) => setTimeout(later, 1500));
+    const [device] = await Promise.all([
+      new DeviceModel().find({ id: this.id } as any).fetchOne(),
+      this.loadHeartbeat(),
+    ]);
+    if (device) this.device = device as IDevice;
   };
   private synced = () => {
     this.loadLatest().catch((error) =>

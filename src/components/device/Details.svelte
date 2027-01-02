@@ -14,11 +14,11 @@
     t,
   } from "$lib";
   import { openDevice } from "$lib/open-device.svelte";
-  import { inDegrees, isPlaced } from "$lib/places";
   import { offsetIn } from "$lib/time-zones";
   import { locale } from "svelte-i18n";
   import DeviceLabel from "./DeviceLabel.svelte";
   import EditDevice from "./EditDevice.svelte";
+  import Location from "./Location.svelte";
   /** What people know about this device. */
   const open = openDevice();
   // The steps for a first device lead straight to setting its place.
@@ -89,10 +89,7 @@
         >
       </dd>
     </div>
-    {@render fact(
-      $_t("Location"),
-      isPlaced(device) ? inDegrees(device) : $_t("Not set"),
-    )}
+    <Location />
     {@render fact($_t("Profile"), open.profile?.name ?? $_t("Not set"))}
     {@render fact($_t("Time zone"), offsetIn(open.zone, $clock))}
     {@render fact($_t("Created"), day(device.createdAt))}

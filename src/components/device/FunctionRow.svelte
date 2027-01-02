@@ -11,8 +11,10 @@
   import { stageOf } from "$lib/commands";
   import { whyNot } from "$lib/editing.svelte";
   import { openDevice } from "$lib/open-device.svelte";
+  import { GET_POSITION } from "$lib/position";
   import CommandStatus from "./CommandStatus.svelte";
   import CommandValue from "./CommandValue.svelte";
+  import PositionState from "./PositionState.svelte";
   /** One function of the device: what it does, its value, and how the last call went. */
   let {
     name,
@@ -109,7 +111,11 @@
   {/if}
   {#if recent}
     <div class="flex flex-wrap items-center gap-x-4" role="status">
-      <CommandStatus command={last} when />
+      {#if name === GET_POSITION}
+        <PositionState command={last} />
+      {:else}
+        <CommandStatus command={last} when />
+      {/if}
       {#if stage === "waiting" || stage === "repeating"}
         <Button kind="text" {busy} onclick={() => run(() => open.cancel(last.id))}
           >{$_t("Cancel")}</Button

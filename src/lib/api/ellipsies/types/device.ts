@@ -1,4 +1,5 @@
 import { type IEntity, type UUID } from "@similie/model-connect-entities";
+import type { SaidPlace } from "../../../position";
 import type { SensorSetting } from "./sensor";
 export interface IDevice extends IEntity {
   name: string;
@@ -206,6 +207,8 @@ export interface IHeartbeat extends IEntity {
     set?: string;
     /** What its modem gets, also while it is on WiFi. */
     apn?: string;
+    /** What it found out, when somebody asked where it is. */
+    gps?: SaidPlace;
   };
   pow: { bat: number; current: number; solar_v: number; v_cel: number };
 }
