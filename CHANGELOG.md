@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## 2.5.1 (2027-01-02)
+
+Goes together with version 2.5.1 of the API. Update the API first. Neither database needs an update after 2.5.0.
+
+### Features
+
+* When a device heard too few satellites for a good elevation, its page shows the rough one and how many there were. "Use this elevation" accepts it
+
 ## 2.5.0 (2027-01-02)
 
 Goes together with version 2.5.0 of the API. Update the API first. Its database needs one update, see
