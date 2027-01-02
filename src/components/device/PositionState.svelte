@@ -7,7 +7,7 @@
   import { onMount } from "svelte";
   import CommandStatus from "./CommandStatus.svelte";
   /** How far a device got with finding its place. It says so in its heartbeats. */
-  let { command }: { command: IDeviceConfig } = $props();
+  let { command, when = false }: { command: IDeviceConfig; when?: boolean } = $props();
   const open = openDevice();
   const search = $derived(
     searchOf(
@@ -39,5 +39,5 @@
     >{$_t("The device has not said where it is. Try again in a moment.")}</Status
   >
 {:else}
-  <CommandStatus {command} when />
+  <CommandStatus {command} {when} />
 {/if}

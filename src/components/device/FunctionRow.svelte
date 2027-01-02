@@ -112,7 +112,7 @@
   {#if recent}
     <div class="flex flex-wrap items-center gap-x-4" role="status">
       {#if name === GET_POSITION}
-        <PositionState command={last} />
+        <PositionState command={last} when />
       {:else}
         <CommandStatus command={last} when />
       {/if}

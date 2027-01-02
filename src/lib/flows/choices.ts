@@ -68,6 +68,7 @@ export const valueChoices = (studio: Studio, id: string) => {
         about("device.profile.name", t("Name of its profile")),
         about("device.lat", t("Latitude")),
         about("device.lng", t("Longitude")),
+        about("device.elevation", t("Elevation")),
       ],
     },
     {

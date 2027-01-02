@@ -28,8 +28,8 @@ test("before that the question itself counts", () => {
 });
 
 test("a place only counts as measured while nobody moved it", () => {
-  const meta = { position: { at: at(0), lat: -1.5, lng: 120.5, sat: 20 } };
-  assert.deepEqual(measured({ lat: -1.5, lng: 120.5, meta }), { at: SENT, satellites: 20 });
+  const meta = { position: { at: at(0), lat: -1.5, lng: 120.5, sat: 20, alt: 149 } };
+  assert.deepEqual(measured({ lat: -1.5, lng: 120.5, meta }), { at: SENT, satellites: 20, elevation: 149 });
   assert.equal(measured({ lat: -1.6, lng: 120.5, meta }), undefined);
   assert.equal(measured({ lat: null, lng: null, meta }), undefined);
   for (const other of [{}, undefined, null, { position: {} }]) assert.equal(measured({ lat: 1, lng: 2, meta: other }), undefined);

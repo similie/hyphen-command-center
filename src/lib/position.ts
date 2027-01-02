@@ -12,6 +12,8 @@ export type SaidPlace = {
   found?: false;
   lat?: number;
   lng?: number;
+  /** Metres above the sea. */
+  alt?: number;
   /** How many satellites it heard. */
   sat?: number;
 };
@@ -21,7 +23,7 @@ type Placed = Pick<IDevice, "lat" | "lng" | "meta">;
 export const measured = ({ lat, lng, meta }: Placed) => {
   const place = meta?.position as SaidPlace | undefined;
   return place?.at && lat != null && place.lat === lat && place.lng === lng
-    ? { at: new Date(place.at * 1000).toISOString(), satellites: place.sat }
+    ? { at: new Date(place.at * 1000).toISOString(), satellites: place.sat, elevation: place.alt }
     : undefined;
 };
 

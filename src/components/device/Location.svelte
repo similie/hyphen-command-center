@@ -1,11 +1,11 @@
 <script lang="ts">
   import { Button } from "$components/ui";
   import { _t, clock, DeviceConfigActionType, t } from "$lib";
-  import { stageOf } from "$lib/commands";
+  import { isOpen, stageOf } from "$lib/commands";
   import { whyNot } from "$lib/editing.svelte";
   import { openDevice } from "$lib/open-device.svelte";
   import { inDegrees, isPlaced } from "$lib/places";
-  import { GET_POSITION, measured } from "$lib/position";
+  import { GET_POSITION, measured, searchOf } from "$lib/position";
   import { ago } from "$lib/time-zones";
   import { locale } from "svelte-i18n";
   import PositionState from "./PositionState.svelte";
@@ -16,6 +16,12 @@
   const finds = $derived(
     open.manages && !!open.registration?.functions.includes(GET_POSITION),
   );
+  const metres = (value: number, locale?: string) =>
+    new Intl.NumberFormat(locale, {
+      style: "unit",
+      unit: "meter",
+      maximumFractionDigits: 0,
+    }).format(value);
   const HOUR = 60 * 60 * 1000;
   const last = $derived(open.commands.find((one) => one.actionName === GET_POSITION));
   const recent = $derived(
@@ -23,9 +29,12 @@
       ? last
       : undefined,
   );
-  const waits = $derived(
-    !!recent && ["waiting", "sent", "repeating"].includes(stageOf(recent, $clock)),
-  );
+  const waits = $derived.by(() => {
+    if (!recent) return false;
+    const stage = stageOf(recent, $clock);
+    const search = searchOf({ stage, sentAt: recent.sentAt }, open.heartbeat, $clock);
+    return search ? search === "looking" : isOpen(stage);
+  });
   let busy = $state(false);
   let problem = $state("");
   const find = async () => {
@@ -47,6 +56,18 @@
     <span class="font-medium break-words"
       >{isPlaced(device) ? inDegrees(device) : $_t("Not set")}</span
     >
+    {#if place?.elevation !== undefined}
+      <span class="block font-medium"
+        >{$_t("About {height} above the sea", {
+          values: { height: metres(place.elevation, $locale ?? undefined) },
+        })}</span
+      >
+    {/if}
+    {#if place && place.elevation === undefined}
+      <p class="text-[13px]/5 text-muted">
+        {$_t("No elevation. That needs more satellites, outdoors with a view of the sky.")}
+      </p>
+    {/if}
     {#if place}
       <p class="text-[13px]/5 text-muted">
         {place.satellites
